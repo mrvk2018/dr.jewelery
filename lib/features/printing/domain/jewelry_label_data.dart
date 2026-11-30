@@ -44,15 +44,20 @@ class JewelryLabelData {
     return t.isNotEmpty && t != '—' && t != '-';
   }
 
-  String get frontSizeLine => backSizeLine;
+  String get frontSizeLine =>
+      hasBackSize ? 'р. ${sizeLine.trim()}' : '';
 
-  String get backSizeLine => hasBackSize ? 'Р-р: ${sizeLine.trim()}' : '';
+  String get backRotatedSizeLine =>
+      hasBackSize ? sizeLine.trim() : '';
 
-  String get backInsertsLine =>
-      JewelryLabelLayout.clampBackInserts(insertsLine);
+  bool get hasFrontInsert {
+    final t = insertsLine.trim();
+    return t.isNotEmpty && t != '—' && t != '-' && t != 'Без камней';
+  }
 
-  String get backDescriptionLine =>
-      JewelryLabelLayout.clampBackDescription(descriptionLine);
+  String get frontInsertsLine => hasFrontInsert
+      ? JewelryLabelLayout.clampFrontInserts(insertsLine)
+      : '';
 
   factory JewelryLabelData.fromProductMap(Map<String, dynamic> map) {
     final nameText = _resolveProductName(map);
@@ -141,7 +146,7 @@ class JewelryLabelData {
     if (insert.isNotEmpty && insert != '—' && insert != '-') {
       return insert;
     }
-    return 'Без камней';
+    return '';
   }
 
   static String _resolveDescription(Map<String, dynamic> map) {

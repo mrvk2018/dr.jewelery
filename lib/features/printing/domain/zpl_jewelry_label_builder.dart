@@ -1,7 +1,7 @@
 import 'jewelry_label_data.dart';
 import 'jewelry_label_layout.dart';
 
-/// ZPL для гантельки 12×60 mm (лицевая полоса, UTF-8 ^CI28).
+/// ZPL для гантельки 60×12 mm (лицо + QR + вертикальный размер, UTF-8 ^CI28).
 abstract final class ZplJewelryLabelBuilder {
   static String build(JewelryLabelData data) {
     final buffer = StringBuffer()
@@ -11,31 +11,81 @@ abstract final class ZplJewelryLabelBuilder {
       ..writeln('^LL${JewelryLabelLayout.labelHeightDots}')
       ..writeln('^LH0,0');
 
-    var y = 30;
-    const step = 55;
-    const h = 18;
+    _line(
+      buffer,
+      JewelryLabelLayout.textOriginXDots,
+      JewelryLabelLayout.frontCategoryYDots,
+      data.category,
+      16,
+    );
 
-    _line(buffer, y, data.category, h);
-    y += step;
-    if (data.subtype.isNotEmpty) {
-      _line(buffer, y, data.subtype, h - 2);
-      y += step;
+    _line(
+      buffer,
+      JewelryLabelLayout.textOriginXDots,
+      JewelryLabelLayout.frontWeightYDots,
+      data.weightLine,
+      18,
+    );
+
+    if (data.hasBackSize) {
+      _line(
+        buffer,
+        JewelryLabelLayout.frontSizeColumnXDots,
+        JewelryLabelLayout.frontSizeYDots,
+        data.frontSizeLine,
+        22,
+      );
     }
-    _line(buffer, y, data.weightLine, h);
-    y += step;
-    if (data.sizeLine.isNotEmpty) {
-      _line(buffer, y, data.sizeLine, h - 2);
-      y += step;
+
+    _line(
+      buffer,
+      JewelryLabelLayout.textOriginXDots,
+      JewelryLabelLayout.frontPriceYDots,
+      data.showroomPriceLine,
+      24,
+    );
+
+    if (data.hasFrontInsert) {
+      _line(
+        buffer,
+        JewelryLabelLayout.textOriginXDots,
+        JewelryLabelLayout.frontInsertYDots,
+        data.frontInsertsLine,
+        14,
+      );
     }
-    _line(buffer, y, data.showroomPriceLine, h);
+
+    final qr = _escapeZpl(data.qrPayload);
+    buffer.writeln(
+      '^FO${JewelryLabelLayout.backQrLeftDots},'
+      '${JewelryLabelLayout.backQrTopDots}'
+      '^BQN,2,${JewelryLabelLayout.backQrCellDots}'
+      '^FDQA,$qr^FS',
+    );
+
+    if (data.hasBackSize) {
+      buffer.writeln(
+        '^FO${JewelryLabelLayout.backRotatedSizeXDots},'
+        '${JewelryLabelLayout.backRotatedSizeYDots}'
+        '^A0R,22,20'
+        '^FD${_escapeZpl(data.backRotatedSizeLine)}^FS',
+      );
+    }
 
     buffer.writeln('^XZ');
     return buffer.toString();
   }
 
-  static void _line(StringBuffer buffer, int y, String text, int height) {
+  static void _line(
+    StringBuffer buffer,
+    int x,
+    int y,
+    String text,
+    int height,
+  ) {
+    if (text.trim().isEmpty) return;
     buffer.writeln(
-      '^FO${JewelryLabelLayout.textOriginXDots},$y'
+      '^FO$x,$y'
       '^A0N,$height,$height'
       '^FD${_escapeZpl(text)}^FS',
     );

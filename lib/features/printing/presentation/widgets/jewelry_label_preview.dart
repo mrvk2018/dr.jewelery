@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
 import '../../../../core/theme/app_colors.dart';
@@ -95,11 +97,13 @@ class JewelryLabelPreview extends StatelessWidget {
       String text, {
       required double fontPt,
       FontWeight weight = FontWeight.w400,
+      TextAlign align = TextAlign.left,
     }) {
       return Text(
         text,
         maxLines: 1,
         overflow: TextOverflow.clip,
+        textAlign: align,
         style: TextStyle(
           fontSize: fontPt * scale / 6,
           height: JewelryLabelLayout.textLineHeight,
@@ -109,65 +113,85 @@ class JewelryLabelPreview extends StatelessWidget {
       );
     }
 
-    void add(double yMm, Widget child) {
+    void addAt(double xMm, double yMm, double wMm, Widget child) {
       layers.add(
         Positioned(
-          left: mmPx(JewelryLabelLayout.frontContentLeftMm),
+          left: mmPx(xMm),
           top: mmPx(yMm),
-          width: mmPx(JewelryLabelLayout.frontContentWidthMm),
+          width: mmPx(wMm),
           child: child,
         ),
       );
     }
 
-    final frontY = JewelryLabelLayout.frontTextYMm(
-      hasSubtype: data.subtype.isNotEmpty,
-      hasSize: data.hasBackSize,
-    );
+  final leftX = JewelryLabelLayout.frontContentLeftMm;
+  final leftW = JewelryLabelLayout.frontLeftColumnWidthMm;
+  final sizeX = JewelryLabelLayout.frontSizeColumnLeftMm;
+  final sizeW = JewelryLabelLayout.frontSizeColumnWidthMm;
 
-    add(
-      frontY.categoryY,
+    addAt(
+      leftX,
+      JewelryLabelLayout.frontCategoryYMm,
+      leftW,
       line(
         data.category,
         fontPt: JewelryLabelLayout.fontCategoryPt,
         weight: FontWeight.w700,
       ),
     );
-    if (frontY.subtypeY != null) {
-      add(
-        frontY.subtypeY!,
-        line(
-          data.subtype,
-          fontPt: JewelryLabelLayout.fontSubtypePt,
-        ),
-      );
-    }
-    add(
-      frontY.weightY,
+
+    addAt(
+      leftX,
+      JewelryLabelLayout.frontWeightYMm,
+      leftW,
       line(
         data.weightLine,
         fontPt: JewelryLabelLayout.fontWeightPt,
         weight: FontWeight.w700,
       ),
     );
-    if (frontY.sizeY != null) {
-      add(
-        frontY.sizeY!,
-        line(
-          data.frontSizeLine,
-          fontPt: JewelryLabelLayout.fontSizePt,
-          weight: FontWeight.w700,
+
+    if (data.hasBackSize) {
+      addAt(
+        sizeX,
+        JewelryLabelLayout.frontSizeBlockTopYMm,
+        sizeW,
+        SizedBox(
+          height: mmPx(JewelryLabelLayout.frontSizeBlockHeightMm),
+          child: Center(
+            child: line(
+              data.frontSizeLine,
+              fontPt: JewelryLabelLayout.fontFrontSizePt,
+              weight: FontWeight.w800,
+              align: TextAlign.right,
+            ),
+          ),
         ),
       );
     }
-    add(
-      frontY.priceY,
+
+    addAt(
+      leftX,
+      JewelryLabelLayout.frontPriceYMm,
+      leftW + sizeW,
       line(
         data.showroomPriceLine,
         fontPt: JewelryLabelLayout.fontPricePt,
-        weight: FontWeight.w700,
+        weight: FontWeight.w800,
       ),
     );
+
+    if (data.hasFrontInsert) {
+      addAt(
+        leftX,
+        JewelryLabelLayout.frontInsertYMm,
+        leftW + sizeW,
+        line(
+          data.frontInsertsLine,
+          fontPt: JewelryLabelLayout.fontInsertPt,
+        ),
+      );
+    }
 
     return layers;
   }
@@ -178,30 +202,6 @@ class JewelryLabelPreview extends StatelessWidget {
     double Function(double mm) mmPx,
   ) {
     final qrSide = mmPx(JewelryLabelLayout.backQrSizeMm);
-    final backDesc = data.backDescriptionLine;
-    final backTextY = JewelryLabelLayout.backTextYMm(
-      hasSize: data.hasBackSize,
-      hasDescription: backDesc.isNotEmpty,
-    );
-
-    Text backText(
-      String text, {
-      required double fontPt,
-      int maxLines = 1,
-      FontWeight weight = FontWeight.w400,
-    }) {
-      return Text(
-        text,
-        maxLines: maxLines,
-        overflow: TextOverflow.clip,
-        style: TextStyle(
-          fontSize: fontPt * scale / 6,
-          height: JewelryLabelLayout.textLineHeight,
-          fontWeight: weight,
-          color: AppColors.textPrimary,
-        ),
-      );
-    }
 
     final layers = <Widget>[
       Positioned(
@@ -220,44 +220,24 @@ class JewelryLabelPreview extends StatelessWidget {
       ),
     ];
 
-    void addTextRow(double yMm, Widget child) {
+    if (data.hasBackSize) {
       layers.add(
         Positioned(
-          left: mmPx(JewelryLabelLayout.backTextLeftMm),
-          top: mmPx(yMm),
-          width: mmPx(JewelryLabelLayout.backTextWidthMm),
-          child: child,
-        ),
-      );
-    }
-
-    if (data.hasBackSize) {
-      addTextRow(
-        backTextY.sizeY!,
-        backText(
-          data.backSizeLine,
-          fontPt: JewelryLabelLayout.fontBackSizePt,
-          weight: FontWeight.w700,
-        ),
-      );
-    }
-
-    addTextRow(
-      backTextY.insertsY,
-      backText(
-        data.backInsertsLine,
-        fontPt: JewelryLabelLayout.fontInsertsPt,
-        maxLines: JewelryLabelLayout.backInsertsMaxLines,
-      ),
-    );
-
-    if (backDesc.isNotEmpty && backTextY.descriptionY != null) {
-      addTextRow(
-        backTextY.descriptionY!,
-        backText(
-          backDesc,
-          fontPt: JewelryLabelLayout.fontDescriptionPt,
-          maxLines: JewelryLabelLayout.backDescriptionMaxLines,
+          left: mmPx(JewelryLabelLayout.backRotatedSizeXMm),
+          top: mmPx(JewelryLabelLayout.backRotatedSizeYMm),
+          child: Transform.rotate(
+            angle: -math.pi / 2,
+            child: Text(
+              data.backRotatedSizeLine,
+              style: TextStyle(
+                fontSize:
+                    JewelryLabelLayout.fontBackRotatedSizePt * scale / 6,
+                fontWeight: FontWeight.w800,
+                color: AppColors.textPrimary,
+                height: 1,
+              ),
+            ),
+          ),
         ),
       );
     }

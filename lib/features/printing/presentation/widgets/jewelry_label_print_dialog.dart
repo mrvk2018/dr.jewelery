@@ -69,7 +69,7 @@ class JewelryLabelPrintDialog extends StatelessWidget {
               const SizedBox(height: 8),
               Text(
                 'PDF 60×12 mm: лицо слева (категория, вид, вес, размер, витринная цена), '
-                'оборот справа (QR, вставки, описание). Перемычка X 20–40 mm.',
+                'оборот справа (QR + размер по краю). Перемычка X 20–40 mm.',
                 style: AppTypography.productMeta(),
               ),
             ],

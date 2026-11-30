@@ -7,12 +7,11 @@ int productShowroomListPriceKrw(Map<String, dynamic> map) {
   return 0;
 }
 
-/// Формат бирки: `195 000 ₩` (пробелы тысяч, кириллица и ₩).
+/// Формат бирки: `195 000` (пробелы тысяч, без знака валюты).
 String formatShowroomWonForJewelryLabel(int krw) {
   final safe = krw.clamp(0, 999999999);
-  final spaced = safe.toString().replaceAllMapped(
+  return safe.toString().replaceAllMapped(
     RegExp(r'(\d)(?=(\d{3})+(?!\d))'),
     (m) => '${m[1]} ',
   );
-  return '$spaced ₩';
 }

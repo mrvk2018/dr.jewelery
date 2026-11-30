@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:barcode/barcode.dart';
@@ -45,6 +46,7 @@ abstract final class JewelryLabelPdfBuilder {
           required double fontSize,
           pw.FontWeight weight = pw.FontWeight.normal,
           int maxLines = 2,
+          pw.TextAlign align = pw.TextAlign.left,
         }) {
           if (text.trim().isEmpty) return pw.SizedBox();
           return pw.Positioned(
@@ -62,68 +64,82 @@ abstract final class JewelryLabelPdfBuilder {
                 ),
                 maxLines: maxLines,
                 overflow: pw.TextOverflow.clip,
+                textAlign: align,
               ),
             ),
           );
         }
 
-        final frontX = JewelryLabelLayout.frontContentLeftMm;
-        final frontW = JewelryLabelLayout.frontContentWidthMm;
-        final backX = JewelryLabelLayout.backTextLeftMm;
-        final backW = JewelryLabelLayout.backTextWidthMm;
-
-        final frontY = JewelryLabelLayout.frontTextYMm(
-          hasSubtype: data.subtype.isNotEmpty,
-          hasSize: data.hasBackSize,
-        );
+        final leftX = JewelryLabelLayout.frontContentLeftMm;
+        final leftW = JewelryLabelLayout.frontLeftColumnWidthMm;
+        final sizeX = JewelryLabelLayout.frontSizeColumnLeftMm;
+        final sizeW = JewelryLabelLayout.frontSizeColumnWidthMm;
 
         final children = <pw.Widget>[
           textAt(
-            xMm: frontX,
-            yMm: frontY.categoryY,
-            widthMm: frontW,
+            xMm: leftX,
+            yMm: JewelryLabelLayout.frontCategoryYMm,
+            widthMm: leftW,
             text: data.category,
             fontSize: JewelryLabelLayout.fontCategoryPt,
             weight: pw.FontWeight.bold,
             maxLines: 1,
           ),
-          if (frontY.subtypeY != null)
-            textAt(
-              xMm: frontX,
-              yMm: frontY.subtypeY!,
-              widthMm: frontW,
-              text: data.subtype,
-              fontSize: JewelryLabelLayout.fontSubtypePt,
-              maxLines: 1,
-            ),
           textAt(
-            xMm: frontX,
-            yMm: frontY.weightY,
-            widthMm: frontW,
+            xMm: leftX,
+            yMm: JewelryLabelLayout.frontWeightYMm,
+            widthMm: leftW,
             text: data.weightLine,
             fontSize: JewelryLabelLayout.fontWeightPt,
             weight: pw.FontWeight.bold,
             maxLines: 1,
           ),
-          if (frontY.sizeY != null)
-            textAt(
-              xMm: frontX,
-              yMm: frontY.sizeY!,
-              widthMm: frontW,
-              text: data.frontSizeLine,
-              fontSize: JewelryLabelLayout.fontSizePt,
-              weight: pw.FontWeight.bold,
-              maxLines: 1,
+          if (data.hasBackSize)
+            pw.Positioned(
+              left: JewelryLabelLayout.mm(sizeX),
+              top: JewelryLabelLayout.mm(JewelryLabelLayout.frontSizeBlockTopYMm),
+              child: pw.SizedBox(
+                width: JewelryLabelLayout.mm(sizeW),
+                height: JewelryLabelLayout.mm(
+                  JewelryLabelLayout.frontSizeBlockHeightMm,
+                ),
+                child: pw.Center(
+                  child: pw.Text(
+                    data.frontSizeLine,
+                    style: pw.TextStyle(
+                      font: font,
+                      fontSize: JewelryLabelLayout.fontFrontSizePt,
+                      fontWeight: pw.FontWeight.bold,
+                      lineSpacing: JewelryLabelLayout.pdfLineSpacing,
+                    ),
+                    maxLines: 1,
+                    overflow: pw.TextOverflow.clip,
+                    textAlign: pw.TextAlign.right,
+                  ),
+                ),
+              ),
             ),
           textAt(
-            xMm: frontX,
-            yMm: frontY.priceY,
-            widthMm: frontW,
+            xMm: leftX,
+            yMm: JewelryLabelLayout.frontPriceYMm,
+            widthMm: JewelryLabelLayout.frontContentLeftMm +
+                JewelryLabelLayout.frontLeftColumnWidthMm +
+                JewelryLabelLayout.frontSizeColumnWidthMm -
+                leftX,
             text: data.showroomPriceLine,
             fontSize: JewelryLabelLayout.fontPricePt,
             weight: pw.FontWeight.bold,
             maxLines: 1,
           ),
+          if (data.hasFrontInsert)
+            textAt(
+              xMm: leftX,
+              yMm: JewelryLabelLayout.frontInsertYMm,
+              widthMm: leftW + sizeW,
+              text: data.frontInsertsLine,
+              fontSize: JewelryLabelLayout.fontInsertPt,
+              maxLines: 1,
+            ),
         ];
 
         final qrSize = JewelryLabelLayout.mm(JewelryLabelLayout.backQrSizeMm);
@@ -146,46 +162,24 @@ abstract final class JewelryLabelPdfBuilder {
           ),
         );
 
-        final backDesc = data.backDescriptionLine;
-        final backTextY = JewelryLabelLayout.backTextYMm(
-          hasSize: data.hasBackSize,
-          hasDescription: backDesc.isNotEmpty,
-        );
-
         if (data.hasBackSize) {
+          final cx = JewelryLabelLayout.mm(JewelryLabelLayout.backRotatedSizeXMm);
+          final cy = JewelryLabelLayout.mm(JewelryLabelLayout.backRotatedSizeYMm);
           children.add(
-            textAt(
-              xMm: backX,
-              yMm: backTextY.sizeY!,
-              widthMm: backW,
-              text: data.backSizeLine,
-              fontSize: JewelryLabelLayout.fontBackSizePt,
-              weight: pw.FontWeight.bold,
-              maxLines: 1,
-            ),
-          );
-        }
-
-        children.add(
-          textAt(
-            xMm: backX,
-            yMm: backTextY.insertsY,
-            widthMm: backW,
-            text: data.backInsertsLine,
-            fontSize: JewelryLabelLayout.fontInsertsPt,
-            maxLines: JewelryLabelLayout.backInsertsMaxLines,
-          ),
-        );
-
-        if (backDesc.isNotEmpty && backTextY.descriptionY != null) {
-          children.add(
-            textAt(
-              xMm: backX,
-              yMm: backTextY.descriptionY!,
-              widthMm: backW,
-              text: backDesc,
-              fontSize: JewelryLabelLayout.fontDescriptionPt,
-              maxLines: JewelryLabelLayout.backDescriptionMaxLines,
+            pw.Positioned(
+              left: cx,
+              top: cy,
+              child: pw.Transform.rotate(
+                angle: -math.pi / 2,
+                child: pw.Text(
+                  data.backRotatedSizeLine,
+                  style: pw.TextStyle(
+                    font: font,
+                    fontSize: JewelryLabelLayout.fontBackRotatedSizePt,
+                    fontWeight: pw.FontWeight.bold,
+                  ),
+                ),
+              ),
             ),
           );
         }

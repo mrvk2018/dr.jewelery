@@ -42,6 +42,8 @@ String scrapLedgerErrorMessage(Object? raw) {
     _ when lower.contains('insufficient_scrap_weight') =>
       'Недостаточно лома на остатке по этой пробе.',
     _ when text == 'invalid_branch' => 'Укажите филиал ICN или ANS.',
+    _ when lower.contains('списание лома по весу доступно только') =>
+      'Списание по весу только на складе Инчхон (ICN). Из Ансана передавайте целые акты.',
     _ when text == 'invalid_purity' => 'Укажите корректную пробу.',
     _ when text == 'invalid_weight' => 'Вес должен быть больше 0.',
     _ when text == 'recipient_required' =>

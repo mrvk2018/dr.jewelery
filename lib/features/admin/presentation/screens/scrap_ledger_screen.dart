@@ -274,12 +274,14 @@ class _ScrapLedgerPanelState extends State<ScrapLedgerPanel>
     String? purity,
     double? availableG,
   }) async {
+    if (_branch == 'ANS') return;
+    final effectiveBranch = branch ?? 'ICN';
     final ok = await showDialog<bool>(
       context: context,
       builder: (context) => _ScrapWriteOffDialog(
         database: widget.database,
         sellerCode: widget.sellerCode,
-        branch: branch ?? (_branch == 'ALL' ? null : _branch),
+        branch: effectiveBranch,
         purity: purity,
         availableG: availableG,
         balanceRows: _balanceRows,
@@ -503,18 +505,23 @@ class _ScrapLedgerPanelState extends State<ScrapLedgerPanel>
                     final branchHint = _branch == 'ALL' && row.branch == 'ALL'
                         ? _branchHintForPurity(row.purity)
                         : null;
+                    final writeBranch =
+                        row.branch == 'ALL' ? 'ICN' : row.branch;
                     return _PurityBalanceCard(
                       row: row,
                       showBranch: _branch == 'ALL' && row.branch != 'ALL',
                       branchHint: branchHint,
-                      onWriteOff: showWrite
+                      onWriteOff: showWrite && writeBranch == 'ICN' && _branch != 'ANS'
                           ? () => _openWriteOff(
-                                branch: row.branch == 'ALL'
-                                    ? null
-                                    : row.branch,
+                                branch: writeBranch,
                                 purity: row.purity,
                                 availableG: row.branch == 'ALL'
-                                    ? null
+                                    ? _visibleBalances
+                                        .where((r) =>
+                                            r.branch == 'ICN' &&
+                                            r.purity == row.purity)
+                                        .map((r) => r.totalWeightG)
+                                        .firstOrNull
                                     : row.totalWeightG,
                               )
                           : null,
@@ -620,14 +627,30 @@ class _ScrapLedgerPanelState extends State<ScrapLedgerPanel>
         color: AppColors.cardBackground,
         child: Padding(
           padding: const EdgeInsets.fromLTRB(16, 10, 16, 12),
-          child: SizedBox(
-            width: double.infinity,
-            child: FilledButton.icon(
-              onPressed: () => _openWriteOff(),
-              icon: const Icon(Icons.output_outlined),
-              label: const Text('Списать / Передать лом'),
-            ),
-          ),
+          child: _branch == 'ANS'
+              ? Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: AppColors.accent.withValues(alpha: 0.08),
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(color: AppColors.border),
+                  ),
+                  child: Text(
+                    'В филиале Ансан (ANS) списание по весу отключено. '
+                    'Для передачи металла в Инчхон используйте отправку актов '
+                    'во вкладке «Журнал актов».',
+                    style: AppTypography.productMeta(),
+                  ),
+                )
+              : SizedBox(
+                  width: double.infinity,
+                  child: FilledButton.icon(
+                    onPressed: () => _openWriteOff(),
+                    icon: const Icon(Icons.output_outlined),
+                    label: const Text('Списать лом (ICN)'),
+                  ),
+                ),
         ),
       ),
     );
@@ -827,10 +850,8 @@ class _ScrapWriteOffDialogState extends State<_ScrapWriteOffDialog> {
         : <({String branch, String purity, double available})>[];
     if (widget.branch != null) {
       _branch = widget.branch!;
-    } else if (purityOpts.isNotEmpty) {
-      _branch = purityOpts.first.branch;
     } else {
-      _branch = _options.isNotEmpty ? _options.first.branch : 'ICN';
+      _branch = 'ICN';
     }
     final avail = widget.availableG ?? 0;
     _weight = TextEditingController(
@@ -863,7 +884,7 @@ class _ScrapWriteOffDialogState extends State<_ScrapWriteOffDialog> {
   List<({String branch, String purity, double available})> get _options {
     final out = <({String branch, String purity, double available})>[];
     for (final r in widget.balanceRows) {
-      if (r.totalWeightG <= 0.0005) continue;
+      if (r.branch != 'ICN' || r.totalWeightG <= 0.0005) continue;
       out.add((branch: r.branch, purity: r.purity, available: r.totalWeightG));
     }
     out.sort((a, b) {
@@ -992,26 +1013,15 @@ class _ScrapWriteOffDialogState extends State<_ScrapWriteOffDialog> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    DropdownButtonFormField<String>(
-                      initialValue: _branch,
+                    InputDecorator(
                       decoration: const InputDecoration(
-                        labelText: 'Филиал',
+                        labelText: 'Склад списания',
                         border: OutlineInputBorder(),
                       ),
-                      items: const [
-                        DropdownMenuItem(value: 'ICN', child: Text('Инчхон (ICN)')),
-                        DropdownMenuItem(value: 'ANS', child: Text('Ансан (ANS)')),
-                      ],
-                      onChanged: _busy
-                          ? null
-                          : (v) {
-                              if (v == null) return;
-                              setState(() {
-                                _branch = v;
-                                _purity = null;
-                                _weight.clear();
-                              });
-                            },
+                      child: Text(
+                        scrapLedgerBranchLabel('ICN'),
+                        style: AppTypography.productMeta(),
+                      ),
                     ),
                     const SizedBox(height: 12),
                     DropdownButtonFormField<String>(

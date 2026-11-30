@@ -577,38 +577,155 @@ class _ScrapMetalIntakeScreenState extends State<ScrapMetalIntakeScreen>
     });
   }
 
-  Future<void> _writeOffSelected() async {
-    final ids = _selectedJournalIds
-        .where((id) {
-          final row = _journal.cast<Map<String, dynamic>?>().firstWhere(
-                (r) => r!['id']?.toString() == id,
-                orElse: () => null,
-              );
-          return row != null && row['status']?.toString() == 'in_stock';
-        })
+  bool _isIncomingToIcn(Map<String, dynamic> row) {
+    final status = row['status']?.toString();
+    final to = row['transfer_to_store']?.toString().toUpperCase();
+    return status == 'in_transfer' && to == StoreLocationCode.icn;
+  }
+
+  bool _isAnsStore(Map<String, dynamic> row) =>
+      (row['store_location']?.toString().toUpperCase() ?? '') ==
+      StoreLocationCode.ans;
+
+  bool _canSelectForAnsTransfer(Map<String, dynamic> row) =>
+      _isAnsStore(row) && row['status']?.toString() == 'in_stock';
+
+  bool _canSelectForIcnReceive(Map<String, dynamic> row) => _isIncomingToIcn(row);
+
+  bool _isIcnArchiveReceipt(Map<String, dynamic> row) {
+    if (_isIncomingToIcn(row)) return false;
+    final store = row['store_location']?.toString().toUpperCase() ?? '';
+    return store == StoreLocationCode.icn;
+  }
+
+  String? get _journalStoreFilter => _filterStore?.toUpperCase();
+
+  List<Map<String, dynamic>> get _incomingToIcnActs =>
+      _journal.where(_isIncomingToIcn).toList();
+
+  bool get _showBatchTransferToIcn =>
+      _journalStoreFilter == null ||
+      _journalStoreFilter == StoreLocationCode.ans;
+
+  bool get _showBatchReceiveAtIcn =>
+      _journalStoreFilter == null ||
+      _journalStoreFilter == StoreLocationCode.icn;
+
+  List<Object> get _journalListEntries {
+    final out = <Object>[];
+    final incoming = _incomingToIcnActs;
+    final incomingIds = incoming.map((r) => r['id']?.toString()).toSet();
+
+    if (incoming.isNotEmpty && _showBatchReceiveAtIcn) {
+      out.add(
+        _JournalSectionHeader(
+          child: Padding(
+            padding: const EdgeInsets.only(bottom: 8, top: 4),
+            child: Text(
+              'В пути из Ансана — ожидает приёмки (${incoming.length})',
+              style: AppTypography.caption(fontWeight: FontWeight.w700),
+            ),
+          ),
+        ),
+      );
+      out.addAll(incoming);
+    }
+
+    final rest = _journal
+        .where((r) => !incomingIds.contains(r['id']?.toString()))
         .toList();
+
+    if (_journalStoreFilter == StoreLocationCode.icn && rest.isNotEmpty) {
+      out.add(
+        _JournalSectionHeader(
+          child: Padding(
+            padding: const EdgeInsets.only(bottom: 8, top: 12),
+            child: Text(
+              'Архив квитанций ICN',
+              style: AppTypography.caption(fontWeight: FontWeight.w700),
+            ),
+          ),
+        ),
+      );
+    }
+
+    out.addAll(rest);
+    return out;
+  }
+
+  Future<void> _batchTransferToIcn() async {
+    final ids = _selectedJournalIds.where((id) {
+      final row = _journal.cast<Map<String, dynamic>?>().firstWhere(
+            (r) => r!['id']?.toString() == id,
+            orElse: () => null,
+          );
+      return row != null && _canSelectForAnsTransfer(row);
+    }).toList();
     if (ids.isEmpty) {
-      _snack('Выберите акты «На складе»', error: true);
+      _snack('Выберите акты в Ансане со статусом «В Ансане»', error: true);
       return;
     }
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Списать со склада?'),
-        content: Text('Списать ${ids.length} акт(ов) в архив?'),
+        title: const Text('Передать в Инчхон?'),
+        content: Text('Отправить ${ids.length} акт(ов) в пути в ICN?'),
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Отмена')),
-          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Списать')),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Передать')),
         ],
       ),
     );
     if (confirmed != true || !mounted) return;
-    final res = await widget.database.writeOffScrapMetalIntakes(ids: ids);
-    if (!res.ok) {
-      _snack(res.error ?? 'Ошибка', error: true);
+    final res = await widget.database.initiateScrapTransferBatch(
+      intakeIds: ids,
+      initiatedBy: widget.actorCode,
+    );
+    if (res['ok'] != true) {
+      _snack(res['error']?.toString() ?? 'Ошибка', error: true);
       return;
     }
-    _snack('Списано: ${res.writtenOff}');
+    final n = res['transferred'] as int? ?? ids.length;
+    _snack('В пути в Инчхон: $n');
+    setState(() => _selectedJournalIds.clear());
+    await _loadJournal();
+  }
+
+  Future<void> _batchReceiveAtIcn() async {
+    final ids = _selectedJournalIds.where((id) {
+      final row = _journal.cast<Map<String, dynamic>?>().firstWhere(
+            (r) => r!['id']?.toString() == id,
+            orElse: () => null,
+          );
+      return row != null && _canSelectForIcnReceive(row);
+    }).toList();
+    if (ids.isEmpty) {
+      _snack('Выберите входящие акты из Ансана', error: true);
+      return;
+    }
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Принять в Инчхон?'),
+        content: Text('Принять ${ids.length} акт(ов) на склад ICN?'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Отмена')),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Принять')),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    final res = await widget.database.completeScrapTransferBatch(
+      intakeIds: ids,
+      receivedBy: widget.actorCode,
+    );
+    if (res['ok'] != true) {
+      _snack(res['error']?.toString() ?? 'Ошибка приёмки', error: true);
+      return;
+    }
+    final n = res['received'] as int? ?? ids.length;
+    _snack('Принято в Инчхон: $n');
+    setState(() => _selectedJournalIds.clear());
     await _loadJournal();
   }
 
@@ -1410,15 +1527,33 @@ class _ScrapMetalIntakeScreenState extends State<ScrapMetalIntakeScreen>
           padding: const EdgeInsets.symmetric(horizontal: 12),
           child: _journalKpiBar(kpi),
         ),
-        if (!widget.hideJournalBulkWriteOff)
+        if (_showBatchTransferToIcn)
           Padding(
-            padding: const EdgeInsets.all(12),
+            padding: const EdgeInsets.symmetric(horizontal: 12),
             child: Align(
               alignment: Alignment.centerRight,
               child: FilledButton.icon(
-                onPressed: _writeOffSelected,
-                icon: const Icon(Icons.archive_outlined),
-                label: const Text('Списать выбранные / со склада'),
+                onPressed:
+                    _selectedJournalIds.isEmpty ? null : _batchTransferToIcn,
+                icon: const Icon(Icons.local_shipping_outlined),
+                label: Text(
+                  'Передать выбранные в Инчхон (${_selectedJournalIds.length})',
+                ),
+              ),
+            ),
+          ),
+        if (_showBatchReceiveAtIcn)
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+            child: Align(
+              alignment: Alignment.centerRight,
+              child: FilledButton.icon(
+                onPressed:
+                    _selectedJournalIds.isEmpty ? null : _batchReceiveAtIcn,
+                icon: const Icon(Icons.move_to_inbox_outlined),
+                label: Text(
+                  'Принять выбранные в Инчхон (${_selectedJournalIds.length})',
+                ),
               ),
             ),
           ),
@@ -1429,10 +1564,13 @@ class _ScrapMetalIntakeScreenState extends State<ScrapMetalIntakeScreen>
                   ? Center(child: Text('Нет актов', style: AppTypography.productMeta()))
                   : ListView.builder(
                       padding: const EdgeInsets.symmetric(horizontal: 12),
-                      itemCount: _journal.length,
+                      itemCount: _journalListEntries.length,
                       itemBuilder: (context, index) {
-                        final row = _journal[index];
-                        return _journalCard(row);
+                        final entry = _journalListEntries[index];
+                        if (entry is _JournalSectionHeader) {
+                          return entry.child;
+                        }
+                        return _journalCard(entry as Map<String, dynamic>);
                       },
                     ),
         ),
@@ -1602,13 +1740,16 @@ class _ScrapMetalIntakeScreenState extends State<ScrapMetalIntakeScreen>
   Future<void> _startScrapTransfer(Map<String, dynamic> row) async {
     final id = row['id']?.toString() ?? '';
     if (id.isEmpty) return;
-    final from = row['store_location']?.toString().toUpperCase() ?? 'ICN';
-    final to = from == 'ICN' ? 'ANS' : 'ICN';
+    if (!_canSelectForAnsTransfer(row)) {
+      _snack('Передать можно только акт в Ансане (in_stock)', error: true);
+      return;
+    }
+    const to = StoreLocationCode.icn;
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Отправить лом в трансфер?'),
-        content: Text('Маршрут: $from → $to'),
+        title: const Text('Передать в Инчхон?'),
+        content: const Text('Маршрут: ANS → ICN'),
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Отмена')),
           FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Отправить')),
@@ -1625,7 +1766,7 @@ class _ScrapMetalIntakeScreenState extends State<ScrapMetalIntakeScreen>
       _snack(result['error']?.toString() ?? 'Ошибка', error: true);
       return;
     }
-    _snack('Лом отправлен в $to');
+    _snack('Акт отправлен в пути в Инчхон');
     await _loadJournal();
   }
 
@@ -1640,7 +1781,7 @@ class _ScrapMetalIntakeScreenState extends State<ScrapMetalIntakeScreen>
       _snack(result['error']?.toString() ?? 'Ошибка приёмки', error: true);
       return;
     }
-    _snack('Лом принят на склад');
+    _snack('Принято в Инчхон');
     await _loadJournal();
   }
 
@@ -1650,7 +1791,7 @@ class _ScrapMetalIntakeScreenState extends State<ScrapMetalIntakeScreen>
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Отменить трансфер лома?'),
+        title: const Text('Отменить отправку в Инчхон?'),
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Нет')),
           FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Отменить')),
@@ -1667,15 +1808,40 @@ class _ScrapMetalIntakeScreenState extends State<ScrapMetalIntakeScreen>
     await _loadJournal();
   }
 
+  String _journalStatusLabel(Map<String, dynamic> row) {
+    final status = row['status']?.toString() ?? '';
+    if (_isIncomingToIcn(row)) {
+      return 'В пути из Ансана — ожидает приёмки';
+    }
+    if (_isAnsStore(row)) {
+      return switch (status) {
+        'in_transfer' => 'В пути в Инчхон',
+        'in_stock' => 'В Ансане',
+        _ => status,
+      };
+    }
+    if (_isIcnArchiveReceipt(row)) {
+      return row['accepted_by_name']?.toString() ?? 'Квитанция ICN';
+    }
+    return row['accepted_by_name']?.toString() ?? '';
+  }
+
   Widget _journalCard(Map<String, dynamic> row) {
     final id = row['id']?.toString() ?? '';
     final status = row['status']?.toString() ?? '';
-    final inStock = status == 'in_stock';
-    final inTransfer = status == 'in_transfer';
+    final inStockAns = _canSelectForAnsTransfer(row);
+    final incoming = _isIncomingToIcn(row);
+    final ansInTransfer =
+        _isAnsStore(row) && status == 'in_transfer';
+    final archive = _isIcnArchiveReceipt(row);
     final store = row['store_location']?.toString() ?? StoreLocationCode.icn;
     final transferTo = row['transfer_to_store']?.toString();
+    final showStoreBadge = !archive && !incoming;
     final colors = storeLocationBadgeColors(store);
     final selected = _selectedJournalIds.contains(id);
+    final canSelect =
+        (_showBatchTransferToIcn && inStockAns) ||
+        (_showBatchReceiveAtIcn && incoming);
 
     return Card(
       margin: const EdgeInsets.only(bottom: 10),
@@ -1686,47 +1852,59 @@ class _ScrapMetalIntakeScreenState extends State<ScrapMetalIntakeScreen>
           children: [
             Row(
               children: [
-                Checkbox(
-                  value: selected,
-                  onChanged: inStock
-                      ? (v) => setState(() {
-                            if (v == true) {
-                              _selectedJournalIds.add(id);
-                            } else {
-                              _selectedJournalIds.remove(id);
-                            }
-                          })
-                      : null,
-                ),
+                if (canSelect)
+                  Checkbox(
+                    value: selected,
+                    onChanged: (v) => setState(() {
+                      if (v == true) {
+                        _selectedJournalIds.add(id);
+                      } else {
+                        _selectedJournalIds.remove(id);
+                      }
+                    }),
+                  )
+                else
+                  const SizedBox(width: 12),
                 Expanded(
                   child: Text(
                     _formatKst(row['created_at']),
                     style: AppTypography.caption(fontWeight: FontWeight.w700),
                   ),
                 ),
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                  decoration: BoxDecoration(
-                    color: colors.bg,
-                    borderRadius: BorderRadius.circular(8),
+                if (showStoreBadge)
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                    decoration: BoxDecoration(
+                      color: colors.bg,
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: Text(
+                      storeLocationDisplayLabel(store),
+                      style: TextStyle(color: colors.fg, fontWeight: FontWeight.w700),
+                    ),
                   ),
-                  child: Text(
-                    storeLocationDisplayLabel(store),
-                    style: TextStyle(color: colors.fg, fontWeight: FontWeight.w700),
-                  ),
-                ),
               ],
             ),
             Text(
-              '${row['accepted_by_name']} · '
-              '${inStock
-                  ? 'На складе'
-                  : inTransfer
-                      ? 'В трансфере'
-                      : 'Списано'}',
+              archive
+                  ? _journalStatusLabel(row)
+                  : '${row['accepted_by_name']} · ${_journalStatusLabel(row)}',
               style: AppTypography.productMeta(),
             ),
-            if (inTransfer && transferTo != null)
+            if (incoming)
+              Container(
+                margin: const EdgeInsets.only(top: 6),
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                decoration: BoxDecoration(
+                  color: AppColors.accent.withValues(alpha: 0.12),
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Text(
+                  'ANS → ICN',
+                  style: AppTypography.caption(fontWeight: FontWeight.w700),
+                ),
+              )
+            else if (ansInTransfer && transferTo != null)
               Container(
                 margin: const EdgeInsets.only(top: 6),
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
@@ -1791,34 +1969,21 @@ class _ScrapMetalIntakeScreenState extends State<ScrapMetalIntakeScreen>
                   onPressed: () => _loadActToForm(row),
                   child: const Text('Редактировать'),
                 ),
-                if (inStock)
+                if (inStockAns)
                   FilledButton.tonal(
                     onPressed: () => _startScrapTransfer(row),
-                    child: const Text('В трансфер'),
+                    child: const Text('Передать в Инчхон'),
                   ),
-                if (inStock)
-                  OutlinedButton(
-                    onPressed: () async {
-                      final res = await widget.database.writeOffScrapMetalIntakes(ids: [id]);
-                      if (!res.ok) {
-                        _snack(res.error ?? 'Ошибка', error: true);
-                        return;
-                      }
-                      _snack('Списано со склада');
-                      await _loadJournal();
-                    },
-                    child: const Text('Списать со склада'),
-                  ),
-                if (inTransfer) ...[
-                  FilledButton(
-                    onPressed: () => _completeScrapTransfer(row),
-                    child: const Text('Принять лом'),
-                  ),
+                if (ansInTransfer)
                   OutlinedButton(
                     onPressed: () => _cancelScrapTransfer(row),
-                    child: const Text('Отменить'),
+                    child: const Text('Отменить отправку'),
                   ),
-                ],
+                if (incoming)
+                  FilledButton(
+                    onPressed: () => _completeScrapTransfer(row),
+                    child: const Text('Принять в Инчхон'),
+                  ),
                 TextButton(
                   onPressed: () => _deleteAct(id),
                   child: const Text('Удалить', style: TextStyle(color: AppColors.saleRed)),
@@ -1830,6 +1995,12 @@ class _ScrapMetalIntakeScreenState extends State<ScrapMetalIntakeScreen>
       ),
     );
   }
+}
+
+class _JournalSectionHeader {
+  const _JournalSectionHeader({required this.child});
+
+  final Widget child;
 }
 
 class _TradeInDeltaBanner extends StatelessWidget {

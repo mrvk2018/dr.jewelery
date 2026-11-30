@@ -86,12 +86,17 @@ abstract final class ScrapMetalRpc {
   static const noteParam = 'p_note';
   static const idParam = 'p_id';
   static const initiateScrapTransfer = 'initiate_scrap_transfer';
+  static const initiateScrapTransferBatch = 'initiate_scrap_transfer_batch';
   static const completeScrapTransfer = 'complete_scrap_transfer';
+  static const completeScrapTransferBatch = 'complete_scrap_transfer_batch';
   static const cancelScrapTransfer = 'cancel_scrap_transfer';
   static const intakeIdParam = 'p_intake_id';
+  static const intakeIdsParam = 'p_intake_ids';
   static const toStoreParam = 'p_to_store';
   static const senderCodeParam = 'p_sender_code';
   static const receiverCodeParam = 'p_receiver_code';
+  static const initiatedByParam = 'p_initiated_by';
+  static const receivedByParam = 'p_received_by';
 }
 
 /// Журнал лома по весу и пробе (migration 078).
@@ -924,6 +929,16 @@ abstract class DatabaseService {
   Future<Map<String, dynamic>> completeScrapTransfer({
     required String intakeId,
     required String receiverCode,
+  });
+
+  Future<Map<String, dynamic>> initiateScrapTransferBatch({
+    required List<String> intakeIds,
+    required String initiatedBy,
+  });
+
+  Future<Map<String, dynamic>> completeScrapTransferBatch({
+    required List<String> intakeIds,
+    required String receivedBy,
   });
 
   Future<Map<String, dynamic>> cancelScrapTransfer({required String intakeId});
@@ -4215,6 +4230,48 @@ class CloudDatabaseService implements DatabaseService {
       return _rpcJsonMap(result);
     } catch (error, stackTrace) {
       debugPrint('CloudDatabaseService.completeScrapTransfer failed: $error');
+      debugPrint('$stackTrace');
+      return {'ok': false, 'error': error.toString()};
+    }
+  }
+
+  @override
+  Future<Map<String, dynamic>> initiateScrapTransferBatch({
+    required List<String> intakeIds,
+    required String initiatedBy,
+  }) async {
+    try {
+      final result = await _supabaseClient.rpc(
+        ScrapMetalRpc.initiateScrapTransferBatch,
+        params: {
+          ScrapMetalRpc.intakeIdsParam: intakeIds.map((e) => e.trim()).toList(),
+          ScrapMetalRpc.initiatedByParam: initiatedBy.trim().toUpperCase(),
+        },
+      );
+      return _rpcJsonMap(result);
+    } catch (error, stackTrace) {
+      debugPrint('CloudDatabaseService.initiateScrapTransferBatch failed: $error');
+      debugPrint('$stackTrace');
+      return {'ok': false, 'error': error.toString()};
+    }
+  }
+
+  @override
+  Future<Map<String, dynamic>> completeScrapTransferBatch({
+    required List<String> intakeIds,
+    required String receivedBy,
+  }) async {
+    try {
+      final result = await _supabaseClient.rpc(
+        ScrapMetalRpc.completeScrapTransferBatch,
+        params: {
+          ScrapMetalRpc.intakeIdsParam: intakeIds.map((e) => e.trim()).toList(),
+          ScrapMetalRpc.receivedByParam: receivedBy.trim().toUpperCase(),
+        },
+      );
+      return _rpcJsonMap(result);
+    } catch (error, stackTrace) {
+      debugPrint('CloudDatabaseService.completeScrapTransferBatch failed: $error');
       debugPrint('$stackTrace');
       return {'ok': false, 'error': error.toString()};
     }

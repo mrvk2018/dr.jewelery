@@ -66,11 +66,11 @@ class JewelryLabelData {
       categoryColumn: map['category']?.toString(),
     );
 
-    final category = parsed.isOther
-        ? (map['category']?.toString().trim().isNotEmpty == true
-            ? map['category'].toString().trim()
-            : nameText)
-        : parsed.mainCategory;
+    final category = _resolveLabelCategory(
+      map: map,
+      parsed: parsed,
+      nameText: nameText,
+    );
 
     final subtype = parsed.catalogSubtype ??
         parsed.customSubtype ??
@@ -114,6 +114,65 @@ class JewelryLabelData {
       probeSizeWeightLine:
           legacyProbeLine.isEmpty ? '—' : legacyProbeLine,
     );
+  }
+
+  /// Верхняя строка бирки: только «Категория изделия», без SKU/веса/вставок.
+  static String _resolveLabelCategory({
+    required Map<String, dynamic> map,
+    required ParsedJewelryProductCategory parsed,
+    required String nameText,
+  }) {
+    final categoryCol = map['category']?.toString().trim() ?? '';
+
+    if (categoryCol.isNotEmpty) {
+      if (isKnownJewelryMainCategory(categoryCol)) {
+        return canonicalJewelryMainCategory(categoryCol);
+      }
+      if (!_isCompositeProductTitle(categoryCol)) {
+        return categoryCol;
+      }
+    }
+
+    if (!parsed.isOther &&
+        parsed.mainCategory != kJewelryCategoryOther) {
+      return parsed.mainCategory;
+    }
+
+    final fromName = _extractCategoryFromLegacyTitle(nameText);
+    if (fromName.isNotEmpty) return fromName;
+
+    return '';
+  }
+
+  static bool _isCompositeProductTitle(String text) {
+    final t = text.trim();
+    if (t.isEmpty) return false;
+    if (t.contains(kJewelryCategorySubtypeSeparator)) return false;
+    final words = t.split(RegExp(r'\s+'));
+    if (words.length < 2) return false;
+    return RegExp(r'\d').hasMatch(t);
+  }
+
+  static String _extractCategoryFromLegacyTitle(String nameText) {
+    final name = nameText.trim();
+    if (name.isEmpty) return '';
+
+    if (name.contains(kJewelryCategorySubtypeSeparator)) {
+      final first = name.split(kJewelryCategorySubtypeSeparator).first.trim();
+      if (first.isNotEmpty) {
+        return isKnownJewelryMainCategory(first)
+            ? canonicalJewelryMainCategory(first)
+            : first;
+      }
+    }
+
+    final firstToken = name.split(RegExp(r'\s+')).first.trim();
+    if (firstToken.isEmpty) return '';
+
+    if (isKnownJewelryMainCategory(firstToken)) {
+      return canonicalJewelryMainCategory(firstToken);
+    }
+    return firstToken;
   }
 
   static String _subtypeFromName(String name, String category) {

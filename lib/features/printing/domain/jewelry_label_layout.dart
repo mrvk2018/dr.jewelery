@@ -46,7 +46,7 @@ abstract final class JewelryLabelLayout {
   static const double frontSizeBlockTopYMm = 0.45;
   static const double frontSizeBlockHeightMm = 3.45;
 
-  static const double fontCategoryPt = 5.2;
+  static const double fontCategoryPt = 5.4;
   static const double fontWeightPt = 5.6;
   static const double fontFrontSizePt = 7.2;
   static const double fontPricePt = 8.5;

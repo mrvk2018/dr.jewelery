@@ -20,40 +20,32 @@ abstract final class TsplJewelryLabelBuilder {
       JewelryLabelLayout.frontCategoryYDots,
       data.category,
       font: '2',
-      xMul: 1,
-      yMul: 1,
     );
 
-    _text(
+    _textEmphasis(
       buffer,
       JewelryLabelLayout.textOriginXDots,
       JewelryLabelLayout.frontWeightYDots,
       data.weightLine,
       font: '3',
-      xMul: 1,
-      yMul: 1,
     );
 
     if (data.hasBackSize) {
-      _text(
+      _textEmphasis(
         buffer,
         JewelryLabelLayout.frontSizeColumnXDots,
         JewelryLabelLayout.frontSizeYDots,
         data.frontSizeLine,
-        font: '3',
-        xMul: 1,
-        yMul: 2,
+        font: '4',
       );
     }
 
-    _text(
+    _textEmphasis(
       buffer,
       JewelryLabelLayout.textOriginXDots,
       JewelryLabelLayout.frontPriceYDots,
       data.showroomPriceLine,
-      font: '4',
-      xMul: 1,
-      yMul: 1,
+      font: '5',
     );
 
     if (data.hasFrontInsert) {
@@ -63,8 +55,6 @@ abstract final class TsplJewelryLabelBuilder {
         JewelryLabelLayout.frontInsertYDots,
         data.frontInsertsLine,
         font: '2',
-        xMul: 1,
-        yMul: 1,
       );
     }
 
@@ -76,14 +66,12 @@ abstract final class TsplJewelryLabelBuilder {
     );
 
     if (data.hasBackSize) {
-      _text(
+      _textEmphasis(
         buffer,
-        JewelryLabelLayout.backRotatedSizeXDots,
+        JewelryLabelLayout.backTextLeftDots,
         JewelryLabelLayout.backRotatedSizeYDots,
         data.backRotatedSizeLine,
         font: '4',
-        xMul: 1,
-        yMul: 1,
         rotation: JewelryLabelLayout.tsplRotate90,
       );
     }
@@ -106,6 +94,26 @@ abstract final class TsplJewelryLabelBuilder {
     final escaped = _escapeTspl(text);
     buffer.writeln(
       'TEXT $xDots,$yDots,"$font",$rotation,$xMul,$yMul,"$escaped"',
+    );
+  }
+
+  /// Двойной проход + крупный шрифт для контраста на термоленте.
+  static void _textEmphasis(
+    StringBuffer buffer,
+    int xDots,
+    int yDots,
+    String text, {
+    String font = '3',
+    int rotation = 0,
+  }) {
+    _text(buffer, xDots, yDots, text, font: font, rotation: rotation);
+    _text(
+      buffer,
+      xDots + 1,
+      yDots,
+      text,
+      font: font,
+      rotation: rotation,
     );
   }
 

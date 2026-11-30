@@ -18,11 +18,15 @@ abstract final class JewelryLabelLayout {
   static const double backEarLeftMm = 40.0;
   static const double backEarRightMm = 59.0;
 
-  /// Лицо: колонка названия/веса/цены/вставки (3.8 … 19.3 mm).
+  /// Лицо: рабочая полоса X = 3.8 … 19.3 mm (зазор 0.7 mm до перемычки 20.0).
   static const double frontContentLeftMm = 3.8;
-  static const double frontLeftColumnWidthMm = 9.2;
-  static const double frontSizeColumnLeftMm = 13.4;
-  static const double frontSizeColumnWidthMm = 5.6;
+  static const double frontContentRightMm = 19.3;
+  static const double frontLeftColumnWidthMm = 6.5;
+  static const double frontSizeColumnLeftMm = 10.5;
+  static const double frontSizeColumnWidthMm = 8.8;
+
+  static double get frontFullContentWidthMm =>
+      frontContentRightMm - frontContentLeftMm;
 
   static double mm(double value) => value * PdfPageFormat.mm;
 
@@ -32,20 +36,21 @@ abstract final class JewelryLabelLayout {
         marginAll: 0,
       );
 
-  /// Левая половина: Y строк (mm от верха).
+  /// Лицо: Y (mm от верха ленты).
   static const double frontCategoryYMm = 0.45;
-  static const double frontWeightYMm = 1.95;
-  static const double frontPriceYMm = 4.15;
-  static const double frontInsertYMm = 6.35;
+  static const double frontWeightYMm = 2.0;
+  static const double frontPriceYMm = 4.3;
+  static const double frontInsertYMm = 7.5;
 
+  /// Верхний ярус: размер на две строки (0.45 … 3.9 mm).
   static const double frontSizeBlockTopYMm = 0.45;
-  static const double frontSizeBlockHeightMm = 3.35;
+  static const double frontSizeBlockHeightMm = 3.45;
 
-  static const double fontCategoryPt = 5.0;
+  static const double fontCategoryPt = 5.2;
   static const double fontWeightPt = 5.6;
-  static const double fontFrontSizePt = 7.0;
-  static const double fontPricePt = 6.8;
-  static const double fontInsertPt = 4.5;
+  static const double fontFrontSizePt = 7.2;
+  static const double fontPricePt = 8.5;
+  static const double fontInsertPt = 5.2;
 
   static const double textLineHeight = 1.0;
   static const double pdfLineSpacing = 0;
@@ -55,10 +60,20 @@ abstract final class JewelryLabelLayout {
   static const double backQrTopMm = 1.8;
   static const double backQrSizeMm = 8.0;
 
-  /// Вертикальный размер вдоль правого края (центр поворота).
-  static const double backRotatedSizeXMm = 57.4;
+  /// Текст справа от QR: X = 49.8 … 58.5 mm.
+  static const double backTextLeftMm = 49.8;
+  static const double backTextRightMm = 58.5;
+  static const double backTextWidthMm = backTextRightMm - backTextLeftMm;
+
+  static const double backRotatedSizeTopYMm = 1.2;
+  static const double backRotatedSizeBottomYMm = 10.8;
+  static const double backRotatedSizeZoneHeightMm =
+      backRotatedSizeBottomYMm - backRotatedSizeTopYMm;
+
+  /// Центр зоны 49.8…58.5 mm (не у края 59.0).
+  static const double backRotatedSizeXMm = 54.0;
   static const double backRotatedSizeYMm = 6.0;
-  static const double fontBackRotatedSizePt = 7.2;
+  static const double fontBackRotatedSizePt = 7.8;
 
   static const int frontInsertMaxChars = 18;
 
@@ -98,6 +113,7 @@ abstract final class JewelryLabelLayout {
 
   static int get backRotatedSizeXDots => mmToDots(backRotatedSizeXMm);
   static int get backRotatedSizeYDots => mmToDots(backRotatedSizeYMm);
+  static int get backTextLeftDots => mmToDots(backTextLeftMm);
 }
 
 enum LabelPrinterProtocol {

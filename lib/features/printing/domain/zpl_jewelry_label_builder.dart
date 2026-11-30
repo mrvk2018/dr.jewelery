@@ -16,33 +16,33 @@ abstract final class ZplJewelryLabelBuilder {
       JewelryLabelLayout.textOriginXDots,
       JewelryLabelLayout.frontCategoryYDots,
       data.category,
-      16,
+      15,
     );
 
-    _line(
+    _lineEmphasis(
       buffer,
       JewelryLabelLayout.textOriginXDots,
       JewelryLabelLayout.frontWeightYDots,
       data.weightLine,
-      18,
+      20,
     );
 
     if (data.hasBackSize) {
-      _line(
+      _lineEmphasis(
         buffer,
         JewelryLabelLayout.frontSizeColumnXDots,
         JewelryLabelLayout.frontSizeYDots,
         data.frontSizeLine,
-        22,
+        24,
       );
     }
 
-    _line(
+    _lineEmphasis(
       buffer,
       JewelryLabelLayout.textOriginXDots,
       JewelryLabelLayout.frontPriceYDots,
       data.showroomPriceLine,
-      24,
+      28,
     );
 
     if (data.hasFrontInsert) {
@@ -51,7 +51,7 @@ abstract final class ZplJewelryLabelBuilder {
         JewelryLabelLayout.textOriginXDots,
         JewelryLabelLayout.frontInsertYDots,
         data.frontInsertsLine,
-        14,
+        15,
       );
     }
 
@@ -65,9 +65,9 @@ abstract final class ZplJewelryLabelBuilder {
 
     if (data.hasBackSize) {
       buffer.writeln(
-        '^FO${JewelryLabelLayout.backRotatedSizeXDots},'
-        '${JewelryLabelLayout.backRotatedSizeYDots}'
-        '^A0R,22,20'
+        '^FO${JewelryLabelLayout.backTextLeftDots},'
+        '${JewelryLabelLayout.mmToDots(JewelryLabelLayout.backRotatedSizeTopYMm)}'
+        '^A0R,26,24'
         '^FD${_escapeZpl(data.backRotatedSizeLine)}^FS',
       );
     }
@@ -89,6 +89,12 @@ abstract final class ZplJewelryLabelBuilder {
       '^A0N,$height,$height'
       '^FD${_escapeZpl(text)}^FS',
     );
+  }
+
+  static void _lineEmphasis(StringBuffer buffer, int x, int y, String text, int h) {
+    if (text.trim().isEmpty) return;
+    _line(buffer, x, y, text, h);
+    _line(buffer, x + 1, y, text, h);
   }
 
   static String _escapeZpl(String raw) {

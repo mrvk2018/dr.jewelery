@@ -111,42 +111,42 @@ abstract final class JewelryLabelPdfBuilder {
             fontSize: JewelryLabelLayout.fontCategoryPt,
             fitDown: true,
           ),
-          textAt(
-            xMm: leftX,
-            yMm: JewelryLabelLayout.frontWeightYMm,
-            widthMm: leftW,
-            text: data.weightLine,
-            font: bold,
-            fontSize: JewelryLabelLayout.fontWeightPt,
-            fitDown: true,
-          ),
           if (data.hasBackSize)
-            pw.Positioned(
-              left: JewelryLabelLayout.mm(sizeX),
-              top: JewelryLabelLayout.mm(JewelryLabelLayout.frontSizeBlockTopYMm),
-              child: pw.SizedBox(
-                width: JewelryLabelLayout.mm(sizeW),
-                height: JewelryLabelLayout.mm(
-                  JewelryLabelLayout.frontSizeBlockHeightMm,
-                ),
-                child: pw.FittedBox(
-                  fit: pw.BoxFit.scaleDown,
-                  alignment: pw.Alignment.centerRight,
-                  child: pw.Text(
-                    data.frontSizeLine,
-                    style: pw.TextStyle(
-                      font: bold,
-                      fontSize: JewelryLabelLayout.fontFrontSizePt,
-                      lineSpacing: JewelryLabelLayout.pdfLineSpacing,
-                    ),
-                    maxLines: 1,
-                    softWrap: false,
-                    overflow: pw.TextOverflow.clip,
-                    textAlign: pw.TextAlign.right,
+            textAt(
+              xMm: leftX,
+              yMm: JewelryLabelLayout.frontSizeLineYMm,
+              widthMm: leftW,
+              text: data.frontSizeLine,
+              font: bold,
+              fontSize: JewelryLabelLayout.fontFrontSizeLinePt,
+              fitDown: true,
+            ),
+          pw.Positioned(
+            left: JewelryLabelLayout.mm(sizeX),
+            top: JewelryLabelLayout.mm(JewelryLabelLayout.frontWeightBlockTopYMm),
+            child: pw.SizedBox(
+              width: JewelryLabelLayout.mm(sizeW),
+              height: JewelryLabelLayout.mm(
+                JewelryLabelLayout.frontWeightBlockHeightMm,
+              ),
+              child: pw.FittedBox(
+                fit: pw.BoxFit.scaleDown,
+                alignment: pw.Alignment.centerRight,
+                child: pw.Text(
+                  data.weightLine,
+                  style: pw.TextStyle(
+                    font: bold,
+                    fontSize: JewelryLabelLayout.fontFrontWeightPt,
+                    lineSpacing: JewelryLabelLayout.pdfLineSpacing,
                   ),
+                  maxLines: 1,
+                  softWrap: false,
+                  overflow: pw.TextOverflow.clip,
+                  textAlign: pw.TextAlign.right,
                 ),
               ),
             ),
+          ),
           textAt(
             xMm: leftX,
             yMm: JewelryLabelLayout.frontPriceYMm,

@@ -38,17 +38,18 @@ abstract final class JewelryLabelLayout {
 
   /// Лицо: Y (mm от верха ленты).
   static const double frontCategoryYMm = 0.45;
-  static const double frontWeightYMm = 2.0;
+  /// Строка 2 слева: «р. …» (0.45 … 3.9 — верхний блок).
+  static const double frontSizeLineYMm = 2.0;
   static const double frontPriceYMm = 4.3;
   static const double frontInsertYMm = 7.5;
 
-  /// Верхний ярус: размер на две строки (0.45 … 3.9 mm).
-  static const double frontSizeBlockTopYMm = 0.45;
-  static const double frontSizeBlockHeightMm = 3.45;
+  /// Правая колонка верхнего блока: вес на две строки (0.45 … 3.9 mm).
+  static const double frontWeightBlockTopYMm = 0.45;
+  static const double frontWeightBlockHeightMm = 3.45;
 
   static const double fontCategoryPt = 5.4;
-  static const double fontWeightPt = 5.6;
-  static const double fontFrontSizePt = 7.2;
+  static const double fontFrontSizeLinePt = 5.6;
+  static const double fontFrontWeightPt = 7.2;
   static const double fontPricePt = 8.5;
   static const double fontInsertPt = 5.2;
 
@@ -102,10 +103,10 @@ abstract final class JewelryLabelLayout {
   static int get textOriginXDots => mmToDots(frontContentLeftMm);
   static int get frontSizeColumnXDots => mmToDots(frontSizeColumnLeftMm);
   static int get frontCategoryYDots => mmToDots(frontCategoryYMm);
-  static int get frontWeightYDots => mmToDots(frontWeightYMm);
+  static int get frontSizeLineYDots => mmToDots(frontSizeLineYMm);
   static int get frontPriceYDots => mmToDots(frontPriceYMm);
   static int get frontInsertYDots => mmToDots(frontInsertYMm);
-  static int get frontSizeYDots => mmToDots(frontSizeBlockTopYMm);
+  static int get frontWeightBlockYDots => mmToDots(frontWeightBlockTopYMm);
 
   static int get backQrLeftDots => mmToDots(backQrLeftMm);
   static int get backQrTopDots => mmToDots(backQrTopMm);

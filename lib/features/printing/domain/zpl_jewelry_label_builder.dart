@@ -19,23 +19,23 @@ abstract final class ZplJewelryLabelBuilder {
       15,
     );
 
-    _lineEmphasis(
-      buffer,
-      JewelryLabelLayout.textOriginXDots,
-      JewelryLabelLayout.frontWeightYDots,
-      data.weightLine,
-      20,
-    );
-
     if (data.hasBackSize) {
       _lineEmphasis(
         buffer,
-        JewelryLabelLayout.frontSizeColumnXDots,
-        JewelryLabelLayout.frontSizeYDots,
+        JewelryLabelLayout.textOriginXDots,
+        JewelryLabelLayout.frontSizeLineYDots,
         data.frontSizeLine,
-        24,
+        20,
       );
     }
+
+    _lineEmphasis(
+      buffer,
+      JewelryLabelLayout.frontSizeColumnXDots,
+      JewelryLabelLayout.frontWeightBlockYDots,
+      data.weightLine,
+      24,
+    );
 
     _lineEmphasis(
       buffer,

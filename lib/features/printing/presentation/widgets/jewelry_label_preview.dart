@@ -145,41 +145,41 @@ class JewelryLabelPreview extends StatelessWidget {
       ),
     );
 
-    addAt(
-      leftX,
-      JewelryLabelLayout.frontWeightYMm,
-      leftW,
-      FittedBox(
-        fit: BoxFit.scaleDown,
-        alignment: Alignment.centerLeft,
-        child: line(
-          data.weightLine,
-          fontPt: JewelryLabelLayout.fontWeightPt,
-          weight: FontWeight.w700,
-        ),
-      ),
-    );
-
     if (data.hasBackSize) {
       addAt(
-        sizeX,
-        JewelryLabelLayout.frontSizeBlockTopYMm,
-        sizeW,
-        SizedBox(
-          height: mmPx(JewelryLabelLayout.frontSizeBlockHeightMm),
-          child: FittedBox(
-            fit: BoxFit.scaleDown,
-            alignment: Alignment.centerRight,
-            child: line(
-              data.frontSizeLine,
-              fontPt: JewelryLabelLayout.fontFrontSizePt,
-              weight: FontWeight.w700,
-              align: TextAlign.right,
-            ),
+        leftX,
+        JewelryLabelLayout.frontSizeLineYMm,
+        leftW,
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          alignment: Alignment.centerLeft,
+          child: line(
+            data.frontSizeLine,
+            fontPt: JewelryLabelLayout.fontFrontSizeLinePt,
+            weight: FontWeight.w700,
           ),
         ),
       );
     }
+
+    addAt(
+      sizeX,
+      JewelryLabelLayout.frontWeightBlockTopYMm,
+      sizeW,
+      SizedBox(
+        height: mmPx(JewelryLabelLayout.frontWeightBlockHeightMm),
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          alignment: Alignment.centerRight,
+          child: line(
+            data.weightLine,
+            fontPt: JewelryLabelLayout.fontFrontWeightPt,
+            weight: FontWeight.w700,
+            align: TextAlign.right,
+          ),
+        ),
+      ),
+    );
 
     addAt(
       leftX,

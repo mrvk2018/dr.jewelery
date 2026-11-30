@@ -22,23 +22,23 @@ abstract final class TsplJewelryLabelBuilder {
       font: '2',
     );
 
-    _textEmphasis(
-      buffer,
-      JewelryLabelLayout.textOriginXDots,
-      JewelryLabelLayout.frontWeightYDots,
-      data.weightLine,
-      font: '3',
-    );
-
     if (data.hasBackSize) {
       _textEmphasis(
         buffer,
-        JewelryLabelLayout.frontSizeColumnXDots,
-        JewelryLabelLayout.frontSizeYDots,
+        JewelryLabelLayout.textOriginXDots,
+        JewelryLabelLayout.frontSizeLineYDots,
         data.frontSizeLine,
-        font: '4',
+        font: '3',
       );
     }
+
+    _textEmphasis(
+      buffer,
+      JewelryLabelLayout.frontSizeColumnXDots,
+      JewelryLabelLayout.frontWeightBlockYDots,
+      data.weightLine,
+      font: '4',
+    );
 
     _textEmphasis(
       buffer,

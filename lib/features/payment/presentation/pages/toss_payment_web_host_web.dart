@@ -3,7 +3,6 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:html' as html;
-import 'dart:js' as js;
 import 'dart:ui_web' as ui_web;
 
 import 'package:flutter/material.dart';
@@ -65,15 +64,21 @@ class TossPaymentWebHost extends StatefulWidget {
 
 class _TossPaymentWebHostState extends State<TossPaymentWebHost> {
   late final String _viewType;
+  late final String _paymentMethodId;
+  late final String _agreementId;
   StreamSubscription<html.Event>? _messageSub;
   var _tossWidgetsReady = false;
   var _isCompleting = false;
   var _mountFailed = false;
+  String? _requestError;
 
   @override
   void initState() {
     super.initState();
-    _viewType = 'toss-payment-host-${_tossViewId++}';
+    final slot = _tossViewId++;
+    _viewType = 'toss-payment-host-$slot';
+    _paymentMethodId = 'payment-method-$slot';
+    _agreementId = 'agreement-$slot';
     _registerTossDomHost();
     _messageSub = html.window.onMessage.listen(_onWindowMessage);
   }
@@ -85,6 +90,9 @@ class _TossPaymentWebHostState extends State<TossPaymentWebHost> {
   }
 
   void _registerTossDomHost() {
+    final paymentSelector = '#$_paymentMethodId';
+    final agreementSelector = '#$_agreementId';
+
     // ignore: undefined_prefixed_name
     ui_web.platformViewRegistry.registerViewFactory(_viewType, (int viewId) {
       final root = html.DivElement()
@@ -96,13 +104,13 @@ class _TossPaymentWebHostState extends State<TossPaymentWebHost> {
       root
         ..append(
           html.DivElement()
-            ..id = 'payment-method'
+            ..id = _paymentMethodId
             ..style.width = '100%'
             ..style.minHeight = '48px',
         )
         ..append(
           html.DivElement()
-            ..id = 'agreement'
+            ..id = _agreementId
             ..style.width = '100%'
             ..style.minHeight = '48px',
         );
@@ -120,6 +128,8 @@ class _TossPaymentWebHostState extends State<TossPaymentWebHost> {
             orderName: widget.orderName,
             customerName: widget.customerName,
             customerEmail: widget.customerEmail,
+            paymentMethodSelector: paymentSelector,
+            agreementSelector: agreementSelector,
           );
         root.append(script);
       } catch (error, stackTrace) {
@@ -144,7 +154,10 @@ class _TossPaymentWebHostState extends State<TossPaymentWebHost> {
 
     final type = data['type']?.toString();
     if (type == 'ready') {
-      setState(() => _tossWidgetsReady = true);
+      setState(() {
+        _tossWidgetsReady = true;
+        _requestError = null;
+      });
       return;
     }
     if (type == 'error') {
@@ -152,6 +165,17 @@ class _TossPaymentWebHostState extends State<TossPaymentWebHost> {
       if (!_tossWidgetsReady) {
         setState(() => _mountFailed = true);
       }
+      return;
+    }
+    if (type == 'request-error') {
+      final msg = data['message']?.toString() ?? 'Не удалось начать оплату';
+      setState(() => _requestError = msg);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(msg),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
     }
   }
 
@@ -185,10 +209,16 @@ class _TossPaymentWebHostState extends State<TossPaymentWebHost> {
   }
 
   Future<void> _submitPayment() async {
-    if (!_tossWidgetsReady) {
-      return;
-    }
-    js.context.callMethod('requestTossPayment');
+    if (!_tossWidgetsReady) return;
+    setState(() => _requestError = null);
+
+    html.window.postMessage(
+      jsonEncode(const {
+        'source': 'dr-jewelry-toss-flutter',
+        'type': 'request-payment',
+      }),
+      '*',
+    );
   }
 
   @override
@@ -203,7 +233,7 @@ class _TossPaymentWebHostState extends State<TossPaymentWebHost> {
         appBar: AppBar(
           title: Text(
             'Toss Payments',
-            style: AppTypography.heading(fontSize: 18),
+            style: AppTypography.heading(fontSize: 20),
           ),
           leading: IconButton(
             icon: const Icon(Icons.close),
@@ -212,6 +242,35 @@ class _TossPaymentWebHostState extends State<TossPaymentWebHost> {
         ),
         body: Column(
           children: [
+            if (_requestError != null)
+              Material(
+                color: AppColors.saleRed.withValues(alpha: 0.12),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 8,
+                  ),
+                  child: Row(
+                    children: [
+                      const Icon(
+                        Icons.error_outline,
+                        color: AppColors.saleRed,
+                        size: 20,
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          _requestError!,
+                          style: AppTypography.productMeta().copyWith(
+                            color: AppColors.saleRed,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
             Expanded(
               child: Stack(
                 children: [

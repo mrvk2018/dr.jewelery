@@ -25,6 +25,8 @@ class TossPaymentWidgetHtml {
     String customerName = '',
     String customerEmail = '',
     bool notifyViaPostMessage = true,
+    String paymentMethodSelector = '#payment-method',
+    String agreementSelector = '#agreement',
   }) {
     return build(
       clientKey: clientKey,
@@ -38,6 +40,8 @@ class TossPaymentWidgetHtml {
       customerEmail: customerEmail,
       notifyViaPostMessage: notifyViaPostMessage,
       bodyOnly: true,
+      paymentMethodSelector: paymentMethodSelector,
+      agreementSelector: agreementSelector,
     );
   }
 
@@ -53,6 +57,8 @@ class TossPaymentWidgetHtml {
     String customerEmail = '',
     bool notifyViaPostMessage = false,
     bool bodyOnly = false,
+    String paymentMethodSelector = '#payment-method',
+    String agreementSelector = '#agreement',
   }) {
     final jsClientKey = _escapeJsString(clientKey);
     final jsCustomerKey = _escapeJsString(customerKey);
@@ -62,6 +68,8 @@ class TossPaymentWidgetHtml {
     final jsOrderName = _escapeJsString(orderName);
     final jsCustomerName = _escapeJsString(customerName);
     final jsCustomerEmail = _escapeJsString(customerEmail);
+    final jsPaymentSelector = _escapeJsString(paymentMethodSelector);
+    final jsAgreementSelector = _escapeJsString(agreementSelector);
     final customerFieldsJs = (customerName.isNotEmpty || customerEmail.isNotEmpty)
         ? '''
           customerName: "$jsCustomerName",
@@ -108,12 +116,12 @@ class TossPaymentWidgetHtml {
         });
 
         await tossWidgets.renderPaymentMethods({
-          selector: "#payment-method",
+          selector: "$jsPaymentSelector",
           variantKey: "DEFAULT"
         });
 
         await tossWidgets.renderAgreement({
-          selector: "#agreement",
+          selector: "$jsAgreementSelector",
           variantKey: "AGREEMENT"
         });
 
@@ -131,9 +139,20 @@ class TossPaymentWidgetHtml {
     async function requestTossPayment() {
       try {
         if (!tossWidgets) {
-          console.error("Toss widgets not ready");
+          var notReady = "Toss widgets not ready";
+          console.error(notReady);
+          if (typeof tossPostMessage === 'function') {
+            tossPostMessage({ source: 'dr-jewelry-toss', type: 'request-error', message: notReady });
+          }
           return;
         }
+        try {
+          sessionStorage.setItem('drjewelry-toss-pending', JSON.stringify({
+            orderId: "$jsOrderId",
+            amount: $amount,
+            currency: "KRW"
+          }));
+        } catch (storageErr) {}
         await tossWidgets.requestPayment({
           orderId: "$jsOrderId",
           orderName: "$jsOrderName",
@@ -145,9 +164,26 @@ class TossPaymentWidgetHtml {
       } catch (error) {
         var msg = (error && error.message) ? error.message : String(error);
         console.error("requestPayment error:", msg);
+        if (typeof tossPostMessage === 'function') {
+          tossPostMessage({ source: 'dr-jewelry-toss', type: 'request-error', message: msg });
+        }
       }
     }
     window.requestTossPayment = requestTossPayment;
+    try { window.top.requestTossPayment = requestTossPayment; } catch (e) {}
+
+    window.addEventListener('message', function(event) {
+      try {
+        var raw = event.data;
+        var data = (typeof raw === 'string') ? JSON.parse(raw) : raw;
+        if (!data || data.source !== 'dr-jewelry-toss-flutter') return;
+        if (data.type === 'request-payment') {
+          requestTossPayment();
+        }
+      } catch (listenerErr) {
+        console.error('Toss message listener:', listenerErr);
+      }
+    });
 
     function loadTossSdk() {
       var existing = document.querySelector('script[data-toss-sdk]');

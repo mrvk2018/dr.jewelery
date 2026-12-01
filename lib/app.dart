@@ -1,4 +1,9 @@
+import 'dart:async';
+
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+
+import 'features/payment/application/toss_web_payment_return_handler.dart';
 
 import 'core/constants/app_constants.dart';
 import 'core/services/database_service.dart';
@@ -220,10 +225,31 @@ class _AppRootGate extends StatefulWidget {
 class _AppRootGateState extends State<_AppRootGate> {
   late bool _showOnboarding = !widget.storage.isOnboardingComplete;
 
+  @override
+  void initState() {
+    super.initState();
+    if (kIsWeb) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        _scheduleTossReturnHandling();
+      });
+    }
+  }
+
+  void _scheduleTossReturnHandling() {
+    if (_showOnboarding) return;
+    if (!mounted) return;
+    unawaited(TossWebPaymentReturnHandler.tryCompleteFromUrl(context));
+  }
+
   Future<void> _completeOnboarding() async {
     await widget.storage.completeOnboarding();
     if (!mounted) return;
     setState(() => _showOnboarding = false);
+    if (kIsWeb) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        _scheduleTossReturnHandling();
+      });
+    }
   }
 
   @override

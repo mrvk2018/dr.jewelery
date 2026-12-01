@@ -111,6 +111,7 @@ class _TossWebViewMobilePageState extends State<_TossWebViewMobilePage> {
       orderName: widget.orderName,
       customerName: widget.customerName,
       customerEmail: widget.customerEmail,
+      includeNativeCardAppScheme: true,
     );
 
     _controller = WebViewController()

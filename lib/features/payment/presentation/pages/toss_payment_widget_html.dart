@@ -39,6 +39,7 @@ class TossPaymentWidgetHtml {
       customerName: customerName,
       customerEmail: customerEmail,
       notifyViaPostMessage: notifyViaPostMessage,
+      includeNativeCardAppScheme: false,
       bodyOnly: true,
       paymentMethodSelector: paymentMethodSelector,
       agreementSelector: agreementSelector,
@@ -56,6 +57,7 @@ class TossPaymentWidgetHtml {
     String customerName = '',
     String customerEmail = '',
     bool notifyViaPostMessage = false,
+    bool includeNativeCardAppScheme = false,
     bool bodyOnly = false,
     String paymentMethodSelector = '#payment-method',
     String agreementSelector = '#agreement',
@@ -75,6 +77,12 @@ class TossPaymentWidgetHtml {
           customerName: "$jsCustomerName",
           customerEmail: "$jsCustomerEmail",
         '''
+        : '';
+
+    final cardAppSchemeJs = includeNativeCardAppScheme
+        ? '''
+          card: { appScheme: "drjewelry://" },
+'''
         : '';
 
     final readyBridge = notifyViaPostMessage
@@ -158,8 +166,8 @@ class TossPaymentWidgetHtml {
           orderName: "$jsOrderName",
           successUrl: "$jsSuccessUrl",
           failUrl: "$jsFailUrl",
-          appScheme: "drjewelry",
           $customerFieldsJs
+          $cardAppSchemeJs
         });
       } catch (error) {
         var msg = (error && error.message) ? error.message : String(error);

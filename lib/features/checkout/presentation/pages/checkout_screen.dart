@@ -8,7 +8,6 @@ import '../utils/checkout_unavailable_messages.dart';
 import '../../../../core/extensions/context_extensions.dart';
 import '../../../../core/l10n/checkout_localizations.dart';
 import '../../../../core/services/checkout_address_storage.dart';
-import '../../../../core/services/korean_address_service.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_typography.dart';
 import '../../../../core/utils/korean_phone_formatter.dart';
@@ -21,7 +20,7 @@ import '../../../../shared/providers/profile_scope.dart';
 import '../../domain/checkout_seller_referral_discount.dart';
 import '../../domain/models/delivery_method.dart';
 import '../../domain/models/shipping_address.dart';
-import 'daum_postcode_web_view_page.dart';
+import 'daum_postcode_picker.dart';
 
 /// Экран оформления заказа с корейской логистикой (PIPA / Daum Postcode).
 class CheckoutScreen extends StatefulWidget {
@@ -49,6 +48,8 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
   final TextEditingController _sellerPromoController = TextEditingController();
 
   DeliveryMethod _deliveryMethod = DeliveryMethod.courier;
+
+  bool get _isPickup => _deliveryMethod == DeliveryMethod.pickup;
   bool _isSearchingAddress = false;
   bool _isApplyingSellerPromo = false;
   bool _isValidatingCheckout = false;
@@ -254,11 +255,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     });
 
     try {
-      final result = await Navigator.of(context).push<KoreanAddressLookupResult>(
-        MaterialPageRoute(
-          builder: (_) => const DaumPostcodeWebViewPage(),
-        ),
-      );
+      final result = await openDaumPostcodePicker(context);
 
       if (!mounted) return;
       if (result != null) {
@@ -285,15 +282,17 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
   }
 
   String? _validateForm() {
-    final postalCode = _postalCodeController.text.trim();
-    if (!RegExp(r'^\d{5}$').hasMatch(postalCode)) {
-      return tr(CheckoutStringKeys.errorPostalCode);
-    }
-    if (_roadAddressController.text.trim().isEmpty) {
-      return tr(CheckoutStringKeys.errorRoadAddress);
-    }
-    if (_detailAddressController.text.trim().isEmpty) {
-      return tr(CheckoutStringKeys.errorDetailAddress);
+    if (!_isPickup) {
+      final postalCode = _postalCodeController.text.trim();
+      if (!RegExp(r'^\d{5}$').hasMatch(postalCode)) {
+        return tr(CheckoutStringKeys.errorPostalCode);
+      }
+      if (_roadAddressController.text.trim().isEmpty) {
+        return tr(CheckoutStringKeys.errorRoadAddress);
+      }
+      if (_detailAddressController.text.trim().isEmpty) {
+        return tr(CheckoutStringKeys.errorDetailAddress);
+      }
     }
     if (_nameController.text.trim().isEmpty) {
       return tr(CheckoutStringKeys.errorRecipientName);
@@ -458,90 +457,125 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             _CheckoutSection(
-              title: tr(CheckoutStringKeys.deliveryAddress),
+              title: tr(CheckoutStringKeys.deliveryMethod),
               child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Text(
-                    tr(CheckoutStringKeys.postalCode),
-                    style: AppTypography.caption(fontWeight: FontWeight.w600)
-                        .copyWith(fontSize: 13),
-                  ),
-                  const SizedBox(height: 8),
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Expanded(
-                        child: _CheckoutTextField(
-                          controller: _postalCodeController,
-                          hint: tr(CheckoutStringKeys.postalCodeHint),
-                          keyboardType: TextInputType.number,
-                          inputFormatters: [
-                            FilteringTextInputFormatter.digitsOnly,
-                            LengthLimitingTextInputFormatter(5),
-                          ],
-                          onChanged: (_) => _onCheckoutFieldChanged(),
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      SizedBox(
-                        height: 52,
-                        child: ElevatedButton(
-                          onPressed:
-                              _isSearchingAddress ? null : _searchAddress,
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: AppColors.accent,
-                            foregroundColor: AppColors.textOnAccent,
-                            disabledBackgroundColor:
-                                AppColors.accent.withValues(alpha: 0.5),
-                            elevation: 0,
-                            padding: const EdgeInsets.symmetric(horizontal: 20),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(12),
-                            ),
-                          ),
-                          child: _isSearchingAddress
-                              ? const SizedBox(
-                                  width: 20,
-                                  height: 20,
-                                  child: CircularProgressIndicator(
-                                    strokeWidth: 2,
-                                    color: AppColors.textOnAccent,
-                                  ),
-                                )
-                              : Text(
-                                  tr(CheckoutStringKeys.search),
-                                  style: AppTypography.caption(
-                                    fontWeight: FontWeight.w700,
-                                    color: AppColors.textOnAccent,
-                                  ).copyWith(fontSize: 14),
-                                ),
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 16),
-                  _CheckoutLabeledField(
-                    label: tr(CheckoutStringKeys.roadAddress),
-                    child: _CheckoutTextField(
-                      controller: _roadAddressController,
-                      hint: tr(CheckoutStringKeys.roadAddressHint),
-                      readOnly: true,
+                  _DeliveryOptionTile(
+                    title: tr(CheckoutStringKeys.courierTitle),
+                    subtitle: tr(CheckoutStringKeys.courierSubtitle),
+                    priceLabel: formatKrw(DeliveryMethod.courier.feeKrw),
+                    isSelected: _deliveryMethod == DeliveryMethod.courier,
+                    onTap: () => setState(
+                      () => _deliveryMethod = DeliveryMethod.courier,
                     ),
                   ),
-                  const SizedBox(height: 16),
-                  _CheckoutLabeledField(
-                    label: tr(CheckoutStringKeys.detailAddress),
-                    child: _CheckoutTextField(
-                      controller: _detailAddressController,
-                      hint: tr(CheckoutStringKeys.detailAddressHint),
-                      onChanged: (_) => _onCheckoutFieldChanged(),
+                  const SizedBox(height: 12),
+                  _DeliveryOptionTile(
+                    title: tr(CheckoutStringKeys.pickupTitle),
+                    subtitle: tr(CheckoutStringKeys.pickupSubtitle),
+                    priceLabel: tr(CheckoutStringKeys.free),
+                    isSelected: _deliveryMethod == DeliveryMethod.pickup,
+                    onTap: () => setState(
+                      () => _deliveryMethod = DeliveryMethod.pickup,
                     ),
                   ),
                 ],
               ),
             ),
             const SizedBox(height: 16),
+            if (!_isPickup) ...[
+              _CheckoutSection(
+                title: tr(CheckoutStringKeys.deliveryAddress),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Text(
+                      tr(CheckoutStringKeys.postalCode),
+                      style: AppTypography.caption(fontWeight: FontWeight.w600)
+                          .copyWith(fontSize: 13),
+                    ),
+                    const SizedBox(height: 8),
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Expanded(
+                          child: _CheckoutTextField(
+                            controller: _postalCodeController,
+                            hint: tr(CheckoutStringKeys.postalCodeHint),
+                            keyboardType: TextInputType.number,
+                            inputFormatters: [
+                              FilteringTextInputFormatter.digitsOnly,
+                              LengthLimitingTextInputFormatter(5),
+                            ],
+                            onChanged: (_) => _onCheckoutFieldChanged(),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        SizedBox(
+                          height: 52,
+                          child: ElevatedButton(
+                            onPressed:
+                                _isSearchingAddress ? null : _searchAddress,
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: AppColors.accent,
+                              foregroundColor: AppColors.textOnAccent,
+                              disabledBackgroundColor:
+                                  AppColors.accent.withValues(alpha: 0.5),
+                              elevation: 0,
+                              padding:
+                                  const EdgeInsets.symmetric(horizontal: 20),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                            ),
+                            child: _isSearchingAddress
+                                ? const SizedBox(
+                                    width: 20,
+                                    height: 20,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2,
+                                      color: AppColors.textOnAccent,
+                                    ),
+                                  )
+                                : Text(
+                                    tr(CheckoutStringKeys.search),
+                                    style: AppTypography.caption(
+                                      fontWeight: FontWeight.w700,
+                                      color: AppColors.textOnAccent,
+                                    ).copyWith(fontSize: 14),
+                                  ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+                    Text(
+                      'Если Daum недоступен — введите индекс и адрес вручную.',
+                      style: AppTypography.productMeta().copyWith(fontSize: 12),
+                    ),
+                    const SizedBox(height: 16),
+                    _CheckoutLabeledField(
+                      label: tr(CheckoutStringKeys.roadAddress),
+                      child: _CheckoutTextField(
+                        controller: _roadAddressController,
+                        hint: tr(CheckoutStringKeys.roadAddressHint),
+                        onChanged: (_) => _onCheckoutFieldChanged(),
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    _CheckoutLabeledField(
+                      label: tr(CheckoutStringKeys.detailAddress),
+                      child: _CheckoutTextField(
+                        controller: _detailAddressController,
+                        hint: tr(CheckoutStringKeys.detailAddressHint),
+                        onChanged: (_) => _onCheckoutFieldChanged(),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 16),
+            ],
             _CheckoutSection(
               title: tr(CheckoutStringKeys.recipient),
               child: Column(
@@ -565,33 +599,6 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                       keyboardType: TextInputType.phone,
                       inputFormatters: [KoreanPhoneInputFormatter()],
                       onChanged: (_) => _onCheckoutFieldChanged(),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 16),
-            _CheckoutSection(
-              title: tr(CheckoutStringKeys.deliveryMethod),
-              child: Column(
-                children: [
-                  _DeliveryOptionTile(
-                    title: tr(CheckoutStringKeys.courierTitle),
-                    subtitle: tr(CheckoutStringKeys.courierSubtitle),
-                    priceLabel: formatKrw(DeliveryMethod.courier.feeKrw),
-                    isSelected: _deliveryMethod == DeliveryMethod.courier,
-                    onTap: () => setState(
-                      () => _deliveryMethod = DeliveryMethod.courier,
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  _DeliveryOptionTile(
-                    title: tr(CheckoutStringKeys.pickupTitle),
-                    subtitle: tr(CheckoutStringKeys.pickupSubtitle),
-                    priceLabel: tr(CheckoutStringKeys.free),
-                    isSelected: _deliveryMethod == DeliveryMethod.pickup,
-                    onTap: () => setState(
-                      () => _deliveryMethod = DeliveryMethod.pickup,
                     ),
                   ),
                 ],
@@ -802,7 +809,6 @@ class _CheckoutTextField extends StatelessWidget {
   const _CheckoutTextField({
     required this.controller,
     required this.hint,
-    this.readOnly = false,
     this.keyboardType,
     this.inputFormatters,
     this.textCapitalization = TextCapitalization.none,
@@ -811,7 +817,6 @@ class _CheckoutTextField extends StatelessWidget {
 
   final TextEditingController controller;
   final String hint;
-  final bool readOnly;
   final TextInputType? keyboardType;
   final List<TextInputFormatter>? inputFormatters;
   final TextCapitalization textCapitalization;
@@ -821,7 +826,6 @@ class _CheckoutTextField extends StatelessWidget {
   Widget build(BuildContext context) {
     return TextField(
       controller: controller,
-      readOnly: readOnly,
       keyboardType: keyboardType,
       inputFormatters: inputFormatters,
       textCapitalization: textCapitalization,
@@ -834,9 +838,7 @@ class _CheckoutTextField extends StatelessWidget {
           color: AppColors.textSecondary,
         ),
         filled: true,
-        fillColor: readOnly
-            ? AppColors.cardBackground
-            : AppColors.background,
+        fillColor: AppColors.background,
         contentPadding: const EdgeInsets.symmetric(
           horizontal: 16,
           vertical: 14,

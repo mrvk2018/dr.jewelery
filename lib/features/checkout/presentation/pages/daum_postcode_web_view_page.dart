@@ -1,7 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
-import 'dart:io';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 import 'package:webview_flutter_android/webview_flutter_android.dart';
@@ -12,7 +12,10 @@ import '../../../../core/theme/app_typography.dart';
 
 /// Поиск корейского адреса через официальный виджет Daum Postcode (Kakao CDN).
 class DaumPostcodeWebViewPage extends StatefulWidget {
-  const DaumPostcodeWebViewPage({super.key});
+  const DaumPostcodeWebViewPage({super.key, this.embedded = false});
+
+  /// Внутри [Dialog] на Web — без собственного Scaffold.
+  final bool embedded;
 
   @override
   State<DaumPostcodeWebViewPage> createState() =>
@@ -23,10 +26,11 @@ class _DaumPostcodeWebViewPageState extends State<DaumPostcodeWebViewPage> {
   late final WebViewController _controller;
   var _isLoading = true;
   var _isCompleting = false;
+  String? _loadError;
 
-  static const _htmlBaseUrl = 'https://localhost/';
+  static const _htmlBaseUrl = 'https://t1.kakaocdn.net/';
   static const _daumPostcodeScriptUrl =
-      'https://t1.daumcdn.net/mapjsapi/bundle/postcode/prod/postcode.v2.js';
+      'https://t1.kakaocdn.net/mapjsapi/bundle/postcode/prod/postcode.v2.js';
 
   @override
   void initState() {
@@ -40,7 +44,12 @@ class _DaumPostcodeWebViewPageState extends State<DaumPostcodeWebViewPage> {
       ..setNavigationDelegate(
         NavigationDelegate(
           onPageStarted: (_) {
-            if (mounted) setState(() => _isLoading = true);
+            if (mounted) {
+              setState(() {
+                _isLoading = true;
+                _loadError = null;
+              });
+            }
           },
           onPageFinished: (_) {
             if (mounted) setState(() => _isLoading = false);
@@ -50,6 +59,12 @@ class _DaumPostcodeWebViewPageState extends State<DaumPostcodeWebViewPage> {
               '[DaumPostcode] onWebResourceError '
               'code=${error.errorCode} description=${error.description}',
             );
+            if (error.isForMainFrame == true && mounted) {
+              setState(
+                () => _loadError =
+                    'Не удалось загрузить Daum Postcode (${error.description})',
+              );
+            }
           },
         ),
       )
@@ -59,7 +74,7 @@ class _DaumPostcodeWebViewPageState extends State<DaumPostcodeWebViewPage> {
   }
 
   Future<void> _configurePlatformWebView(WebViewController controller) async {
-    if (!Platform.isAndroid) return;
+    if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) return;
     final platform = controller.platform;
     if (platform is! AndroidWebViewController) return;
     await platform.setMixedContentMode(MixedContentMode.alwaysAllow);
@@ -71,6 +86,13 @@ class _DaumPostcodeWebViewPageState extends State<DaumPostcodeWebViewPage> {
     try {
       final decoded = jsonDecode(message.message);
       if (decoded is! Map<String, dynamic>) return;
+
+      if (decoded['error'] != null) {
+        setState(
+          () => _loadError = 'Сервис Daum недоступен. Введите адрес вручную.',
+        );
+        return;
+      }
 
       if (decoded['cancel'] == true) {
         _pop(null);
@@ -109,13 +131,14 @@ class _DaumPostcodeWebViewPageState extends State<DaumPostcodeWebViewPage> {
   <title>Daum Postcode</title>
   <style>
     html, body { margin: 0; padding: 0; width: 100%; height: 100%; background: #fff; }
-    #wrap { width: 100%; height: 100%; }
+    #wrap { width: 100%; height: 100%; min-height: 420px; }
   </style>
-  <script src="$_daumPostcodeScriptUrl"></script>
 </head>
 <body>
   <div id="wrap"></div>
   <script>
+    var DAUM_SCRIPT = "$_daumPostcodeScriptUrl";
+
     function sendToFlutter(payload) {
       if (window.DaumBridge && window.DaumBridge.postMessage) {
         DaumBridge.postMessage(JSON.stringify(payload));
@@ -123,6 +146,10 @@ class _DaumPostcodeWebViewPageState extends State<DaumPostcodeWebViewPage> {
     }
 
     function embedPostcode() {
+      if (typeof daum === "undefined" || !daum.Postcode) {
+        sendToFlutter({ error: "daum_undefined" });
+        return;
+      }
       new daum.Postcode({
         oncomplete: function(data) {
           var roadAddress = data.roadAddress || data.autoRoadAddress || data.address || '';
@@ -141,10 +168,27 @@ class _DaumPostcodeWebViewPageState extends State<DaumPostcodeWebViewPage> {
       }).embed(document.getElementById('wrap'));
     }
 
-    if (typeof daum !== 'undefined' && daum.Postcode) {
-      embedPostcode();
+    function loadDaumScript() {
+      var existing = document.querySelector('script[data-daum-postcode]');
+      if (existing) {
+        embedPostcode();
+        return;
+      }
+      var script = document.createElement('script');
+      script.src = DAUM_SCRIPT;
+      script.async = true;
+      script.setAttribute('data-daum-postcode', '1');
+      script.onload = function() { embedPostcode(); };
+      script.onerror = function() {
+        sendToFlutter({ error: "script_load_failed" });
+      };
+      document.head.appendChild(script);
+    }
+
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', loadDaumScript);
     } else {
-      window.addEventListener('load', embedPostcode);
+      loadDaumScript();
     }
   </script>
 </body>
@@ -152,8 +196,35 @@ class _DaumPostcodeWebViewPageState extends State<DaumPostcodeWebViewPage> {
 ''';
   }
 
+  Widget _buildBody() {
+    return Stack(
+      children: [
+        WebViewWidget(controller: _controller),
+        if (_isLoading)
+          const Center(
+            child: CircularProgressIndicator(color: AppColors.accent),
+          ),
+        if (_loadError != null)
+          Center(
+            child: Padding(
+              padding: const EdgeInsets.all(24),
+              child: Text(
+                _loadError!,
+                textAlign: TextAlign.center,
+                style: AppTypography.productMeta(),
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
+    if (widget.embedded) {
+      return _buildBody();
+    }
+
     return PopScope(
       canPop: false,
       onPopInvokedWithResult: (didPop, _) {
@@ -171,15 +242,7 @@ class _DaumPostcodeWebViewPageState extends State<DaumPostcodeWebViewPage> {
             onPressed: () => _pop(null),
           ),
         ),
-        body: Stack(
-          children: [
-            WebViewWidget(controller: _controller),
-            if (_isLoading)
-              const Center(
-                child: CircularProgressIndicator(color: AppColors.accent),
-              ),
-          ],
-        ),
+        body: _buildBody(),
       ),
     );
   }

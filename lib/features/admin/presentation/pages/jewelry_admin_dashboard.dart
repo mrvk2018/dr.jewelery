@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
@@ -847,6 +848,8 @@ class JewelryAdminDashboardState extends State<JewelryAdminDashboard> {
               builder: (context, constraints) {
                 final lowViewport = constraints.maxHeight < 700;
                 final tableMinHeight = lowViewport ? 300.0 : 260.0;
+                final mobileProductList =
+                    MediaQuery.sizeOf(context).width < 700;
 
                 final columnChildren = <Widget>[
                   _TopControlBar(
@@ -877,7 +880,24 @@ class JewelryAdminDashboardState extends State<JewelryAdminDashboard> {
                     storeStats: _storeSelectionStats,
                   ),
                   const SizedBox(height: 8),
-                  if (!lowViewport)
+                  if (mobileProductList)
+                    Expanded(
+                      child: _ProductMobileListPanel(
+                        products: _products,
+                        selectedProductId: selectedProductId,
+                        isSuperAdmin: panelAdmin,
+                        onSelect: _selectProductRow,
+                        onEdit: _openEditProductDialog,
+                        cell: _cell,
+                        insertLabel: adminProductInsertLabel,
+                        productName: extractStoredProductName,
+                        weight: _weight,
+                        size: _size,
+                        thumbnailUrl: _thumbnailUrlForRow,
+                        statusLabel: _catalogStatus,
+                      ),
+                    )
+                  else if (!lowViewport)
                     Expanded(
                       child: ConstrainedBox(
                         constraints: BoxConstraints(minHeight: tableMinHeight),
@@ -1358,6 +1378,179 @@ class _ProductTablePanelState extends State<_ProductTablePanel> {
                 );
               },
             ),
+    );
+  }
+}
+
+class _ProductMobileListPanel extends StatelessWidget {
+  const _ProductMobileListPanel({
+    required this.products,
+    required this.selectedProductId,
+    required this.isSuperAdmin,
+    required this.onSelect,
+    required this.onEdit,
+    required this.cell,
+    required this.insertLabel,
+    required this.productName,
+    required this.weight,
+    required this.size,
+    required this.thumbnailUrl,
+    required this.statusLabel,
+  });
+
+  final List<Map<String, dynamic>> products;
+  final String? selectedProductId;
+  final bool isSuperAdmin;
+  final ValueChanged<Map<String, dynamic>> onSelect;
+  final ValueChanged<Map<String, dynamic>> onEdit;
+  final String Function(Map<String, dynamic>, String) cell;
+  final String Function(Map<String, dynamic>) insertLabel;
+  final String Function(Map<String, dynamic>) productName;
+  final double Function(Map<String, dynamic>) weight;
+  final double Function(Map<String, dynamic>) size;
+  final String? Function(Map<String, dynamic>) thumbnailUrl;
+  final String Function(Map<String, dynamic>) statusLabel;
+
+  static String _humanStatus(String raw) {
+    return switch (raw) {
+      'active' => 'В наличии',
+      'reserved' => 'Бронь',
+      'sold' => 'Продано',
+      'hidden' => 'Черновик',
+      'in_transfer' => 'В трансфере',
+      _ => raw,
+    };
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (products.isEmpty) {
+      return Center(
+        child: Text(
+          'Нет активных позиций (stock_quantity > 0)',
+          style: AppTypography.productMeta(),
+          textAlign: TextAlign.center,
+        ),
+      );
+    }
+
+    return ListView.separated(
+      padding: const EdgeInsets.only(bottom: 8),
+      itemCount: products.length,
+      separatorBuilder: (_, _) => const SizedBox(height: 8),
+      itemBuilder: (context, index) {
+        final row = products[index];
+        final rowId = row['id']?.toString().trim() ?? '';
+        final selected =
+            rowId.isNotEmpty && rowId == selectedProductId;
+        final sku = cell(row, 'sku');
+        final thumb = thumbnailUrl(row);
+        final krw = adminShowroomSalePriceKrw(row);
+        final status = _humanStatus(statusLabel(row));
+
+        return Material(
+          color: selected
+              ? AppColors.accent.withValues(alpha: 0.12)
+              : AppColors.cardBackground,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(10),
+            side: BorderSide(
+              color: selected ? AppColors.accent : AppColors.border,
+            ),
+          ),
+          child: InkWell(
+            borderRadius: BorderRadius.circular(10),
+            onTap: () => onSelect(row),
+            child: Padding(
+              padding: const EdgeInsets.all(10),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  _TableThumb(url: thumb),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          sku,
+                          style: AppTypography.caption(
+                            fontWeight: FontWeight.w800,
+                          ),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          productName(row),
+                          style: AppTypography.productName(),
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          '${cell(row, 'category')} · ${cell(row, 'metal')}',
+                          style: AppTypography.productMeta().copyWith(fontSize: 12),
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          '${weight(row).toStringAsFixed(2)} г · размер ${size(row).toStringAsFixed(2)}',
+                          style: AppTypography.productMeta().copyWith(fontSize: 12),
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          insertLabel(row),
+                          style: AppTypography.productMeta().copyWith(fontSize: 12),
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                        const SizedBox(height: 6),
+                        Wrap(
+                          spacing: 8,
+                          runSpacing: 4,
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          children: [
+                            _StoreLocationBadge(row: row),
+                            Text(
+                              status,
+                              style: AppTypography.caption(
+                                fontWeight: FontWeight.w700,
+                                color: AppColors.accent,
+                              ),
+                            ),
+                            if (krw != null)
+                              KrwText(
+                                amount: krw,
+                                style: AppTypography.price(fontSize: 13),
+                                digitStyle:
+                                    AppTypography.price(fontSize: 13),
+                              )
+                            else
+                              const Text('—'),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                  if (isSuperAdmin)
+                    IconButton(
+                      tooltip: 'Редактировать',
+                      padding: EdgeInsets.zero,
+                      constraints: const BoxConstraints(
+                        minWidth: 36,
+                        minHeight: 36,
+                      ),
+                      onPressed: () => onEdit(row),
+                      icon: const Icon(Icons.edit_outlined, size: 20),
+                    ),
+                ],
+              ),
+            ),
+          ),
+        );
+      },
     );
   }
 }
@@ -1861,19 +2054,30 @@ class _BottomActionBar extends StatelessWidget {
       ),
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-        child: Scrollbar(
-          thumbVisibility: true,
-          child: SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: Row(
-              children: [
-                for (var i = 0; i < buttons.length; i++) ...[
-                  if (i > 0) const SizedBox(width: 8),
-                  buttons[i],
-                ],
-              ],
-            ),
-          ),
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            if (constraints.maxWidth < 520) {
+              return Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: buttons,
+              );
+            }
+            return Scrollbar(
+              thumbVisibility: true,
+              child: SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: Row(
+                  children: [
+                    for (var i = 0; i < buttons.length; i++) ...[
+                      if (i > 0) const SizedBox(width: 8),
+                      buttons[i],
+                    ],
+                  ],
+                ),
+              ),
+            );
+          },
         ),
       ),
     );
@@ -3359,8 +3563,9 @@ class _ManualProductDialogState extends State<_ManualProductDialog> {
 
   @override
   Widget build(BuildContext context) {
-    final dialogHeight =
-        (MediaQuery.sizeOf(context).height * 0.86).clamp(420.0, 720.0);
+    final screen = MediaQuery.sizeOf(context);
+    final dialogHeight = (screen.height * 0.86).clamp(420.0, 720.0);
+    final dialogWidth = math.min(520.0, screen.width - 24);
 
     return AlertDialog(
       title: Text(
@@ -3370,7 +3575,7 @@ class _ManualProductDialogState extends State<_ManualProductDialog> {
         style: AppTypography.heading(fontSize: 18),
       ),
       content: SizedBox(
-        width: 520,
+        width: dialogWidth,
         height: dialogHeight,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -19,6 +21,7 @@ import '../../application/inventory_active_session_counter.dart';
 import '../../application/product_transfers_in_transit_counter.dart';
 import '../widgets/admin_nav_count_badge.dart';
 import '../../../../screens/inventory_revision_screen.dart';
+import 'admin_online_orders_screen.dart';
 import 'jewelry_admin_dashboard.dart';
 
 /// Web-админка: супер-админ или режим продавца (смена после пасхалки).
@@ -33,7 +36,10 @@ class _AdminWebShellState extends State<AdminWebShell> {
   static const _salesHistoryTabIndex = 3;
   static const _sellerSalesHistoryTabIndex = 3;
   static const _revisionNavLabel = 'Ревизия';
+  static const _onlineOrdersNavLabel = 'Онлайн-заказы';
+  static const _wideNavBreakpoint = 900.0;
 
+  final _scaffoldKey = GlobalKey<ScaffoldState>();
   int _selectedIndex = 0;
   final _dashboardKey = GlobalKey<JewelryAdminDashboardState>();
   final _salesHistoryKey = GlobalKey<SalesHistoryScreenState>();
@@ -101,6 +107,12 @@ class _AdminWebShellState extends State<AdminWebShell> {
           selectedIcon: Icons.history_edu,
           label: 'История продаж',
         ),
+        if (isSuperAdmin)
+          (
+            icon: Icons.shopping_bag_outlined,
+            selectedIcon: Icons.shopping_bag,
+            label: _onlineOrdersNavLabel,
+          ),
         if (isSuperAdmin)
           (
             icon: Icons.badge_outlined,
@@ -183,8 +195,9 @@ class _AdminWebShellState extends State<AdminWebShell> {
       1 => 'Трансферы ICN ↔ ANS',
       2 => 'Ревизия витрин',
       3 => 'История продаж · KST / KRW',
-      4 when isSuperAdmin => 'Управление персоналом',
-      5 when isSuperAdmin => 'Приёмка лома',
+      4 when isSuperAdmin => _onlineOrdersNavLabel,
+      5 when isSuperAdmin => 'Управление персоналом',
+      6 when isSuperAdmin => 'Приёмка лома',
       _ => 'Доктор Ювелирка',
     };
   }
@@ -225,6 +238,8 @@ class _AdminWebShellState extends State<AdminWebShell> {
           key: _salesHistoryKey,
           onProductReturned: _scheduleCatalogRefreshAfterReturn,
         ),
+        if (isSuperAdmin)
+          AdminOnlineOrdersScreen(database: _database),
         if (isSuperAdmin) StaffManagementScreen(database: _database),
         if (isSuperAdmin)
           ScrapMetalIntakeScreen(
@@ -367,6 +382,213 @@ class _AdminWebShellState extends State<AdminWebShell> {
     );
   }
 
+  void _onSelectDestination(
+    int index, {
+    required bool sellerMode,
+    required List<({IconData icon, IconData selectedIcon, String label})>
+        destinations,
+    required int transfersTabIndex,
+    bool closeDrawer = false,
+  }) {
+    if (!sellerMode && _isExitAdminRailIndex(index, destinations)) {
+      _exitAdminPanel();
+      return;
+    }
+    setState(() => _selectedIndex = index);
+    if ((!sellerMode && index == _salesHistoryTabIndex) ||
+        (sellerMode && index == _sellerSalesHistoryTabIndex)) {
+      _scheduleSalesHistoryReload();
+    }
+    if (index == transfersTabIndex) {
+      _refreshTransfersBadge();
+    }
+    if (closeDrawer) {
+      Navigator.of(context).pop();
+    }
+  }
+
+  List<int> _compactBottomTabIndices({
+    required bool sellerMode,
+    required bool isSuperAdmin,
+  }) {
+    if (sellerMode) {
+      return const [0, 3, 2, 4];
+    }
+    if (isSuperAdmin) {
+      return const [0, 3, 6, 2];
+    }
+    return const [0, 3, 2, 1];
+  }
+
+  int _compactBottomNavSelected(
+    int pageIndex,
+    List<int> quickIndices,
+  ) {
+    final hit = quickIndices.indexOf(pageIndex);
+    if (hit >= 0) return hit;
+    return quickIndices.length;
+  }
+
+  Widget _buildShellDrawer({
+    required bool sellerMode,
+    required bool isSuperAdmin,
+    required AdminStaffSession? session,
+    required List<({IconData icon, IconData selectedIcon, String label})>
+        destinations,
+    required int safeIndex,
+    required int transfersTabIndex,
+    required int revisionTabIndex,
+    required int inTransitCount,
+    required bool revisionActive,
+    required int pageCount,
+  }) {
+    return Drawer(
+      child: SafeArea(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            DrawerHeader(
+              margin: EdgeInsets.zero,
+              padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+              decoration: const BoxDecoration(color: AppColors.cardBackground),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Доктор Ювелирка',
+                    style: AppTypography.heading(fontSize: 18),
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    sellerMode && session != null
+                        ? 'Смена: ${session.name} · филиалы ICN · ANS'
+                        : 'Админ-панель · филиалы ICN · ANS',
+                    style: AppTypography.productMeta(),
+                  ),
+                ],
+              ),
+            ),
+            Expanded(
+              child: ListView.builder(
+                itemCount: destinations.length,
+                itemBuilder: (context, index) {
+                  if (!sellerMode && index >= pageCount) {
+                    return ListTile(
+                      leading: const Icon(Icons.logout_outlined),
+                      title: const Text(_exitAdminNavLabel),
+                      onTap: _exitAdminPanel,
+                    );
+                  }
+                  final dest = destinations[index];
+                  final selected = index == safeIndex;
+                  final isTransfers = index == transfersTabIndex;
+                  final isRevision = index == revisionTabIndex;
+
+                  Widget? trailing;
+                  if (isTransfers && inTransitCount > 0) {
+                    trailing = AdminNavCountBadge(count: inTransitCount);
+                  } else if (isRevision && revisionActive) {
+                    trailing = Text(
+                      'Идёт',
+                      style: AppTypography.caption(
+                        fontWeight: FontWeight.w800,
+                        color: const Color(0xFF1B5E20),
+                      ),
+                    );
+                  }
+
+                  return ListTile(
+                    leading: Icon(
+                      selected ? dest.selectedIcon : dest.icon,
+                      color: selected ? AppColors.accent : null,
+                    ),
+                    title: Text(dest.label),
+                    trailing: trailing,
+                    selected: selected,
+                    onTap: () => _onSelectDestination(
+                      index,
+                      sellerMode: sellerMode,
+                      destinations: destinations,
+                      transfersTabIndex: transfersTabIndex,
+                      closeDrawer: true,
+                    ),
+                  );
+                },
+              ),
+            ),
+            if (sellerMode && session != null)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+                child: OutlinedButton(
+                  onPressed: () {
+                    Navigator.of(context).pop();
+                    unawaited(_endSellerShift());
+                  },
+                  child: const Text('Выйти из смены'),
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildCompactBottomBar({
+    required int safeIndex,
+    required bool sellerMode,
+    required bool isSuperAdmin,
+    required List<({IconData icon, IconData selectedIcon, String label})>
+        destinations,
+    required int transfersTabIndex,
+  }) {
+    final quickIndices =
+        _compactBottomTabIndices(sellerMode: sellerMode, isSuperAdmin: isSuperAdmin);
+    final navSelected = _compactBottomNavSelected(safeIndex, quickIndices);
+
+    NavigationDestination destForIndex(int pageIndex) {
+      final d = destinations[pageIndex];
+      return NavigationDestination(
+        icon: Icon(d.icon),
+        selectedIcon: Icon(d.selectedIcon),
+        label: _shortBottomLabel(d.label),
+      );
+    }
+
+    return NavigationBar(
+      selectedIndex: navSelected,
+      onDestinationSelected: (barIndex) {
+        if (barIndex == quickIndices.length) {
+          _scaffoldKey.currentState?.openDrawer();
+          return;
+        }
+        _onSelectDestination(
+          quickIndices[barIndex],
+          sellerMode: sellerMode,
+          destinations: destinations,
+          transfersTabIndex: transfersTabIndex,
+        );
+      },
+      destinations: [
+        for (final pageIndex in quickIndices) destForIndex(pageIndex),
+        const NavigationDestination(
+          icon: Icon(Icons.more_horiz),
+          selectedIcon: Icon(Icons.menu),
+          label: 'Ещё',
+        ),
+      ],
+    );
+  }
+
+  static String _shortBottomLabel(String label) {
+    if (label == 'Ревизия') return 'Ревизия';
+    if (label.length <= 12) return label;
+    if (label.startsWith('История')) return 'История';
+    if (label.startsWith('Приёмка лома')) return 'Лом';
+    if (label == 'Витрина / Касса') return 'Витрина';
+    if (label == 'Рабочий стол') return 'Витрина';
+    return label.split(' ').first;
+  }
+
   @override
   Widget build(BuildContext context) {
     if (!_sessionReady) {
@@ -417,12 +639,38 @@ class _AdminWebShellState extends State<AdminWebShell> {
         destinations.indexWhere((d) => d.label == 'Трансферы');
     final revisionTabIndex =
         destinations.indexWhere((d) => d.label == _revisionNavLabel);
-    final railExtended = MediaQuery.sizeOf(context).width >= 960;
+    final width = MediaQuery.sizeOf(context).width;
+    final useSideRail = width >= _wideNavBreakpoint;
+    final railExtended = width >= 960;
+    final useCompactNav = !useSideRail;
 
     return Scaffold(
+      key: _scaffoldKey,
       backgroundColor: AppColors.background,
+      drawer: useCompactNav
+          ? ListenableBuilder(
+              listenable: Listenable.merge([
+                _transfersInTransitCounter,
+                _inventoryActiveCounter,
+              ]),
+              builder: (context, _) {
+                return _buildShellDrawer(
+                  sellerMode: sellerMode,
+                  isSuperAdmin: isSuperAdmin,
+                  session: session,
+                  destinations: destinations,
+                  safeIndex: safeIndex,
+                  transfersTabIndex: transfersTabIndex,
+                  revisionTabIndex: revisionTabIndex,
+                  inTransitCount: _transfersInTransitCounter.count,
+                  revisionActive: _inventoryActiveCounter.hasActiveSession,
+                  pageCount: pageCount,
+                );
+              },
+            )
+          : null,
       appBar: AppBar(
-        automaticallyImplyLeading: false,
+        automaticallyImplyLeading: useCompactNav,
         title: Text(
           _title(
             isSuperAdmin: isSuperAdmin,
@@ -436,80 +684,92 @@ class _AdminWebShellState extends State<AdminWebShell> {
         ),
         actions: [
           if (sellerMode && session != null) ...[
-            Padding(
-              padding: const EdgeInsets.only(right: 8),
-              child: Center(
-                child: Text(
-                  'Смена: ${session.name}',
-                  style: AppTypography.caption(fontWeight: FontWeight.w700),
+            if (width >= 520)
+              Padding(
+                padding: const EdgeInsets.only(right: 8),
+                child: Center(
+                  child: Text(
+                    'Смена: ${session.name}',
+                    style: AppTypography.caption(fontWeight: FontWeight.w700),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
                 ),
               ),
-            ),
             if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android)
               IconButton(
                 tooltip: 'QR-терминал',
                 onPressed: _openQrTerminal,
                 icon: const Icon(Icons.qr_code_scanner_outlined),
               ),
-            TextButton(
-              onPressed: _endSellerShift,
-              child: const Text('Выйти из смены'),
-            ),
+            if (!useCompactNav)
+              TextButton(
+                onPressed: _endSellerShift,
+                child: const Text('Выйти из смены'),
+              ),
           ],
         ],
       ),
+      bottomNavigationBar: useCompactNav
+          ? ListenableBuilder(
+              listenable: _transfersInTransitCounter,
+              builder: (context, _) {
+                return _buildCompactBottomBar(
+                  safeIndex: safeIndex,
+                  sellerMode: sellerMode,
+                  isSuperAdmin: isSuperAdmin,
+                  destinations: destinations,
+                  transfersTabIndex: transfersTabIndex,
+                );
+              },
+            )
+          : null,
       body: Row(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          ListenableBuilder(
-            listenable: Listenable.merge([
-              _transfersInTransitCounter,
-              _inventoryActiveCounter,
-            ]),
-            builder: (context, _) {
-              final inTransitCount = _transfersInTransitCounter.count;
-              final revisionActive = _inventoryActiveCounter.hasActiveSession;
-              return NavigationRail(
-                selectedIndex: safeIndex,
-                extended: railExtended,
-                labelType: railExtended
-                    ? NavigationRailLabelType.none
-                    : NavigationRailLabelType.selected,
-                backgroundColor: AppColors.cardBackground,
-                selectedIconTheme: const IconThemeData(color: AppColors.accent),
-                selectedLabelTextStyle:
-                    AppTypography.caption(fontWeight: FontWeight.w700),
-                unselectedLabelTextStyle: AppTypography.productMeta(),
-                onDestinationSelected: (index) {
-                  if (!sellerMode && _isExitAdminRailIndex(index, destinations)) {
-                    _exitAdminPanel();
-                    return;
-                  }
-                  setState(() => _selectedIndex = index);
-                  if ((!sellerMode && index == _salesHistoryTabIndex) ||
-                      (sellerMode && index == _sellerSalesHistoryTabIndex)) {
-                    _scheduleSalesHistoryReload();
-                  }
-                  if (index == transfersTabIndex) {
-                    _refreshTransfersBadge();
-                  }
-                },
-                destinations: [
-                  for (var i = 0; i < destinations.length; i++)
-                    _buildNavDestination(
-                      dest: destinations[i],
-                      index: i,
-                      transfersTabIndex: transfersTabIndex,
-                      revisionTabIndex: revisionTabIndex,
-                      revisionActive: revisionActive,
-                      inTransitCount: inTransitCount,
-                      railExtended: railExtended,
-                    ),
-                ],
-              );
-            },
-          ),
-          const VerticalDivider(width: 1),
+          if (useSideRail)
+            ListenableBuilder(
+              listenable: Listenable.merge([
+                _transfersInTransitCounter,
+                _inventoryActiveCounter,
+              ]),
+              builder: (context, _) {
+                final inTransitCount = _transfersInTransitCounter.count;
+                final revisionActive = _inventoryActiveCounter.hasActiveSession;
+                return NavigationRail(
+                  selectedIndex: safeIndex,
+                  extended: railExtended,
+                  labelType: railExtended
+                      ? NavigationRailLabelType.none
+                      : NavigationRailLabelType.selected,
+                  backgroundColor: AppColors.cardBackground,
+                  selectedIconTheme:
+                      const IconThemeData(color: AppColors.accent),
+                  selectedLabelTextStyle:
+                      AppTypography.caption(fontWeight: FontWeight.w700),
+                  unselectedLabelTextStyle: AppTypography.productMeta(),
+                  onDestinationSelected: (index) => _onSelectDestination(
+                    index,
+                    sellerMode: sellerMode,
+                    destinations: destinations,
+                    transfersTabIndex: transfersTabIndex,
+                  ),
+                  destinations: [
+                    for (var i = 0; i < destinations.length; i++)
+                      _buildNavDestination(
+                        dest: destinations[i],
+                        index: i,
+                        transfersTabIndex: transfersTabIndex,
+                        revisionTabIndex: revisionTabIndex,
+                        revisionActive: revisionActive,
+                        inTransitCount: inTransitCount,
+                        railExtended: railExtended,
+                      ),
+                  ],
+                );
+              },
+            ),
+          if (useSideRail) const VerticalDivider(width: 1),
           Expanded(
             child: IndexedStack(
               index: safeIndex,

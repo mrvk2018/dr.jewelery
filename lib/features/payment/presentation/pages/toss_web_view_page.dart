@@ -1,6 +1,6 @@
 import 'dart:async';
-import 'dart:io';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:webview_flutter/webview_flutter.dart';
@@ -8,39 +8,16 @@ import 'package:webview_flutter_android/webview_flutter_android.dart';
 
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_typography.dart';
+import 'toss_payment_redirect.dart';
+import 'toss_payment_web_host_stub.dart'
+    if (dart.library.html) 'toss_payment_web_host_web.dart';
+import 'toss_payment_web_view_types.dart';
+import 'toss_payment_widget_html.dart';
 
-/// Исход WebView Toss Payments для [PaymentScreen].
-enum TossPaymentWebViewResult {
-  success,
-  failed,
-  cancelled,
-}
+export 'toss_payment_web_view_types.dart';
 
-/// Redirect Toss (successUrl) → query `paymentKey`, `orderId`, `amount`.
-class TossPaymentWebViewPopResult {
-  const TossPaymentWebViewPopResult({
-    required this.result,
-    this.paymentKey,
-    this.orderId,
-    this.amount,
-  });
-
-  final TossPaymentWebViewResult result;
-  final String? paymentKey;
-  final String? orderId;
-  final int? amount;
-
-  bool get hasConfirmPayload =>
-      paymentKey != null &&
-      paymentKey!.trim().isNotEmpty &&
-      orderId != null &&
-      orderId!.trim().isNotEmpty &&
-      amount != null &&
-      amount! > 0;
-}
-
-/// Встроенный WebView для виджета Toss Payments v2 (SDK через [loadHtmlString]).
-class TossWebViewPage extends StatefulWidget {
+/// Toss Payments v2: WebView на Android/iOS, DOM host на Web PWA.
+class TossWebViewPage extends StatelessWidget {
   const TossWebViewPage({
     super.key,
     required this.clientKey,
@@ -63,21 +40,68 @@ class TossWebViewPage extends StatefulWidget {
   final String customerEmail;
 
   @override
-  State<TossWebViewPage> createState() => _TossWebViewPageState();
+  Widget build(BuildContext context) {
+    if (kIsWeb) {
+      return buildTossPaymentWebHost(
+        clientKey: clientKey,
+        orderId: orderId,
+        amount: amount,
+        successUrl: successUrl,
+        failUrl: failUrl,
+        orderName: orderName,
+        customerName: customerName,
+        customerEmail: customerEmail,
+      );
+    }
+
+    return _TossWebViewMobilePage(
+      clientKey: clientKey,
+      orderId: orderId,
+      amount: amount,
+      successUrl: successUrl,
+      failUrl: failUrl,
+      orderName: orderName,
+      customerName: customerName,
+      customerEmail: customerEmail,
+    );
+  }
 }
 
-class _TossWebViewPageState extends State<TossWebViewPage> {
+class _TossWebViewMobilePage extends StatefulWidget {
+  const _TossWebViewMobilePage({
+    required this.clientKey,
+    required this.orderId,
+    required this.amount,
+    required this.successUrl,
+    required this.failUrl,
+    required this.orderName,
+  this.customerName = '',
+    this.customerEmail = '',
+  });
+
+  final String clientKey;
+  final String orderId;
+  final int amount;
+  final String successUrl;
+  final String failUrl;
+  final String orderName;
+  final String customerName;
+  final String customerEmail;
+
+  @override
+  State<_TossWebViewMobilePage> createState() => _TossWebViewMobilePageState();
+}
+
+class _TossWebViewMobilePageState extends State<_TossWebViewMobilePage> {
   late final WebViewController _controller;
   var _isLoading = true;
   var _isCompleting = false;
   var _tossWidgetsReady = false;
 
-  static const _htmlBaseUrl = 'https://localhost/';
-
   @override
   void initState() {
     super.initState();
-    final html = _buildTossWidgetHtml(
+    final html = TossPaymentWidgetHtml.build(
       clientKey: widget.clientKey,
       customerKey: widget.orderId,
       orderId: widget.orderId,
@@ -115,7 +139,7 @@ class _TossWebViewPageState extends State<TossWebViewPage> {
             final url = change.url;
             if (url == null) return;
             if (_handleRedirectUrl(url)) return;
-            if (!_isHttpOrHttpsUrl(url)) {
+            if (!TossPaymentRedirect.isHttpOrHttpsUrl(url)) {
               unawaited(_launchExternalUrl(url));
             }
           },
@@ -147,15 +171,13 @@ class _TossWebViewPageState extends State<TossWebViewPage> {
           },
         ),
       )
-      ..loadHtmlString(html, baseUrl: _htmlBaseUrl);
+      ..loadHtmlString(html, baseUrl: TossPaymentWidgetHtml.documentBaseUrl);
 
     unawaited(_configurePlatformWebView(_controller));
   }
 
-  /// DOM Storage на Android включён в [AndroidWebViewController] по умолчанию;
-  /// дополнительно разрешаем mixed content для ресурсов виджета.
   Future<void> _configurePlatformWebView(WebViewController controller) async {
-    if (!Platform.isAndroid) return;
+    if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) return;
     final platform = controller.platform;
     if (platform is! AndroidWebViewController) return;
 
@@ -163,119 +185,6 @@ class _TossWebViewPageState extends State<TossWebViewPage> {
     debugPrint(
       '[TossWebView] Android WebView: DOM Storage enabled by plugin default',
     );
-  }
-
-  static String _escapeJsString(String value) {
-    return value
-        .replaceAll('\\', r'\\')
-        .replaceAll('"', r'\"')
-        .replaceAll('\n', r'\n')
-        .replaceAll('\r', r'\r');
-  }
-
-  static String _buildTossWidgetHtml({
-    required String clientKey,
-    required String customerKey,
-    required String orderId,
-    required int amount,
-    required String successUrl,
-    required String failUrl,
-    required String orderName,
-    String customerName = '',
-    String customerEmail = '',
-  }) {
-    final jsClientKey = _escapeJsString(clientKey);
-    final jsCustomerKey = _escapeJsString(customerKey);
-    final jsOrderId = _escapeJsString(orderId);
-    final jsSuccessUrl = _escapeJsString(successUrl);
-    final jsFailUrl = _escapeJsString(failUrl);
-    final jsOrderName = _escapeJsString(orderName);
-    final jsCustomerName = _escapeJsString(customerName);
-    final jsCustomerEmail = _escapeJsString(customerEmail);
-    final customerFieldsJs = (customerName.isNotEmpty || customerEmail.isNotEmpty)
-        ? '''
-          customerName: "$jsCustomerName",
-          customerEmail: "$jsCustomerEmail",
-        '''
-        : '';
-
-    return '''
-<!DOCTYPE html>
-<html>
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <script src="https://js.tosspayments.com/v2/standard" onerror="console.error('Не удалось загрузить Toss SDK')"></script>
-  <script>
-    var tossWidgets = null;
-
-    async function initToss() {
-      try {
-        console.log("Toss SDK успешно загружен. Инициализация...");
-        if (typeof TossPayments === "undefined") {
-          throw new Error("TossPayments is undefined after script onload");
-        }
-        const tossPayments = TossPayments("$jsClientKey");
-        tossWidgets = tossPayments.widgets({ customerKey: "$jsCustomerKey" });
-
-        await tossWidgets.setAmount({
-          currency: "KRW",
-          value: $amount
-        });
-
-        await tossWidgets.renderPaymentMethods({
-          selector: "#payment-method",
-          variantKey: "DEFAULT"
-        });
-
-        await tossWidgets.renderAgreement({
-          selector: "#agreement",
-          variantKey: "AGREEMENT"
-        });
-
-        if (typeof TossBridge !== "undefined") {
-          TossBridge.postMessage("ready");
-        }
-        console.log("Виджеты Toss успешно отрендерены!");
-      } catch (error) {
-        var msg = (error && error.message) ? error.message : String(error);
-        console.error("Критическая ошибка инициализации Toss:", msg);
-      }
-    }
-
-    async function requestTossPayment() {
-      try {
-        if (!tossWidgets) {
-          console.error("Toss widgets еще не готовы");
-          return;
-        }
-        console.log("Запрос оплаты requestPayment...");
-        await tossWidgets.requestPayment({
-          orderId: "$jsOrderId",
-          orderName: "$jsOrderName",
-          successUrl: "$jsSuccessUrl",
-          failUrl: "$jsFailUrl",
-          appScheme: "drjewelry",
-          $customerFieldsJs
-        });
-      } catch (error) {
-        var msg = (error && error.message) ? error.message : String(error);
-        console.error("Ошибка requestPayment:", msg);
-      }
-    }
-
-    // Гарантируем, что <body> и все контейнеры уже созданы в памяти браузера
-    window.addEventListener('DOMContentLoaded', () => {
-      initToss();
-    });
-  </script>
-</head>
-<body>
-  <div id="payment-method"></div>
-  <div id="agreement"></div>
-</body>
-</html>
-''';
   }
 
   Future<void> _submitPayment() async {
@@ -291,16 +200,11 @@ class _TossWebViewPageState extends State<TossWebViewPage> {
     if (_handleRedirectUrl(url)) {
       return NavigationDecision.prevent;
     }
-    if (!_isHttpOrHttpsUrl(url)) {
+    if (!TossPaymentRedirect.isHttpOrHttpsUrl(url)) {
       unawaited(_launchExternalUrl(url));
       return NavigationDecision.prevent;
     }
     return NavigationDecision.navigate;
-  }
-
-  static bool _isHttpOrHttpsUrl(String url) {
-    final lower = url.toLowerCase();
-    return lower.startsWith('http://') || lower.startsWith('https://');
   }
 
   static String? _convertIntentUrlToAppScheme(String intentUrl) {
@@ -429,62 +333,16 @@ class _TossWebViewPageState extends State<TossWebViewPage> {
   bool _handleRedirectUrl(String url) {
     if (_isCompleting) return true;
 
-    final onSuccessRoute = _matchesRedirect(url, widget.successUrl);
-    final onFailRoute = _matchesRedirect(url, widget.failUrl);
-    if (!onSuccessRoute && !onFailRoute) {
+    final popResult = TossPaymentRedirect.resultFromRedirectUrl(
+      url: url,
+      successUrl: widget.successUrl,
+      failUrl: widget.failUrl,
+    );
+    if (popResult == null) {
       return false;
     }
-
-    final uri = Uri.tryParse(url);
-    final paymentKey = uri?.queryParameters['paymentKey']?.trim();
-    final hasPaymentKey = paymentKey != null && paymentKey.isNotEmpty;
-    final failCode = uri?.queryParameters['code']?.trim();
-
-    if (onFailRoute && !hasPaymentKey && failCode != null && failCode.isNotEmpty) {
-      _complete(
-        const TossPaymentWebViewPopResult(
-          result: TossPaymentWebViewResult.failed,
-        ),
-      );
-      return true;
-    }
-
-    if (onSuccessRoute && hasPaymentKey) {
-      _completeFromRedirect(url, TossPaymentWebViewResult.success);
-      return true;
-    }
-
-    if (onFailRoute && widget.failUrl != widget.successUrl) {
-      _complete(
-        const TossPaymentWebViewPopResult(
-          result: TossPaymentWebViewResult.failed,
-        ),
-      );
-      return true;
-    }
-
-    return false;
-  }
-
-  bool _matchesRedirect(String url, String configuredRedirect) {
-    if (configuredRedirect.isEmpty) return false;
-    return url.startsWith(configuredRedirect);
-  }
-
-  void _completeFromRedirect(String url, TossPaymentWebViewResult result) {
-    final uri = Uri.tryParse(url);
-    final paymentKey = uri?.queryParameters['paymentKey']?.trim();
-    final orderId = uri?.queryParameters['orderId']?.trim();
-    final amountRaw = uri?.queryParameters['amount'];
-    final parsedAmount = amountRaw != null ? int.tryParse(amountRaw) : null;
-    _complete(
-      TossPaymentWebViewPopResult(
-        result: result,
-        paymentKey: paymentKey,
-        orderId: orderId,
-        amount: parsedAmount,
-      ),
-    );
+    _complete(popResult);
+    return true;
   }
 
   void _complete(TossPaymentWebViewPopResult result) {
@@ -568,5 +426,4 @@ class _TossWebViewPageState extends State<TossWebViewPage> {
       ),
     );
   }
-
 }

@@ -9,13 +9,17 @@ import 'package:webview_flutter_android/webview_flutter_android.dart';
 import '../../../../core/services/korean_address_service.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_typography.dart';
+import 'daum_postcode_embed.dart';
 
-/// Поиск корейского адреса через официальный виджет Daum Postcode (Kakao CDN).
+/// Android / iOS: Daum Postcode во встроенном WebView.
 class DaumPostcodeWebViewPage extends StatefulWidget {
-  const DaumPostcodeWebViewPage({super.key, this.embedded = false});
+  const DaumPostcodeWebViewPage({
+    super.key,
+    this.initialQuery = '',
+  });
 
-  /// Внутри [Dialog] на Web — без собственного Scaffold.
-  final bool embedded;
+  /// Предзаполнение поиска (индекс 21812 или фрагмент адреса).
+  final String initialQuery;
 
   @override
   State<DaumPostcodeWebViewPage> createState() =>
@@ -28,13 +32,13 @@ class _DaumPostcodeWebViewPageState extends State<DaumPostcodeWebViewPage> {
   var _isCompleting = false;
   String? _loadError;
 
-  static const _htmlBaseUrl = 'https://t1.kakaocdn.net/';
-  static const _daumPostcodeScriptUrl =
-      'https://t1.kakaocdn.net/mapjsapi/bundle/postcode/prod/postcode.v2.js';
-
   @override
   void initState() {
     super.initState();
+    final html = DaumPostcodeEmbed.buildMobileWebViewHtml(
+      initialQuery: widget.initialQuery,
+    );
+
     _controller = WebViewController()
       ..setJavaScriptMode(JavaScriptMode.unrestricted)
       ..addJavaScriptChannel(
@@ -68,7 +72,7 @@ class _DaumPostcodeWebViewPageState extends State<DaumPostcodeWebViewPage> {
           },
         ),
       )
-      ..loadHtmlString(_buildPostcodeHtml(), baseUrl: _htmlBaseUrl);
+      ..loadHtmlString(html, baseUrl: DaumPostcodeEmbed.htmlBaseUrl);
 
     unawaited(_configurePlatformWebView(_controller));
   }
@@ -121,81 +125,6 @@ class _DaumPostcodeWebViewPageState extends State<DaumPostcodeWebViewPage> {
     Navigator.of(context).pop(result);
   }
 
-  String _buildPostcodeHtml() {
-    return '''
-<!DOCTYPE html>
-<html lang="ko">
-<head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <title>Daum Postcode</title>
-  <style>
-    html, body { margin: 0; padding: 0; width: 100%; height: 100%; background: #fff; }
-    #wrap { width: 100%; height: 100%; min-height: 420px; }
-  </style>
-</head>
-<body>
-  <div id="wrap"></div>
-  <script>
-    var DAUM_SCRIPT = "$_daumPostcodeScriptUrl";
-
-    function sendToFlutter(payload) {
-      if (window.DaumBridge && window.DaumBridge.postMessage) {
-        DaumBridge.postMessage(JSON.stringify(payload));
-      }
-    }
-
-    function embedPostcode() {
-      if (typeof daum === "undefined" || !daum.Postcode) {
-        sendToFlutter({ error: "daum_undefined" });
-        return;
-      }
-      new daum.Postcode({
-        oncomplete: function(data) {
-          var roadAddress = data.roadAddress || data.autoRoadAddress || data.address || '';
-          sendToFlutter({
-            zonecode: String(data.zonecode || ''),
-            roadAddress: roadAddress
-          });
-        },
-        onclose: function(state) {
-          if (state === 'FORCE_CLOSE') {
-            sendToFlutter({ cancel: true });
-          }
-        },
-        width: '100%',
-        height: '100%'
-      }).embed(document.getElementById('wrap'));
-    }
-
-    function loadDaumScript() {
-      var existing = document.querySelector('script[data-daum-postcode]');
-      if (existing) {
-        embedPostcode();
-        return;
-      }
-      var script = document.createElement('script');
-      script.src = DAUM_SCRIPT;
-      script.async = true;
-      script.setAttribute('data-daum-postcode', '1');
-      script.onload = function() { embedPostcode(); };
-      script.onerror = function() {
-        sendToFlutter({ error: "script_load_failed" });
-      };
-      document.head.appendChild(script);
-    }
-
-    if (document.readyState === 'loading') {
-      document.addEventListener('DOMContentLoaded', loadDaumScript);
-    } else {
-      loadDaumScript();
-    }
-  </script>
-</body>
-</html>
-''';
-  }
-
   Widget _buildBody() {
     return Stack(
       children: [
@@ -221,10 +150,6 @@ class _DaumPostcodeWebViewPageState extends State<DaumPostcodeWebViewPage> {
 
   @override
   Widget build(BuildContext context) {
-    if (widget.embedded) {
-      return _buildBody();
-    }
-
     return PopScope(
       canPop: false,
       onPopInvokedWithResult: (didPop, _) {

@@ -255,7 +255,14 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     });
 
     try {
-      final result = await openDaumPostcodePicker(context);
+      final postalDraft = _postalCodeController.text.trim();
+      final roadDraft = _roadAddressController.text.trim();
+      final initialQuery =
+          postalDraft.isNotEmpty ? postalDraft : roadDraft;
+      final result = await openDaumPostcodePicker(
+        context,
+        initialQuery: initialQuery,
+      );
 
       if (!mounted) return;
       if (result != null) {

@@ -15,9 +15,11 @@ class PaymentLoadingOverlay extends StatelessWidget {
   static Future<void> show(
     BuildContext context, {
     required String message,
+    bool useRootNavigator = true,
   }) {
     return showDialog<void>(
       context: context,
+      useRootNavigator: useRootNavigator,
       barrierDismissible: false,
       barrierColor: AppColors.primary.withValues(alpha: 0.92),
       builder: (_) => PaymentLoadingOverlay(message: message),

@@ -1,3 +1,5 @@
+import 'package:flutter/foundation.dart';
+
 import '../constants/toss_payments_config.dart';
 import '../../features/payment/domain/models/payment_models.dart';
 
@@ -56,11 +58,31 @@ class PaymentService {
   static PaymentService get instance =>
       _instance ??= PaymentService._();
 
+  /// HTTPS return URLs для PWA (тот же origin, query от Toss после оплаты).
+  static PaymentServiceConfig _defaultConfig() {
+    final clientKey = TossPaymentsConfig.tossClientKey;
+    if (kIsWeb) {
+      final base = Uri.base;
+      final returnUri = base.replace(
+        queryParameters: const {},
+        fragment: '',
+      );
+      var returnUrl = returnUri.toString();
+      if (!returnUrl.endsWith('/')) {
+        returnUrl = '$returnUrl/';
+      }
+      return PaymentServiceConfig(
+        tossClientKey: clientKey,
+        successRedirectUrl: returnUrl,
+        failRedirectUrl: returnUrl,
+      );
+    }
+    return PaymentServiceConfig(tossClientKey: clientKey);
+  }
+
   /// Активация с публичным client key из [TossPaymentsConfig] (после Supabase.init).
   static void configure() {
-    configureWith(
-      PaymentServiceConfig(tossClientKey: TossPaymentsConfig.tossClientKey),
-    );
+    configureWith(_defaultConfig());
   }
 
   /// Переинициализация (тесты, смена окружения, custom config).

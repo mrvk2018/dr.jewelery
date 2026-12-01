@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -58,10 +60,34 @@ class _PaymentScreenState extends State<PaymentScreen> {
   String? _validationMessage;
   bool _isConfirmingPayment = false;
   bool _isTermsAccepted = false;
+  bool _isLoadingOverlayShown = false;
   final TossPaymentConfirmationService _tossConfirmationService =
       TossPaymentConfirmationService();
 
   String tr(String key) => paymentTr(key, context.langCode);
+
+  void _showLoadingOverlay(String message) {
+    if (!mounted) return;
+    if (_isLoadingOverlayShown) {
+      _hideLoadingOverlay();
+    }
+    _isLoadingOverlayShown = true;
+    PaymentLoadingOverlay.show(
+      context,
+      message: message,
+      useRootNavigator: true,
+    );
+  }
+
+  void _hideLoadingOverlay() {
+    if (!_isLoadingOverlayShown) return;
+    _isLoadingOverlayShown = false;
+    if (!mounted) return;
+    final navigator = Navigator.of(context, rootNavigator: true);
+    if (navigator.canPop()) {
+      navigator.pop();
+    }
+  }
 
   int get _chargeAmountKrw => widget.productsTotalKrw + widget.deliveryFeeKrw;
 
@@ -179,29 +205,23 @@ class _PaymentScreenState extends State<PaymentScreen> {
       _isConfirmingPayment = true;
     });
 
-    PaymentLoadingOverlay.show(
-      context,
-      message: tr(PaymentStringKeys.loadingSkladCheck),
-    );
-
     var cartReserved = false;
+    var overlayPhase = false;
 
     try {
+      _showLoadingOverlay(tr(PaymentStringKeys.loadingSkladCheck));
+      overlayPhase = true;
+
       final skladOk = await _verifySkladAndReserveCart();
       if (!mounted) return;
 
       if (!skladOk) {
-        Navigator.of(context).pop();
-        setState(() => _isConfirmingPayment = false);
         await _showRetailSoldDialog();
         return;
       }
       cartReserved = true;
 
-      PaymentLoadingOverlay.show(
-        context,
-        message: tr(PaymentStringKeys.loadingToss),
-      );
+      _showLoadingOverlay(tr(PaymentStringKeys.loadingToss));
 
       final total = _chargeAmountKrw;
       final lineItems = _checkoutLineItems;
@@ -273,7 +293,9 @@ class _PaymentScreenState extends State<PaymentScreen> {
       );
 
       if (!mounted) return;
-      Navigator.of(context).pop();
+
+      _hideLoadingOverlay();
+      overlayPhase = false;
 
       if (!initialized) {
         if (cartReserved) {
@@ -281,11 +303,8 @@ class _PaymentScreenState extends State<PaymentScreen> {
             tr(PaymentStringKeys.paymentFailed),
           );
         }
-        setState(() => _isConfirmingPayment = false);
         return;
       }
-
-      setState(() => _isConfirmingPayment = false);
 
       final launchConfig = paymentService.lastTossLaunchConfig!;
       final webViewResult =
@@ -328,10 +347,8 @@ class _PaymentScreenState extends State<PaymentScreen> {
         return;
       }
 
-      PaymentLoadingOverlay.show(
-        context,
-        message: tr(PaymentStringKeys.loadingBankConfirm),
-      );
+      _showLoadingOverlay(tr(PaymentStringKeys.loadingBankConfirm));
+      overlayPhase = true;
 
       try {
         final confirmAmount = pop.amount ?? total;
@@ -344,7 +361,6 @@ class _PaymentScreenState extends State<PaymentScreen> {
         );
 
         if (!mounted) return;
-        Navigator.of(context).pop();
 
         if (!_tossConfirmationService.isSuccessful(confirmPayload)) {
           final serverError = confirmPayload['error']?.toString();
@@ -377,27 +393,36 @@ class _PaymentScreenState extends State<PaymentScreen> {
       } catch (confirmError, stackTrace) {
         debugPrint('confirm-toss-payment failed: $confirmError');
         debugPrint('$stackTrace');
-        if (mounted) {
-          Navigator.of(context).pop();
-          await _returnToCartAfterPaymentFailure(
-            tr(PaymentStringKeys.paymentFailed),
-          );
+        if (!mounted) return;
+        final message = confirmError is TimeoutException
+            ? confirmError.message ??
+                tr(PaymentStringKeys.paymentFailed)
+            : tr(PaymentStringKeys.paymentFailed);
+        await _returnToCartAfterPaymentFailure(message);
+      } finally {
+        if (overlayPhase) {
+          _hideLoadingOverlay();
+          overlayPhase = false;
         }
       }
     } catch (_) {
       if (!mounted) return;
-      Navigator.of(context).pop();
       if (cartReserved) {
         await _returnToCartAfterPaymentFailure(
           tr(PaymentStringKeys.paymentFailed),
         );
-      }
-      setState(() {
-        _isConfirmingPayment = false;
-        if (!cartReserved) {
+      } else if (mounted) {
+        setState(() {
           _validationMessage = tr(PaymentStringKeys.paymentFailed);
-        }
-      });
+        });
+      }
+    } finally {
+      if (overlayPhase) {
+        _hideLoadingOverlay();
+      }
+      if (mounted) {
+        setState(() => _isConfirmingPayment = false);
+      }
     }
   }
 

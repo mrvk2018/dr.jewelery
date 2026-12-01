@@ -429,11 +429,18 @@ class _TossWebViewPageState extends State<TossWebViewPage> {
   bool _handleRedirectUrl(String url) {
     if (_isCompleting) return true;
 
-    if (_matchesRedirect(url, widget.successUrl)) {
-      _completeFromRedirect(url, TossPaymentWebViewResult.success);
-      return true;
+    final onSuccessRoute = _matchesRedirect(url, widget.successUrl);
+    final onFailRoute = _matchesRedirect(url, widget.failUrl);
+    if (!onSuccessRoute && !onFailRoute) {
+      return false;
     }
-    if (_matchesRedirect(url, widget.failUrl)) {
+
+    final uri = Uri.tryParse(url);
+    final paymentKey = uri?.queryParameters['paymentKey']?.trim();
+    final hasPaymentKey = paymentKey != null && paymentKey.isNotEmpty;
+    final failCode = uri?.queryParameters['code']?.trim();
+
+    if (onFailRoute && !hasPaymentKey && failCode != null && failCode.isNotEmpty) {
       _complete(
         const TossPaymentWebViewPopResult(
           result: TossPaymentWebViewResult.failed,
@@ -441,6 +448,21 @@ class _TossWebViewPageState extends State<TossWebViewPage> {
       );
       return true;
     }
+
+    if (onSuccessRoute && hasPaymentKey) {
+      _completeFromRedirect(url, TossPaymentWebViewResult.success);
+      return true;
+    }
+
+    if (onFailRoute && widget.failUrl != widget.successUrl) {
+      _complete(
+        const TossPaymentWebViewPopResult(
+          result: TossPaymentWebViewResult.failed,
+        ),
+      );
+      return true;
+    }
+
     return false;
   }
 

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -7,6 +9,7 @@ class TossPaymentConfirmationService {
       : _client = client ?? Supabase.instance.client;
 
   static const edgeFunctionName = 'confirm-toss-payment';
+  static const confirmTimeout = Duration(seconds: 25);
 
   final SupabaseClient _client;
 
@@ -29,14 +32,24 @@ class TossPaymentConfirmationService {
     }
 
     try {
-      final response = await _client.functions.invoke(
-        edgeFunctionName,
-        body: {
-          'paymentKey': paymentKey.trim(),
-          'orderId': orderId.trim(),
-          'amount': amount,
-        },
-      );
+      final response = await _client.functions
+          .invoke(
+            edgeFunctionName,
+            body: {
+              'paymentKey': paymentKey.trim(),
+              'orderId': orderId.trim(),
+              'amount': amount,
+            },
+          )
+          .timeout(
+            confirmTimeout,
+            onTimeout: () {
+              throw TimeoutException(
+                'Подтверждение платежа заняло слишком много времени. '
+                'Проверьте интернет и статус заказа в профиле.',
+              );
+            },
+          );
 
       final data = response.data;
       if (data is Map<String, dynamic>) {

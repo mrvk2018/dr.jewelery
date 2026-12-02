@@ -57,6 +57,9 @@ class ScrapMetalIntakeScreen extends StatefulWidget {
 class _ScrapMetalIntakeScreenState extends State<ScrapMetalIntakeScreen>
     with SingleTickerProviderStateMixin {
   static const _adminAcceptKey = 'ADMIN';
+
+  bool get _isScrapSuperAdmin =>
+      widget.actorCode.trim().toUpperCase() == _adminAcceptKey;
   static const _maxPhotos = 2;
   static const _wideLayoutMinWidth = 760.0;
 
@@ -504,6 +507,7 @@ class _ScrapMetalIntakeScreenState extends State<ScrapMetalIntakeScreen>
   }
 
   void _loadActToForm(Map<String, dynamic> row) {
+    if (!_isScrapSuperAdmin) return;
     setState(() {
       _editingId = row['id']?.toString();
       _storeLocation = row['store_location']?.toString() ?? StoreLocationCode.icn;
@@ -755,6 +759,7 @@ class _ScrapMetalIntakeScreenState extends State<ScrapMetalIntakeScreen>
   }
 
   Future<void> _deleteAct(String id) async {
+    if (!_isScrapSuperAdmin) return;
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
@@ -821,6 +826,7 @@ class _ScrapMetalIntakeScreenState extends State<ScrapMetalIntakeScreen>
           sellerCode: widget.actorCode == 'ADMIN' ? null : widget.actorCode,
           initialBranch: _storeLocation,
           embedded: true,
+          allowWriteOff: _isScrapSuperAdmin,
         ),
       ],
     );
@@ -872,6 +878,7 @@ class _ScrapMetalIntakeScreenState extends State<ScrapMetalIntakeScreen>
                     sellerCode:
                         widget.actorCode == 'ADMIN' ? null : widget.actorCode,
                     initialBranch: _storeLocation,
+                    allowWriteOff: _isScrapSuperAdmin,
                   ),
                   icon: const Icon(Icons.inventory_2_outlined),
                 ),
@@ -2019,10 +2026,11 @@ class _ScrapMetalIntakeScreenState extends State<ScrapMetalIntakeScreen>
             Wrap(
               spacing: 8,
               children: [
-                OutlinedButton(
-                  onPressed: () => _loadActToForm(row),
-                  child: const Text('Редактировать'),
-                ),
+                if (_isScrapSuperAdmin)
+                  OutlinedButton(
+                    onPressed: () => _loadActToForm(row),
+                    child: const Text('Редактировать'),
+                  ),
                 if (inStockAns)
                   FilledButton.tonal(
                     onPressed: () => _startScrapTransfer(row),
@@ -2038,10 +2046,14 @@ class _ScrapMetalIntakeScreenState extends State<ScrapMetalIntakeScreen>
                     onPressed: () => _completeScrapTransfer(row),
                     child: const Text('Принять в Инчхон'),
                   ),
-                TextButton(
-                  onPressed: () => _deleteAct(id),
-                  child: const Text('Удалить', style: TextStyle(color: AppColors.saleRed)),
-                ),
+                if (_isScrapSuperAdmin)
+                  TextButton(
+                    onPressed: () => _deleteAct(id),
+                    child: const Text(
+                      'Удалить',
+                      style: TextStyle(color: AppColors.saleRed),
+                    ),
+                  ),
               ],
             ),
           ],

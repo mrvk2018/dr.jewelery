@@ -137,6 +137,15 @@ class SalesHistoryScreenState extends State<SalesHistoryScreen> {
     return true;
   }
 
+  List<SalesHistoryRow> _mergeAndStripLayawayDuplicates(
+    Iterable<SalesHistoryRow> incoming,
+  ) {
+    final combined = [..._rows, ...incoming];
+    final hidden = SalesHistoryRow.layawayBuyoutMirroredSaleLegacyIds(combined);
+    if (hidden.isEmpty) return combined;
+    return combined.where((r) => !hidden.contains(r.legacyId)).toList();
+  }
+
   List<SalesHistoryRow> _filterRowsBySeller(List<SalesHistoryRow> rows) {
     final query = _sellerController.text.trim().toUpperCase();
     if (query.isEmpty) return rows;
@@ -210,7 +219,7 @@ class SalesHistoryScreenState extends State<SalesHistoryScreen> {
       );
       _rows
         ..clear()
-        ..addAll(_filterRowsBySeller(page));
+        ..addAll(_mergeAndStripLayawayDuplicates(_filterRowsBySeller(page)));
       _recomputeReversalIndex();
       if (!mounted) return;
       setState(() {
@@ -240,7 +249,11 @@ class SalesHistoryScreenState extends State<SalesHistoryScreen> {
         soldDateKstEnd: _rangeEndIso,
         store: _storeFilter.rpcValue,
       );
-      _rows.addAll(_filterRowsBySeller(page));
+      final merged =
+          _mergeAndStripLayawayDuplicates(_filterRowsBySeller(page));
+      _rows
+        ..clear()
+        ..addAll(merged);
       _recomputeReversalIndex();
       if (!mounted) return;
       setState(() {

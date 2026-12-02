@@ -387,6 +387,59 @@ class SalesHistoryRow {
 
   bool get canProcessPosReturn => canReturn && !isReservationPayment;
 
+  /// Строки `sales_history` при выкупе брони (mirrored sale); деньги уже в `rsv_pay_*`.
+  static Set<String> layawayBuyoutMirroredSaleLegacyIds(
+    Iterable<SalesHistoryRow> rows,
+  ) {
+    final list = rows.toList(growable: false);
+    final buyouts = <({
+      int? soldMs,
+      String store,
+      String items,
+      String skuCsv,
+    })>[];
+    for (final row in list) {
+      if (!row.isReservationPayment) continue;
+      if (row.reservationPaymentType != 'buyout') continue;
+      final at = row.soldAtUtc;
+      buyouts.add((
+        soldMs: at?.millisecondsSinceEpoch,
+        store: row.storeLocation?.trim().toUpperCase() ?? '',
+        items: row.reservationItemsSummary?.trim().toUpperCase() ?? '',
+        skuCsv: row.sku.trim().toUpperCase(),
+      ));
+    }
+    if (buyouts.isEmpty) return const {};
+
+    final hidden = <String>{};
+    for (final row in list) {
+      if (row.isReservationPayment || row.isScrapIntake || row.isReturnLine) {
+        continue;
+      }
+      if (row.priceKrw <= 0) continue;
+      final soldMs = row.soldAtUtc?.millisecondsSinceEpoch;
+      final sku = row.sku.trim().toUpperCase();
+      if (sku.isEmpty) continue;
+      final store = row.storeLocation?.trim().toUpperCase() ?? '';
+
+      for (final b in buyouts) {
+        final at = b.soldMs;
+        if (at == null || soldMs == null) continue;
+        if ((soldMs - at).abs() > 2000) continue;
+        if (b.store.isNotEmpty && store.isNotEmpty && b.store != store) {
+          continue;
+        }
+        final inItems = b.items.contains(sku);
+        final inCsv = b.skuCsv.isNotEmpty && b.skuCsv.contains(sku);
+        if (inItems || inCsv) {
+          hidden.add(row.legacyId);
+          break;
+        }
+      }
+    }
+    return hidden;
+  }
+
   static Set<String> collectReversedLegacyIds(Iterable<SalesHistoryRow> rows) {
     final reversed = <String>{};
     for (final row in rows) {

@@ -478,6 +478,7 @@ class _SellerTerminalScreenState extends State<SellerTerminalScreen> {
                             database: service.database,
                             initialSellerCode: code,
                             initialSellerName: code,
+                            actorCode: code,
                           ),
                         ),
                       );

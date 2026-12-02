@@ -16,17 +16,20 @@ class ScrapLedgerScreen extends StatelessWidget {
     required this.database,
     this.sellerCode,
     this.initialBranch,
+    this.allowWriteOff = true,
   });
 
   final DatabaseService database;
   final String? sellerCode;
   final String? initialBranch;
+  final bool allowWriteOff;
 
   static Future<void> open(
     BuildContext context, {
     required DatabaseService database,
     String? sellerCode,
     String? initialBranch,
+    bool allowWriteOff = true,
   }) {
     return Navigator.of(context).push(
       MaterialPageRoute<void>(
@@ -34,6 +37,7 @@ class ScrapLedgerScreen extends StatelessWidget {
           database: database,
           sellerCode: sellerCode,
           initialBranch: initialBranch,
+          allowWriteOff: allowWriteOff,
         ),
       ),
     );
@@ -53,6 +57,7 @@ class ScrapLedgerScreen extends StatelessWidget {
         database: database,
         sellerCode: sellerCode,
         initialBranch: initialBranch,
+        allowWriteOff: allowWriteOff,
       ),
     );
   }
@@ -66,12 +71,14 @@ class ScrapLedgerPanel extends StatefulWidget {
     this.sellerCode,
     this.initialBranch,
     this.embedded = false,
+    this.allowWriteOff = true,
   });
 
   final DatabaseService database;
   final String? sellerCode;
   final String? initialBranch;
   final bool embedded;
+  final bool allowWriteOff;
 
   @override
   State<ScrapLedgerPanel> createState() => _ScrapLedgerPanelState();
@@ -347,7 +354,7 @@ class _ScrapLedgerPanelState extends State<ScrapLedgerPanel>
                 Column(
                   children: [
                     Expanded(child: balancesBody),
-                    _writeOffFooter(),
+                    if (widget.allowWriteOff) _writeOffFooter(),
                   ],
                 ),
                 Column(
@@ -393,7 +400,7 @@ class _ScrapLedgerPanelState extends State<ScrapLedgerPanel>
             ),
           ),
         ),
-        _writeOffFooter(),
+        if (widget.allowWriteOff) _writeOffFooter(),
       ],
     );
   }

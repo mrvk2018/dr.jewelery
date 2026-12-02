@@ -24,6 +24,29 @@ class PosLiveCartSync {
 
   String? get _userId => Supabase.instance.client.auth.currentUser?.id;
 
+  /// Подпись аккаунта для сверки «телефон и ПК — один Supabase user».
+  String get syncAccountBadgeLabel {
+    final user = Supabase.instance.client.auth.currentUser;
+    if (user == null) {
+      return 'Sync: нет входа — корзина только на этом устройстве';
+    }
+    final email = user.email?.trim();
+    if (email != null && email.isNotEmpty) return 'Sync: $email';
+    final id = user.id;
+    final short = id.length > 8 ? '${id.substring(0, 8)}…' : id;
+    return 'Sync: $short';
+  }
+
+  /// Принудительная подтяжка из `pos_user_cart_items` (+ старт sync при отсутствии).
+  Future<void> syncNow() async {
+    if (_userId == null) return;
+    if (!_started) {
+      await start();
+      return;
+    }
+    await _pullRemoteIntoCart();
+  }
+
   Future<void> start() async {
     if (_started || _userId == null) return;
     _started = true;

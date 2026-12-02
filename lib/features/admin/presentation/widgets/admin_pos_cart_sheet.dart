@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../../../../core/theme/app_colors.dart';
@@ -8,6 +10,7 @@ import '../../../../shared/models/product_item.dart';
 import '../../../../shared/models/seller_item.dart';
 import '../../../profile/domain/models/user_profile.dart';
 import '../../application/pos_cart_controller.dart';
+import '../../application/pos_live_cart_sync.dart';
 import '../../domain/admin_pos_sale_exception.dart';
 import '../../domain/models/pos_cart_item.dart';
 import '../../domain/trade_in_scrap_draft.dart';
@@ -43,6 +46,7 @@ class AdminPosCartSheet extends StatefulWidget {
     this.presetSellerName,
     this.onOpenQrScanner,
     this.onClearRemoteCart,
+    this.posLiveCartSync,
   });
 
   final PosCartController cart;
@@ -53,6 +57,7 @@ class AdminPosCartSheet extends StatefulWidget {
   final String? presetSellerName;
   final VoidCallback? onOpenQrScanner;
   final Future<void> Function()? onClearRemoteCart;
+  final PosLiveCartSync? posLiveCartSync;
 
   @override
   State<AdminPosCartSheet> createState() => _AdminPosCartSheetState();
@@ -65,17 +70,40 @@ class _AdminPosCartSheetState extends State<AdminPosCartSheet> {
   List<SellerItem> _activeSellers = const [];
   String? _selectedPromoCode;
   String _storeLocation = 'ICN';
+  Timer? _syncPollTimer;
+  var _syncRefreshing = false;
 
   @override
   void initState() {
     super.initState();
     _loadActiveSellers();
+    unawaited(_runPosCartSyncNow());
+    final sync = widget.posLiveCartSync;
+    if (sync != null) {
+      _syncPollTimer = Timer.periodic(
+        const Duration(seconds: 4),
+        (_) => unawaited(_runPosCartSyncNow()),
+      );
+    }
   }
 
   @override
   void dispose() {
+    _syncPollTimer?.cancel();
     widget.cart.clearTradeInSession();
     super.dispose();
+  }
+
+  Future<void> _runPosCartSyncNow() async {
+    final sync = widget.posLiveCartSync;
+    if (sync == null || _syncRefreshing) return;
+    _syncRefreshing = true;
+    try {
+      await sync.syncNow();
+      if (mounted) setState(() {});
+    } finally {
+      _syncRefreshing = false;
+    }
   }
 
   Future<void> _loadActiveSellers() async {
@@ -292,25 +320,53 @@ class _AdminPosCartSheetState extends State<AdminPosCartSheet> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Padding(
-              padding: const EdgeInsets.fromLTRB(20, 16, 12, 8),
-              child: Row(
+              padding: const EdgeInsets.fromLTRB(20, 16, 12, 4),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Text(
-                    'POS-корзина',
-                    style: AppTypography.heading(fontSize: 18),
+                  Row(
+                    children: [
+                      Text(
+                        'POS-корзина',
+                        style: AppTypography.heading(fontSize: 18),
+                      ),
+                      const Spacer(),
+                      if (widget.posLiveCartSync != null)
+                        IconButton(
+                          tooltip: 'Обновить корзину с сервера',
+                          visualDensity: VisualDensity.compact,
+                          onPressed: _syncRefreshing
+                              ? null
+                              : () => unawaited(_runPosCartSyncNow()),
+                          icon: _syncRefreshing
+                              ? const SizedBox(
+                                  width: 20,
+                                  height: 20,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                  ),
+                                )
+                              : const Icon(Icons.refresh, size: 22),
+                        ),
+                      if (widget.onOpenQrScanner != null)
+                        IconButton(
+                          tooltip: 'QR POS-сканер',
+                          onPressed: widget.onOpenQrScanner,
+                          icon: const Icon(Icons.qr_code_scanner),
+                        ),
+                      IconButton(
+                        tooltip: 'Закрыть',
+                        onPressed: () => Navigator.pop(context),
+                        icon: const Icon(Icons.close),
+                      ),
+                    ],
                   ),
-                  const Spacer(),
-                  if (widget.onOpenQrScanner != null)
-                    IconButton(
-                      tooltip: 'QR POS-сканер',
-                      onPressed: widget.onOpenQrScanner,
-                      icon: const Icon(Icons.qr_code_scanner),
+                  if (widget.posLiveCartSync != null) ...[
+                    const SizedBox(height: 4),
+                    _PosCartSyncBadge(
+                      label: widget.posLiveCartSync!.syncAccountBadgeLabel,
                     ),
-                  IconButton(
-                    tooltip: 'Закрыть',
-                    onPressed: () => Navigator.pop(context),
-                    icon: const Icon(Icons.close),
-                  ),
+                  ],
                 ],
               ),
             ),
@@ -688,6 +744,44 @@ class _PosCartLineTile extends StatelessWidget {
             icon: Icon(Icons.delete_outline, color: AppColors.saleRed),
           ),
         ],
+      ),
+    );
+  }
+}
+
+class _PosCartSyncBadge extends StatelessWidget {
+  const _PosCartSyncBadge({required this.label});
+
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    final meta = AppTypography.productMeta();
+    final warn = label.startsWith('Sync: нет');
+    return Align(
+      alignment: Alignment.centerLeft,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+        decoration: BoxDecoration(
+          color: warn
+              ? AppColors.saleRed.withValues(alpha: 0.12)
+              : AppColors.primary.withValues(alpha: 0.08),
+          borderRadius: BorderRadius.circular(6),
+          border: Border.all(
+            color: warn
+                ? AppColors.saleRed.withValues(alpha: 0.35)
+                : AppColors.border,
+          ),
+        ),
+        child: Text(
+          label,
+          style: meta.copyWith(
+            fontSize: 11,
+            color: warn ? AppColors.saleRed : AppColors.textSecondary,
+          ),
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+        ),
       ),
     );
   }

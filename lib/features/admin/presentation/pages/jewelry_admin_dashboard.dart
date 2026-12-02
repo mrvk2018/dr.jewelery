@@ -595,6 +595,7 @@ class JewelryAdminDashboardState extends State<JewelryAdminDashboard> {
       builder: (context) => AdminPosCartSheet(
         cart: _posCart,
         database: widget.database,
+        posLiveCartSync: _posLiveCartSync,
         lockSellerSelection: widget.sellerStaffMode,
         presetSellerPromoCode: widget.presetSellerPromoCode,
         presetSellerName: widget.presetSellerName,

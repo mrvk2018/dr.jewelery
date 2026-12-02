@@ -85,14 +85,14 @@ class PosCartController extends ChangeNotifier {
 
   void replaceFromRemote(List<PosCartItem> lines) {
     _applyingRemote = true;
-  try {
+    try {
       _items
         ..clear()
         ..addAll(lines);
+      notifyListeners();
     } finally {
       _applyingRemote = false;
     }
-    notifyListeners();
   }
 
   List<Map<String, dynamic>> toSaleLineInputs() =>

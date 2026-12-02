@@ -979,6 +979,8 @@ abstract class DatabaseService {
 
   Future<Map<String, dynamic>> completeInventorySession(String sessionId);
 
+  Future<Map<String, dynamic>> cancelInventorySession(String sessionId);
+
   Future<List<Map<String, dynamic>>> listCompletedInventorySessions({
     int limit = 40,
   });
@@ -4521,6 +4523,24 @@ class CloudDatabaseService implements DatabaseService {
       return {'ok': false, 'error': 'unexpected_response'};
     } catch (error, stackTrace) {
       debugPrint('CloudDatabaseService.completeInventorySession failed: $error');
+      debugPrint('$stackTrace');
+      return {'ok': false, 'error': error.toString()};
+    }
+  }
+
+  @override
+  Future<Map<String, dynamic>> cancelInventorySession(String sessionId) async {
+    try {
+      final result = await _supabaseClient.rpc(
+        'inventory_cancel_session',
+        params: {'p_session_id': sessionId},
+      );
+      if (result is Map) {
+        return Map<String, dynamic>.from(result);
+      }
+      return {'ok': false, 'error': 'unexpected_response'};
+    } catch (error, stackTrace) {
+      debugPrint('CloudDatabaseService.cancelInventorySession failed: $error');
       debugPrint('$stackTrace');
       return {'ok': false, 'error': error.toString()};
     }

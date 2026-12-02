@@ -465,23 +465,111 @@ class SalesHistoryScreenState extends State<SalesHistoryScreen> {
     );
   }
 
+  Widget? _buildSalesRowTile(int index) {
+    if (index >= _rows.length) {
+      return const Padding(
+        padding: EdgeInsets.symmetric(vertical: 24),
+        child: Center(child: CircularProgressIndicator()),
+      );
+    }
+    final row = _rows[index];
+    final meta =
+        index < _groupMeta.length ? _groupMeta[index] : SalesRowGroupMeta.solo;
+    final prevMeta =
+        index > 0 && index - 1 < _groupMeta.length ? _groupMeta[index - 1] : null;
+    final nextMeta =
+        index + 1 < _groupMeta.length ? _groupMeta[index + 1] : null;
+    final sameGroupAsPrev = prevMeta != null &&
+        meta.isMultiItemGroup &&
+        prevMeta.groupKey == meta.groupKey;
+    final sameGroupAsNext = nextMeta != null &&
+        meta.isMultiItemGroup &&
+        nextMeta.groupKey == meta.groupKey;
+    return _SalesHistoryTile(
+      row: row,
+      groupMeta: meta,
+      tilePadding: EdgeInsets.only(
+        top: sameGroupAsPrev ? 4 : 0,
+        bottom: sameGroupAsNext ? 4 : 10,
+      ),
+      returnBusy: _returnBusyKey == row.legacyId,
+      showReturnedBadge: _showReturnedBadge(row),
+      onPhotoTap: () => _openPhotoPreview(row),
+      onDetailsTap:
+          row.isScrapIntake ? () => _openScrapIntakeDetails(row) : null,
+      onReturn: _canShowReturnButton(row)
+          ? () => _openPosReturnDialog(row)
+          : null,
+    );
+  }
+
+  Widget _buildKpiHeader() => _KpiHeader(
+        rangeLabel: formatSalesRangeLabel(_selectedRange),
+        storeFilter: _storeFilter,
+        sellerController: _sellerController,
+        summary: _summary,
+        loading: _kpiLoading,
+        onPickRange: _pickDateRange,
+        onStoreChanged: _onStoreChanged,
+        onSellerChanged: _onSellerChanged,
+      );
+
   @override
   Widget build(BuildContext context) {
+    final mobileScroll = MediaQuery.sizeOf(context).width < 700;
+
+    if (mobileScroll) {
+      return Scaffold(
+        backgroundColor: AppColors.background,
+        body: RefreshIndicator(
+          onRefresh: _loadInitial,
+          child: CustomScrollView(
+            controller: _scrollController,
+            physics: const AlwaysScrollableScrollPhysics(),
+            slivers: [
+              SliverToBoxAdapter(child: _buildKpiHeader()),
+              if (_error != null)
+                SliverToBoxAdapter(
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 8,
+                    ),
+                    child: Text(
+                      _error!,
+                      style: AppTypography.productMeta()
+                          .copyWith(color: AppColors.saleRed),
+                    ),
+                  ),
+                ),
+              if (_listLoading && _rows.isEmpty)
+                const SliverFillRemaining(
+                  hasScrollBody: false,
+                  child: Center(child: CircularProgressIndicator()),
+                )
+              else
+                SliverPadding(
+                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
+                  sliver: SliverList(
+                    delegate: SliverChildBuilderDelegate(
+                      (context, index) =>
+                          _buildSalesRowTile(index) ?? const SizedBox.shrink(),
+                      childCount: _rows.length + (_hasMore ? 1 : 0),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      );
+    }
+
     return Scaffold(
       backgroundColor: AppColors.background,
       body: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          _KpiHeader(
-            rangeLabel: formatSalesRangeLabel(_selectedRange),
-            storeFilter: _storeFilter,
-            sellerController: _sellerController,
-            summary: _summary,
-            loading: _kpiLoading,
-            onPickRange: _pickDateRange,
-            onStoreChanged: _onStoreChanged,
-            onSellerChanged: _onSellerChanged,
-          ),
+          _buildKpiHeader(),
           if (_error != null)
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
@@ -500,47 +588,8 @@ class SalesHistoryScreenState extends State<SalesHistoryScreen> {
                       physics: const AlwaysScrollableScrollPhysics(),
                       padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
                       itemCount: _rows.length + (_hasMore ? 1 : 0),
-                      itemBuilder: (context, index) {
-                        if (index >= _rows.length) {
-                          return const Padding(
-                            padding: EdgeInsets.symmetric(vertical: 24),
-                            child: Center(child: CircularProgressIndicator()),
-                          );
-                        }
-                        final row = _rows[index];
-                        final meta = index < _groupMeta.length
-                            ? _groupMeta[index]
-                            : SalesRowGroupMeta.solo;
-                        final prevMeta = index > 0 && index - 1 < _groupMeta.length
-                            ? _groupMeta[index - 1]
-                            : null;
-                        final nextMeta = index + 1 < _groupMeta.length
-                            ? _groupMeta[index + 1]
-                            : null;
-                        final sameGroupAsPrev = prevMeta != null &&
-                            meta.isMultiItemGroup &&
-                            prevMeta.groupKey == meta.groupKey;
-                        final sameGroupAsNext = nextMeta != null &&
-                            meta.isMultiItemGroup &&
-                            nextMeta.groupKey == meta.groupKey;
-                        return _SalesHistoryTile(
-                          row: row,
-                          groupMeta: meta,
-                          tilePadding: EdgeInsets.only(
-                            top: sameGroupAsPrev ? 4 : 0,
-                            bottom: sameGroupAsNext ? 4 : 10,
-                          ),
-                          returnBusy: _returnBusyKey == row.legacyId,
-                          showReturnedBadge: _showReturnedBadge(row),
-                          onPhotoTap: () => _openPhotoPreview(row),
-                          onDetailsTap: row.isScrapIntake
-                              ? () => _openScrapIntakeDetails(row)
-                              : null,
-                          onReturn: _canShowReturnButton(row)
-                              ? () => _openPosReturnDialog(row)
-                              : null,
-                        );
-                      },
+                      itemBuilder: (context, index) =>
+                          _buildSalesRowTile(index) ?? const SizedBox.shrink(),
                     ),
                   ),
           ),

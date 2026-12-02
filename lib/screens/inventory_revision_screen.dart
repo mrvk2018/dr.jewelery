@@ -153,6 +153,59 @@ class _InventoryRevisionScreenState extends State<InventoryRevisionScreen>
     }
   }
 
+  Future<void> _cancelSession() async {
+    final session = _activeSession;
+    final id = session?['id']?.toString();
+    if (id == null) return;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Отменить ревизию?'),
+        content: const Text(
+          'Отменить текущую ревизию без сохранения в историю? '
+          'Сессия будет закрыта со статусом отмены, а следующую ревизию '
+          'можно будет запустить заново.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Нет'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            style: FilledButton.styleFrom(
+              backgroundColor: AppColors.saleRed,
+            ),
+            child: const Text('Отменить ревизию'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    setState(() => _busy = true);
+    try {
+      final result = await _database.cancelInventorySession(id);
+      if (!mounted) return;
+      if (result['ok'] == true) {
+        showAdminToast(context, 'Ревизия отменена');
+        setState(() {
+          _activeSession = null;
+          _scans = const [];
+        });
+        await _reloadActive();
+        await _loadHistory();
+      } else {
+        showAdminToast(
+          context,
+          result['error']?.toString() ?? 'Не удалось отменить',
+          error: true,
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
   Future<void> _completeSession() async {
     final session = _activeSession;
     final id = session?['id']?.toString();
@@ -285,6 +338,7 @@ class _InventoryRevisionScreenState extends State<InventoryRevisionScreen>
                   onStart: _startSession,
                   onScan: _openScanner,
                   onComplete: _completeSession,
+                  onCancel: _cancelSession,
                 ),
                 _HistoryTab(
                   history: _history,
@@ -351,6 +405,7 @@ class _CurrentRevisionTab extends StatelessWidget {
     required this.onStart,
     required this.onScan,
     required this.onComplete,
+    required this.onCancel,
   });
 
   final bool busy;
@@ -360,6 +415,7 @@ class _CurrentRevisionTab extends StatelessWidget {
   final Future<void> Function(String branch) onStart;
   final Future<void> Function() onScan;
   final Future<void> Function() onComplete;
+  final Future<void> Function() onCancel;
 
   @override
   Widget build(BuildContext context) {
@@ -405,37 +461,42 @@ class _CurrentRevisionTab extends StatelessWidget {
         const SizedBox(height: 16),
         LayoutBuilder(
           builder: (context, constraints) {
-            final narrow = constraints.maxWidth < 400;
-            if (narrow) {
+            final stackButtons = constraints.maxWidth < 600;
+            final scanBtn = OutlinedButton.icon(
+              onPressed: busy ? null : onScan,
+              icon: const Icon(Icons.qr_code_scanner),
+              label: const Text('Подключиться к сканированию'),
+            );
+            final completeBtn = FilledButton(
+              onPressed: busy ? null : onComplete,
+              child: const Text('Сверить и завершить'),
+            );
+            final cancelBtn = OutlinedButton.icon(
+              onPressed: busy ? null : onCancel,
+              icon: const Icon(Icons.cancel_outlined, color: Colors.red),
+              label: const Text('Отменить ревизию'),
+              style: OutlinedButton.styleFrom(
+                foregroundColor: Colors.red,
+                side: const BorderSide(color: Colors.red),
+              ),
+            );
+            if (stackButtons) {
               return Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  OutlinedButton.icon(
-                    onPressed: busy ? null : onScan,
-                    icon: const Icon(Icons.qr_code_scanner),
-                    label: const Text('Подключиться к сканированию'),
-                  ),
+                  scanBtn,
                   const SizedBox(height: 8),
-                  FilledButton(
-                    onPressed: busy ? null : onComplete,
-                    child: const Text('Сверить и завершить'),
-                  ),
+                  completeBtn,
+                  const SizedBox(height: 8),
+                  cancelBtn,
                 ],
               );
             }
-            return Row(
-              children: [
-                OutlinedButton.icon(
-                  onPressed: busy ? null : onScan,
-                  icon: const Icon(Icons.qr_code_scanner),
-                  label: const Text('Подключиться к сканированию'),
-                ),
-                const Spacer(),
-                FilledButton(
-                  onPressed: busy ? null : onComplete,
-                  child: const Text('Сверить и завершить'),
-                ),
-              ],
+            return Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [scanBtn, completeBtn, cancelBtn],
             );
           },
         ),

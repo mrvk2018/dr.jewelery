@@ -966,22 +966,28 @@ class JewelryAdminDashboardState extends State<JewelryAdminDashboard> {
 
                 final padded = Padding(
                   padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
-                  child: lowViewport
-                      ? SingleChildScrollView(
-                          child: ConstrainedBox(
-                            constraints: BoxConstraints(
-                              minHeight: constraints.maxHeight - 20,
-                            ),
-                            child: Column(
+                  child: mobileProductList
+                      ? Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: columnChildren,
+                        )
+                      : lowViewport
+                          ? SingleChildScrollView(
+                              child: ConstrainedBox(
+                                constraints: BoxConstraints(
+                                  minHeight: constraints.maxHeight - 20,
+                                ),
+                                child: Column(
+                                  crossAxisAlignment:
+                                      CrossAxisAlignment.stretch,
+                                  children: columnChildren,
+                                ),
+                              ),
+                            )
+                          : Column(
                               crossAxisAlignment: CrossAxisAlignment.stretch,
                               children: columnChildren,
                             ),
-                          ),
-                        )
-                      : Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: columnChildren,
-                        ),
                 );
 
                 return padded;

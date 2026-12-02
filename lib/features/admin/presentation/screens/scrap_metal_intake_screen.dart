@@ -203,6 +203,31 @@ class _ScrapMetalIntakeScreenState extends State<ScrapMetalIntakeScreen>
     showAdminToast(context, msg, error: error);
   }
 
+  List<SellerItem> get _dropdownSellers => _sellers
+      .where(
+        (s) =>
+            SellerItem.normalizePromoCode(s.promoCode) !=
+            SellerItem.normalizePromoCode(_adminAcceptKey),
+      )
+      .toList();
+
+  Set<String> get _acceptDropdownValues => {
+        _adminAcceptKey,
+        ..._dropdownSellers.map((s) => s.promoCode),
+      };
+
+  String get _safeAcceptDropdownValue {
+    final key = _acceptKey.trim();
+    if (_acceptDropdownValues.contains(key)) return key;
+    for (final s in _dropdownSellers) {
+      if (SellerItem.normalizePromoCode(s.promoCode) ==
+          SellerItem.normalizePromoCode(key)) {
+        return s.promoCode;
+      }
+    }
+    return _adminAcceptKey;
+  }
+
   String _acceptName() {
     if (_acceptKey == _adminAcceptKey) return 'Администратор';
     for (final s in _sellers) {
@@ -768,16 +793,70 @@ class _ScrapMetalIntakeScreenState extends State<ScrapMetalIntakeScreen>
     return DateFormat('dd.MM.yyyy HH:mm', 'ru').format(kst);
   }
 
+  PreferredSizeWidget _buildScrapTabBar(BuildContext context) {
+    final narrow = MediaQuery.sizeOf(context).width < 450;
+    return TabBar(
+      controller: _tabs,
+      isScrollable: true,
+      tabAlignment: TabAlignment.start,
+      labelPadding: narrow
+          ? const EdgeInsets.symmetric(horizontal: 8)
+          : const EdgeInsets.symmetric(horizontal: 12),
+      tabs: [
+        Tab(text: narrow ? 'Приёмка' : 'Приёмка и расчёт'),
+        Tab(text: narrow ? 'Журнал' : 'Журнал актов'),
+        const Tab(text: 'Учёт / Списание'),
+      ],
+    );
+  }
+
+  Widget _buildScrapTabViews() {
+    return TabBarView(
+      controller: _tabs,
+      children: [
+        _buildIntakeTab(),
+        _buildJournalTab(),
+        ScrapLedgerPanel(
+          database: widget.database,
+          sellerCode: widget.actorCode == 'ADMIN' ? null : widget.actorCode,
+          initialBranch: _storeLocation,
+          embedded: true,
+        ),
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final tradeIn = widget.tradeInMode;
+    final embeddedInShell = widget.onCancelToDashboard != null;
+
+    if (embeddedInShell) {
+      if (tradeIn) {
+        return ColoredBox(
+          color: AppColors.background,
+          child: _buildIntakeTab(),
+        );
+      }
+      return ColoredBox(
+        color: AppColors.background,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Material(
+              color: Theme.of(context).colorScheme.surface,
+              child: _buildScrapTabBar(context),
+            ),
+            Expanded(child: _buildScrapTabViews()),
+          ],
+        ),
+      );
+    }
+
     return Scaffold(
       backgroundColor: AppColors.background,
       appBar: AppBar(
-        automaticallyImplyLeading: widget.onCancelToDashboard == null,
-        leading: widget.onCancelToDashboard != null
-            ? const SizedBox.shrink()
-            : null,
+        automaticallyImplyLeading: true,
         title: Text(
           tradeIn ? 'Приёмка лома (Trade-In)' : 'Приёмка лома',
           style: AppTypography.heading(fontSize: 20),
@@ -797,35 +876,9 @@ class _ScrapMetalIntakeScreenState extends State<ScrapMetalIntakeScreen>
                   icon: const Icon(Icons.inventory_2_outlined),
                 ),
               ],
-        bottom: tradeIn
-            ? null
-            : TabBar(
-                controller: _tabs,
-                isScrollable: true,
-                tabAlignment: TabAlignment.start,
-                tabs: const [
-                  Tab(text: 'Приёмка и расчёт'),
-                  Tab(text: 'Журнал актов'),
-                  Tab(text: 'Учёт / Списание'),
-                ],
-              ),
+        bottom: tradeIn ? null : _buildScrapTabBar(context),
       ),
-      body: tradeIn
-          ? _buildIntakeTab()
-          : TabBarView(
-              controller: _tabs,
-              children: [
-                _buildIntakeTab(),
-                _buildJournalTab(),
-                ScrapLedgerPanel(
-                  database: widget.database,
-                  sellerCode:
-                      widget.actorCode == 'ADMIN' ? null : widget.actorCode,
-                  initialBranch: _storeLocation,
-                  embedded: true,
-                ),
-              ],
-            ),
+      body: tradeIn ? _buildIntakeTab() : _buildScrapTabViews(),
     );
   }
 
@@ -1031,8 +1084,9 @@ class _ScrapMetalIntakeScreenState extends State<ScrapMetalIntakeScreen>
 
   Widget _buildHeaderCard(bool wide) {
     final cardPad = wide ? 10.0 : 12.0;
+    final dropdownValue = _safeAcceptDropdownValue;
     final acceptDropdown = DropdownButtonFormField<String>(
-      initialValue: _acceptKey,
+      value: dropdownValue,
       isDense: wide,
       decoration: _scrapCompactFieldDecoration('Кто принял'),
       items: [
@@ -1040,7 +1094,7 @@ class _ScrapMetalIntakeScreenState extends State<ScrapMetalIntakeScreen>
           value: _adminAcceptKey,
           child: Text('Администратор'),
         ),
-        ..._sellers.map(
+        ..._dropdownSellers.map(
           (s) => DropdownMenuItem(
             value: s.promoCode,
             child: Text('${s.name} (${s.promoCode})'),

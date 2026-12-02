@@ -10,6 +10,10 @@ abstract final class JewelryQrParser {
     r'(?:/products?/|product_id=|id=)([A-Za-z0-9_-]+)',
   );
 
+  /// Строка в формате UUID (для фильтра PostgREST по `qr_code_payload` типа uuid).
+  static bool isUuidPayload(String value) =>
+      _uuidPattern.hasMatch(value.trim());
+
   /// Результат парсинга одной строки (сканер / USB HID).
   static JewelryQrParseResult parse(String raw) {
     final trimmed = raw.trim();

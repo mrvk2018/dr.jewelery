@@ -28,6 +28,7 @@ import '../../shared/models/app_marketing_settings.dart';
 import '../../shared/models/seller_item.dart';
 import '../../shared/models/seller_login_option.dart';
 import '../../shared/models/seller_referral_apply_result.dart';
+import '../../utils/jewelry_qr_parser.dart';
 import 'device_secrets_store.dart';
 
 export 'device_secrets_store.dart' show IntegrationKeys, DeviceSecretKeys;
@@ -4308,28 +4309,35 @@ class CloudDatabaseService implements DatabaseService {
     final raw = payload.trim();
     if (raw.isEmpty) return null;
     try {
-      var row = await _supabaseClient
+      final byId = await _supabaseClient
           .from('products')
           .select(_posProductSelect)
           .eq('id', raw)
           .maybeSingle();
-      row ??= await _supabaseClient
-          .from('products')
-          .select(_posProductSelect)
-          .eq('qr_code_payload', raw)
-          .maybeSingle();
-      if (row == null) {
-        final bySku = await _supabaseClient
+      if (byId != null) {
+        return Map<String, dynamic>.from(byId);
+      }
+
+      if (JewelryQrParser.isUuidPayload(raw)) {
+        final byQr = await _supabaseClient
             .from('products')
             .select(_posProductSelect)
-            .ilike('sku', raw)
-            .limit(1);
-        if (bySku.isNotEmpty) {
-          row = bySku.first;
+            .eq('qr_code_payload', raw)
+            .maybeSingle();
+        if (byQr != null) {
+          return Map<String, dynamic>.from(byQr);
         }
       }
-      if (row == null) return null;
-      return Map<String, dynamic>.from(row);
+
+      final bySku = await _supabaseClient
+          .from('products')
+          .select(_posProductSelect)
+          .ilike('sku', raw)
+          .limit(1);
+      if (bySku.isNotEmpty) {
+        return Map<String, dynamic>.from(bySku.first);
+      }
+      return null;
     } catch (error, stackTrace) {
       debugPrint(
         'CloudDatabaseService.fetchProductRowForPosLookup failed: $error',

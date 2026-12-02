@@ -1625,6 +1625,7 @@ class _ShowroomKpiStrip extends StatelessWidget {
         child: LayoutBuilder(
           builder: (context, constraints) {
             final narrow = constraints.maxWidth < 900;
+            final ultraNarrow = constraints.maxWidth < 420;
             final kpiRow = Wrap(
               spacing: 8,
               runSpacing: 6,
@@ -1639,18 +1640,23 @@ class _ShowroomKpiStrip extends StatelessWidget {
                   value: '${totalWeightGrams.toStringAsFixed(2)} г',
                 ),
                 _KpiAmountChip(label: 'Сумма', amountKrw: totalPriceKrw),
-                Container(
-                  width: 1,
-                  height: 28,
-                  color: AppColors.border,
-                ),
+                if (!ultraNarrow)
+                  Container(
+                    width: 1,
+                    height: 28,
+                    color: AppColors.border,
+                  ),
                 Text(
                   _storeLine(StoreLocationCode.icn, 'Инчхон:'),
                   style: AppTypography.productMeta().copyWith(fontSize: 11),
+                  maxLines: ultraNarrow ? 2 : 1,
+                  overflow: TextOverflow.ellipsis,
                 ),
                 Text(
                   _storeLine(StoreLocationCode.ans, 'Ансан:'),
                   style: AppTypography.productMeta().copyWith(fontSize: 11),
+                  maxLines: ultraNarrow ? 2 : 1,
+                  overflow: TextOverflow.ellipsis,
                 ),
               ],
             );

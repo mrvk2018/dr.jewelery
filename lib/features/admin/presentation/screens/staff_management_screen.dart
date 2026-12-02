@@ -139,31 +139,62 @@ class _StaffListTab extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final narrow = MediaQuery.sizeOf(context).width < 480;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Row(
-          children: [
-            Expanded(
-              child: Text(
+        if (narrow)
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
                 'Код сотрудника (6 символов). Ставки «Магазин» — POS; '
                 '«Приложение» — заказы по промокоду и скидка покупателю.',
                 style: AppTypography.productMeta(),
               ),
-            ),
-            const SizedBox(width: 12),
-            FilledButton.icon(
-              onPressed: loading ? null : onAdd,
-              icon: const Icon(Icons.person_add_outlined),
-              label: const Text('Добавить'),
-            ),
-            IconButton(
-              tooltip: 'Обновить',
-              onPressed: loading ? null : onReload,
-              icon: const Icon(Icons.refresh),
-            ),
-          ],
-        ),
+              const SizedBox(height: 8),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                alignment: WrapAlignment.end,
+                children: [
+                  FilledButton.icon(
+                    onPressed: loading ? null : onAdd,
+                    icon: const Icon(Icons.person_add_outlined),
+                    label: const Text('Добавить'),
+                  ),
+                  IconButton(
+                    tooltip: 'Обновить',
+                    onPressed: loading ? null : onReload,
+                    icon: const Icon(Icons.refresh),
+                  ),
+                ],
+              ),
+            ],
+          )
+        else
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  'Код сотрудника (6 символов). Ставки «Магазин» — POS; '
+                  '«Приложение» — заказы по промокоду и скидка покупателю.',
+                  style: AppTypography.productMeta(),
+                ),
+              ),
+              const SizedBox(width: 12),
+              FilledButton.icon(
+                onPressed: loading ? null : onAdd,
+                icon: const Icon(Icons.person_add_outlined),
+                label: const Text('Добавить'),
+              ),
+              IconButton(
+                tooltip: 'Обновить',
+                onPressed: loading ? null : onReload,
+                icon: const Icon(Icons.refresh),
+              ),
+            ],
+          ),
         const SizedBox(height: 12),
         Expanded(
           child: loading
@@ -221,7 +252,13 @@ class _StaffListTab extends StatelessWidget {
                                   ],
                                 ),
                                 isThreeLine: true,
-                                trailing: Row(
+                                trailing: narrow
+                                    ? IconButton(
+                                        tooltip: 'Редактировать',
+                                        onPressed: () => onEdit(seller),
+                                        icon: const Icon(Icons.edit_outlined),
+                                      )
+                                    : Row(
                                   mainAxisSize: MainAxisSize.min,
                                   children: [
                                     Chip(

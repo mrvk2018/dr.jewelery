@@ -792,8 +792,11 @@ class _KpiHeader extends StatelessWidget {
                 selected: storeFilter,
                 onChanged: onStoreChanged,
               ),
-              SizedBox(
-                width: 240,
+              ConstrainedBox(
+                constraints: BoxConstraints(
+                  maxWidth: MediaQuery.sizeOf(context).width - 72,
+                  minWidth: 160,
+                ),
                 child: TextField(
                   controller: sellerController,
                   onChanged: onSellerChanged,

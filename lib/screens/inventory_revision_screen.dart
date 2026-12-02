@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -8,6 +9,7 @@ import '../core/theme/app_colors.dart';
 import '../core/theme/app_typography.dart';
 import '../core/utils/store_location_utils.dart';
 import '../features/admin/presentation/widgets/admin_toast.dart';
+import '../shared/models/product_item.dart';
 import '../utils/jewelry_qr_parser.dart';
 import '../widgets/universal_qr_scanner_sheet.dart';
 
@@ -160,13 +162,13 @@ class _InventoryRevisionScreenState extends State<InventoryRevisionScreen>
       final result = await _database.completeInventorySession(id);
       if (!mounted) return;
       if (result['ok'] == true) {
-        final summary = result['summary'];
+        final summary = RevisionSummaryParsed.parse(result['summary']);
         await showDialog<void>(
           context: context,
           builder: (ctx) => AlertDialog(
             title: const Text('Ревизия завершена'),
             content: SingleChildScrollView(
-              child: Text(summary?.toString() ?? 'Готово'),
+              child: _RevisionSummaryBadges(summary: summary),
             ),
             actions: [
               FilledButton(
@@ -308,35 +310,17 @@ class _InventoryRevisionScreenState extends State<InventoryRevisionScreen>
   Future<void> _openHistoryDetail(Map<String, dynamic> session) async {
     final id = session['id']?.toString();
     if (id == null) return;
-    final scans = await _database.listInventorySessionScans(id);
+  final scans = await _database.listInventorySessionScans(id);
     if (!mounted) return;
-    await showDialog<void>(
+    await showModalBottomSheet<void>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(
-          'Ревизия ${session['branch_scope']} · '
-          '${session['completed_at']?.toString().substring(0, 16) ?? ''}',
-        ),
-        content: SizedBox(
-          width: 480,
-          child: SingleChildScrollView(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Text('Старт: ${session['started_by_name']}'),
-                Text('Итог: ${session['summary']}'),
-                const Divider(),
-                Text('Сканов: ${scans.length}'),
-              ],
-            ),
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text('Закрыть'),
-          ),
-        ],
+      isScrollControlled: true,
+      useSafeArea: true,
+      backgroundColor: AppColors.cardBackground,
+      builder: (ctx) => _RevisionHistoryDetailSheet(
+        session: session,
+        scans: scans,
+        database: _database,
       ),
     );
   }
@@ -419,19 +403,41 @@ class _CurrentRevisionTab extends StatelessWidget {
           ],
         ),
         const SizedBox(height: 16),
-        Row(
-          children: [
-            OutlinedButton.icon(
-              onPressed: busy ? null : onScan,
-              icon: const Icon(Icons.qr_code_scanner),
-              label: const Text('Подключиться к сканированию'),
-            ),
-            const Spacer(),
-            FilledButton(
-              onPressed: busy ? null : onComplete,
-              child: const Text('Сверить и завершить'),
-            ),
-          ],
+        LayoutBuilder(
+          builder: (context, constraints) {
+            final narrow = constraints.maxWidth < 400;
+            if (narrow) {
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  OutlinedButton.icon(
+                    onPressed: busy ? null : onScan,
+                    icon: const Icon(Icons.qr_code_scanner),
+                    label: const Text('Подключиться к сканированию'),
+                  ),
+                  const SizedBox(height: 8),
+                  FilledButton(
+                    onPressed: busy ? null : onComplete,
+                    child: const Text('Сверить и завершить'),
+                  ),
+                ],
+              );
+            }
+            return Row(
+              children: [
+                OutlinedButton.icon(
+                  onPressed: busy ? null : onScan,
+                  icon: const Icon(Icons.qr_code_scanner),
+                  label: const Text('Подключиться к сканированию'),
+                ),
+                const Spacer(),
+                FilledButton(
+                  onPressed: busy ? null : onComplete,
+                  child: const Text('Сверить и завершить'),
+                ),
+              ],
+            );
+          },
         ),
         const Divider(height: 24),
         Text('Последние сканы', style: AppTypography.heading(fontSize: 16)),
@@ -531,20 +537,398 @@ class _HistoryTab extends StatelessWidget {
     return ListView.separated(
       padding: const EdgeInsets.all(16),
       itemCount: history.length,
-      separatorBuilder: (_, __) => const Divider(height: 1),
+      separatorBuilder: (_, _) => const SizedBox(height: 10),
       itemBuilder: (context, index) {
         final row = history[index];
-        final branch = row['branch_scope']?.toString() ?? '';
-        final starter = row['started_by_name']?.toString() ?? '';
-        final summary = row['summary']?.toString() ?? '';
-        final when = row['completed_at']?.toString().substring(0, 16) ?? '';
-        return ListTile(
-          title: Text('$when · ${storeLocationDisplayLabel(branch)}'),
-          subtitle: Text('$starter · $summary'),
-          trailing: const Icon(Icons.chevron_right),
+        return _RevisionHistoryCard(
+          session: row,
           onTap: () => onOpen(row),
         );
       },
+    );
+  }
+}
+
+class RevisionSummaryParsed {
+  RevisionSummaryParsed({
+    required this.expected,
+    required this.matched,
+    required this.missingCount,
+    required this.wrongStoreOrStatus,
+    required this.unknown,
+    required this.missingProductIds,
+  });
+
+  factory RevisionSummaryParsed.parse(dynamic raw) {
+    Map<String, dynamic>? map;
+    if (raw is Map) {
+      map = Map<String, dynamic>.from(raw);
+    } else if (raw is String && raw.trim().isNotEmpty) {
+      try {
+        final decoded = jsonDecode(raw);
+        if (decoded is Map) {
+          map = Map<String, dynamic>.from(decoded);
+        }
+      } catch (_) {
+        // legacy plain text
+      }
+    }
+    map ??= const {};
+    final idsRaw = map['missing_product_ids'];
+    final ids = <String>[];
+    if (idsRaw is List) {
+      for (final e in idsRaw) {
+        final t = e?.toString().trim() ?? '';
+        if (t.isNotEmpty) ids.add(t);
+      }
+    }
+    return RevisionSummaryParsed(
+      expected: (map['expected'] as num?)?.toInt() ?? 0,
+      matched: (map['matched'] as num?)?.toInt() ?? 0,
+      missingCount: (map['missing_count'] as num?)?.toInt() ?? ids.length,
+      wrongStoreOrStatus:
+          (map['wrong_store_or_status'] as num?)?.toInt() ?? 0,
+      unknown: (map['unknown'] as num?)?.toInt() ?? 0,
+      missingProductIds: ids,
+    );
+  }
+
+  factory RevisionSummaryParsed.fromSession(Map<String, dynamic> session) =>
+      RevisionSummaryParsed.parse(session['summary']);
+
+  final int expected;
+  final int matched;
+  final int missingCount;
+  final int wrongStoreOrStatus;
+  final int unknown;
+  final List<String> missingProductIds;
+}
+
+class _RevisionSummaryBadges extends StatelessWidget {
+  const _RevisionSummaryBadges({required this.summary});
+
+  final RevisionSummaryParsed summary;
+
+  @override
+  Widget build(BuildContext context) {
+    return Wrap(
+      spacing: 8,
+      runSpacing: 8,
+      children: [
+        _StatChip(label: 'Ожидалось', value: '${summary.expected}'),
+        _StatChip(
+          label: 'Сошлось',
+          value: '${summary.matched}',
+          color: const Color(0xFF1B5E20),
+        ),
+        _StatChip(
+          label: 'Недостача',
+          value: '${summary.missingCount}',
+          color: AppColors.saleRed,
+        ),
+        _StatChip(
+          label: 'Чужой/статус',
+          value: '${summary.wrongStoreOrStatus}',
+          color: AppColors.saleRed,
+        ),
+        _StatChip(label: 'Неизвестный QR', value: '${summary.unknown}'),
+      ],
+    );
+  }
+}
+
+class _RevisionHistoryCard extends StatelessWidget {
+  const _RevisionHistoryCard({
+    required this.session,
+    required this.onTap,
+  });
+
+  final Map<String, dynamic> session;
+  final VoidCallback onTap;
+
+  String _whenLabel() {
+    final raw = session['completed_at']?.toString() ?? '';
+    if (raw.length >= 16) return raw.substring(0, 16).replaceFirst('T', ' ');
+    return raw.isEmpty ? '—' : raw;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final branch = session['branch_scope']?.toString() ?? 'ALL';
+    final starter = session['started_by_name']?.toString() ?? '—';
+    final summary = RevisionSummaryParsed.fromSession(session);
+
+    return Material(
+      color: AppColors.cardBackground,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(12),
+        side: const BorderSide(color: AppColors.border),
+      ),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(12),
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.all(12),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      _whenLabel(),
+                      style: AppTypography.heading(fontSize: 15),
+                    ),
+                  ),
+                  Text(
+                    storeLocationDisplayLabel(branch),
+                    style: AppTypography.caption(fontWeight: FontWeight.w700),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 4),
+              Text(
+                'Запустил(а): $starter · завершена',
+                style: AppTypography.productMeta(),
+              ),
+              const SizedBox(height: 10),
+              _RevisionSummaryBadges(summary: summary),
+              const SizedBox(height: 8),
+              Align(
+                alignment: Alignment.centerRight,
+                child: Text(
+                  'Подробнее',
+                  style: AppTypography.caption(color: AppColors.accent),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _RevisionHistoryDetailSheet extends StatefulWidget {
+  const _RevisionHistoryDetailSheet({
+    required this.session,
+    required this.scans,
+    required this.database,
+  });
+
+  final Map<String, dynamic> session;
+  final List<Map<String, dynamic>> scans;
+  final DatabaseService database;
+
+  @override
+  State<_RevisionHistoryDetailSheet> createState() =>
+      _RevisionHistoryDetailSheetState();
+}
+
+class _RevisionHistoryDetailSheetState
+    extends State<_RevisionHistoryDetailSheet> {
+  List<ProductItem> _missingProducts = const [];
+  bool _loadingMissing = false;
+
+  @override
+  void initState() {
+    super.initState();
+    unawaited(_loadMissing());
+  }
+
+  Future<void> _loadMissing() async {
+    final summary = RevisionSummaryParsed.fromSession(widget.session);
+    final ids = summary.missingProductIds;
+    if (ids.isEmpty) return;
+    setState(() => _loadingMissing = true);
+    final rows = await widget.database.getProductsByIds(
+      ids,
+      activeOnly: false,
+    );
+    if (!mounted) return;
+    final byId = {for (final p in rows) p.id: p};
+    final ordered = <ProductItem>[];
+    for (final id in ids) {
+      final hit = byId[id];
+      if (hit != null) ordered.add(hit);
+    }
+    setState(() {
+      _missingProducts = ordered;
+      _loadingMissing = false;
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final session = widget.session;
+    final branch = session['branch_scope']?.toString() ?? 'ALL';
+    final starter = session['started_by_name']?.toString() ?? '—';
+    final when = session['completed_at']?.toString() ?? '';
+    final whenShort = when.length >= 16
+        ? when.substring(0, 16).replaceFirst('T', ' ')
+        : when;
+    final summary = RevisionSummaryParsed.fromSession(session);
+    final missingN = summary.missingCount > 0
+        ? summary.missingCount
+        : summary.missingProductIds.length;
+
+    return DraggableScrollableSheet(
+      expand: false,
+      initialChildSize: 0.85,
+      minChildSize: 0.45,
+      maxChildSize: 0.95,
+      builder: (context, scrollController) {
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const SizedBox(height: 8),
+            Center(
+              child: Container(
+                width: 40,
+                height: 4,
+                decoration: BoxDecoration(
+                  color: AppColors.border,
+                  borderRadius: BorderRadius.circular(2),
+                ),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text(
+                    'Ревизия · ${storeLocationDisplayLabel(branch)}',
+                    style: AppTypography.heading(fontSize: 18),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    '$whenShort · $starter',
+                    style: AppTypography.productMeta(),
+                  ),
+                  const SizedBox(height: 12),
+                  _RevisionSummaryBadges(summary: summary),
+                ],
+              ),
+            ),
+            const Divider(height: 1),
+            Expanded(
+              child: ListView(
+                controller: scrollController,
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+                children: [
+                  Text(
+                    'Всего сканов: ${widget.scans.length}',
+                    style: AppTypography.productMeta(),
+                  ),
+                  const SizedBox(height: 12),
+                  ExpansionTile(
+                    initiallyExpanded: missingN > 0,
+                    title: Text(
+                      'Недостающие товары ($missingN)',
+                      style: AppTypography.heading(fontSize: 15),
+                    ),
+                    children: [
+                      if (_loadingMissing)
+                        const Padding(
+                          padding: EdgeInsets.all(16),
+                          child: Center(child: CircularProgressIndicator()),
+                        )
+                      else if (summary.missingProductIds.isEmpty)
+                        Padding(
+                          padding: const EdgeInsets.all(12),
+                          child: Text(
+                            'Нет списка id — все позиции сошлись.',
+                            style: AppTypography.productMeta(),
+                          ),
+                        )
+                      else if (_missingProducts.isEmpty)
+                        Padding(
+                          padding: const EdgeInsets.all(12),
+                          child: Text(
+                            'Не удалось загрузить карточки (${summary.missingProductIds.length} id).',
+                            style: AppTypography.productMeta(),
+                          ),
+                        )
+                      else
+                        ..._missingProducts.map(_MissingProductTile.new),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+            SafeArea(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+                child: FilledButton(
+                  onPressed: () => Navigator.pop(context),
+                  child: const Text('Закрыть'),
+                ),
+              ),
+            ),
+          ],
+        );
+      },
+    );
+  }
+}
+
+class _MissingProductTile extends StatelessWidget {
+  const _MissingProductTile(this.product);
+
+  final ProductItem product;
+
+  @override
+  Widget build(BuildContext context) {
+    final thumb = product.imageUrl ??
+        (product.images.isNotEmpty ? product.images.first : null);
+    final name = product.localizedName('ru');
+    final weight = product.weightGrams;
+
+    return ListTile(
+      contentPadding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      leading: SizedBox(
+        width: 44,
+        height: 44,
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(8),
+            border: Border.all(color: AppColors.border),
+          ),
+          child: thumb == null || thumb.isEmpty
+              ? const Icon(Icons.image_not_supported_outlined, size: 20)
+              : ClipRRect(
+                  borderRadius: BorderRadius.circular(7),
+                  child: Image.network(thumb, fit: BoxFit.cover),
+                ),
+        ),
+      ),
+      title: Text(
+        product.sku,
+        style: AppTypography.caption(fontWeight: FontWeight.w800),
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+      ),
+      subtitle: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'id: ${product.id}',
+            style: AppTypography.productMeta().copyWith(fontSize: 11),
+          ),
+          Text(
+            name.isEmpty ? product.category : '$name · ${product.category}',
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: AppTypography.productMeta(),
+          ),
+          if (weight != null && weight > 0)
+            Text(
+              '${weight.toStringAsFixed(2)} г',
+              style: AppTypography.productMeta(),
+            ),
+        ],
+      ),
     );
   }
 }

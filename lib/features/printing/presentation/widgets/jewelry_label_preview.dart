@@ -36,6 +36,15 @@ class JewelryLabelPreview extends StatelessWidget {
           style: Theme.of(context).textTheme.labelMedium,
         ),
         const SizedBox(height: 8),
+        SelectableText(
+          'QR: ${data.qrPayload.isEmpty ? '—' : data.qrPayload}',
+          style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                fontFamily: 'monospace',
+                fontWeight: FontWeight.w600,
+                color: AppColors.textPrimary,
+              ),
+        ),
+        const SizedBox(height: 6),
         Container(
           width: width,
           height: height,

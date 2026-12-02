@@ -6,7 +6,9 @@ import '../../../../core/services/database_service.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_typography.dart';
 import '../../../../core/widgets/krw_text.dart';
+import '../../../../shared/models/product_item.dart';
 import '../../domain/models/reservation_record.dart';
+import 'admin_product_photo_preview.dart';
 import 'admin_toast.dart';
 import 'reservation_ui.dart';
 
@@ -43,6 +45,7 @@ class _ReservationsDialogState extends State<ReservationsDialog> {
   var _changed = false;
   String? _error;
   List<ReservationRecord> _rows = const [];
+  final Map<String, ProductItem> _productById = {};
   Timer? _searchDebounce;
   final _searchController = TextEditingController();
 
@@ -71,10 +74,12 @@ class _ReservationsDialogState extends State<ReservationsDialog> {
     );
     if (!mounted) return;
     if (result['ok'] == true) {
+      final rows = ReservationRecord.listFromRpc(result);
       setState(() {
-        _rows = ReservationRecord.listFromRpc(result);
+        _rows = rows;
         _loading = false;
       });
+      await _hydrateProductPhotos(rows);
       return;
     }
     setState(() {
@@ -86,6 +91,30 @@ class _ReservationsDialogState extends State<ReservationsDialog> {
   void _onSearchChanged(String _) {
     _searchDebounce?.cancel();
     _searchDebounce = Timer(const Duration(milliseconds: 350), _load);
+  }
+
+  Future<void> _hydrateProductPhotos(List<ReservationRecord> rows) async {
+    final missingIds = <String>{};
+    for (final row in rows) {
+      for (final item in row.items) {
+        final id = item.productId.trim();
+        if (id.isNotEmpty && !_productById.containsKey(id)) {
+          missingIds.add(id);
+        }
+      }
+    }
+    if (missingIds.isEmpty) return;
+
+    final products = await widget.database.getProductsByIds(
+      missingIds.toList(),
+      activeOnly: false,
+    );
+    if (!mounted || products.isEmpty) return;
+    setState(() {
+      for (final product in products) {
+        _productById[product.id] = product;
+      }
+    });
   }
 
   Future<void> _pay(ReservationRecord reservation) async {
@@ -245,6 +274,7 @@ class _ReservationsDialogState extends State<ReservationsDialog> {
         final row = _rows[index];
         return _ReservationCard(
           reservation: row,
+          productById: _productById,
           onPay: row.canAct ? () => _pay(row) : null,
           onCancel: row.canAct ? () => _cancel(row) : null,
         );
@@ -256,11 +286,13 @@ class _ReservationsDialogState extends State<ReservationsDialog> {
 class _ReservationCard extends StatelessWidget {
   const _ReservationCard({
     required this.reservation,
+    required this.productById,
     required this.onPay,
     required this.onCancel,
   });
 
   final ReservationRecord reservation;
+  final Map<String, ProductItem> productById;
   final VoidCallback? onPay;
   final VoidCallback? onCancel;
 
@@ -322,28 +354,10 @@ class _ReservationCard extends StatelessWidget {
               Text(reservation.comment!, style: meta),
             const SizedBox(height: 8),
             for (final item in reservation.items)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 4),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Expanded(
-                      child: Text(
-                        [
-                          item.sku,
-                          if (item.title != null && item.title != item.sku) item.title!,
-                          if (item.specs.isNotEmpty) item.specs,
-                        ].join(' · '),
-                        style: meta,
-                      ),
-                    ),
-                    KrwText(
-                      amount: item.agreedPriceKrw,
-                      style: meta,
-                      digitStyle: meta,
-                    ),
-                  ],
-                ),
+              _ReservationItemLine(
+                item: item,
+                product: productById[item.productId.trim()],
+                meta: meta,
               ),
             const Divider(height: 16),
             ReservationMoneyRow(
@@ -412,6 +426,107 @@ class _ReservationCard extends StatelessWidget {
             ],
           ],
         ),
+      ),
+    );
+  }
+}
+
+class _ReservationItemLine extends StatelessWidget {
+  const _ReservationItemLine({
+    required this.item,
+    required this.product,
+    required this.meta,
+  });
+
+  static const _thumbSize = 48.0;
+
+  final ReservationItemRecord item;
+  final ProductItem? product;
+  final TextStyle meta;
+
+  String get _lineText => [
+    item.sku,
+    if (item.title != null && item.title != item.sku) item.title!,
+    if (item.specs.isNotEmpty) item.specs,
+  ].join(' · ');
+
+  String get _photoTitle =>
+      (item.title != null && item.title!.trim().isNotEmpty)
+          ? item.title!.trim()
+          : item.sku;
+
+  List<String> get _imageUrls => product == null
+      ? const <String>[]
+      : posCartProductImageUrlsFromProduct(
+          images: product!.images,
+          imageUrl: product!.imageUrl,
+        );
+
+  void _openFullscreen(BuildContext context) {
+    final urls = _imageUrls;
+    if (urls.isEmpty) return;
+    showAdminFullscreenProductPhotoZoom(
+      context,
+      title: _photoTitle,
+      subtitle: item.sku,
+      imageUrls: urls,
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final urls = _imageUrls;
+    final thumbUrl = urls.isNotEmpty ? urls.first : null;
+    final narrow = MediaQuery.sizeOf(context).width < 420;
+
+    final thumb = AdminClickableNetworkThumbnail(
+      imageUrl: thumbUrl,
+      size: _thumbSize,
+      borderRadius: 8,
+      onTap: thumbUrl != null ? () => _openFullscreen(context) : null,
+      tooltip: 'Открыть фото',
+    );
+
+    final details = Text(
+      _lineText,
+      style: meta,
+      maxLines: narrow ? 3 : 2,
+      overflow: TextOverflow.ellipsis,
+    );
+
+    final price = KrwText(
+      amount: item.agreedPriceKrw,
+      style: meta,
+      digitStyle: meta,
+    );
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 6),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          thumb,
+          const SizedBox(width: 10),
+          Expanded(
+            child: narrow
+                ? Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      details,
+                      const SizedBox(height: 2),
+                      Align(alignment: Alignment.centerRight, child: price),
+                    ],
+                  )
+                : Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Expanded(child: details),
+                      const SizedBox(width: 8),
+                      price,
+                    ],
+                  ),
+          ),
+        ],
       ),
     );
   }

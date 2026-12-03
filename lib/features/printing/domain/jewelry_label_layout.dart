@@ -36,11 +36,25 @@ abstract final class JewelryLabelLayout {
         marginAll: 0,
       );
 
-  /// Лицо: строки сверху вниз (mm).
-  static const double frontRow1YMm = 0.45;
-  static const double frontRow2SizeYMm = 2.05;
-  static const double frontRow3PriceYMm = 4.35;
-  static const double frontRow4InsertYMm = 6.95;
+  /// Лицо: 4 уровня сверху вниз (mm), с зазором между полосами.
+  static const double frontRowGapMm = 0.12;
+
+  static const double frontRow1YMm = 0.28;
+  static const double frontRow1BandHeightMm = 1.82;
+
+  static const double frontRow2SizeYMm =
+      frontRow1YMm + frontRow1BandHeightMm + frontRowGapMm;
+  static const double frontRow2BandHeightMm = 2.28;
+
+  static const double frontRow3PriceYMm =
+      frontRow2SizeYMm + frontRow2BandHeightMm + frontRowGapMm;
+  static const double frontRow3BandHeightMm = 2.92;
+
+  static const double frontRow4InsertYMm =
+      frontRow3PriceYMm + frontRow3BandHeightMm + frontRowGapMm;
+  static const double frontRow4BandHeightMm = 1.72;
+
+  static const double frontInsertLine2OffsetMm = frontRow4BandHeightMm;
 
   static const double frontCategoryYMm = frontRow1YMm;
   static const double frontSizeLineYMm = frontRow2SizeYMm;
@@ -67,15 +81,13 @@ abstract final class JewelryLabelLayout {
   static const double fontCategoryPt = 5.4;
   static const double fontFrontSizeLinePt = 6.6;
   static const double fontFrontWeightPt = 5.8;
-  static const double fontPricePt = 8.5;
+  static const double fontPricePt = 8.0;
   static const double fontDescriptionPt = 6.2;
   static const double fontInsertPt = 5.0;
 
   static const double textLineHeight = 1.0;
   static const double frontInsertLineHeight = 1.05;
   static const double pdfLineSpacing = 0;
-
-  static const double frontInsertLine2OffsetMm = 2.15;
 
   /// Оборот: QR + вертикальный размер (сдвиг ~2.3 mm вправо от прежних 41.2 / 49.8).
   static const double backQrLeftMm = 43.5;

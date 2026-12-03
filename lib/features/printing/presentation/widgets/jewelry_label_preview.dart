@@ -123,12 +123,13 @@ class JewelryLabelPreview extends StatelessWidget {
       );
     }
 
-    void addAt(double xMm, double yMm, double wMm, Widget child) {
+    void addAt(double xMm, double yMm, double wMm, double hMm, Widget child) {
       layers.add(
         Positioned(
           left: mmPx(xMm),
           top: mmPx(yMm),
           width: mmPx(wMm),
+          height: mmPx(hMm),
           child: child,
         ),
       );
@@ -144,6 +145,7 @@ class JewelryLabelPreview extends StatelessWidget {
       leftX,
       JewelryLabelLayout.frontRow1YMm,
       nameW,
+      JewelryLabelLayout.frontRow1BandHeightMm,
       FittedBox(
         fit: BoxFit.scaleDown,
         alignment: Alignment.centerLeft,
@@ -158,6 +160,7 @@ class JewelryLabelPreview extends StatelessWidget {
       weightX,
       JewelryLabelLayout.frontRow1YMm,
       weightW,
+      JewelryLabelLayout.frontRow1BandHeightMm,
       FittedBox(
         fit: BoxFit.scaleDown,
         alignment: Alignment.centerRight,
@@ -175,6 +178,7 @@ class JewelryLabelPreview extends StatelessWidget {
         leftX,
         JewelryLabelLayout.frontRow2SizeYMm,
         fullW,
+        JewelryLabelLayout.frontRow2BandHeightMm,
         FittedBox(
           fit: BoxFit.scaleDown,
           alignment: Alignment.centerLeft,
@@ -191,6 +195,7 @@ class JewelryLabelPreview extends StatelessWidget {
       leftX,
       JewelryLabelLayout.frontRow3PriceYMm,
       JewelryLabelLayout.frontRow3PriceWidthMm,
+      JewelryLabelLayout.frontRow3BandHeightMm,
       FittedBox(
         fit: BoxFit.scaleDown,
         alignment: Alignment.centerLeft,
@@ -207,6 +212,7 @@ class JewelryLabelPreview extends StatelessWidget {
         JewelryLabelLayout.frontDescriptionLeftMm,
         JewelryLabelLayout.frontRow3PriceYMm,
         JewelryLabelLayout.frontDescriptionWidthMm,
+        JewelryLabelLayout.frontRow3BandHeightMm,
         FittedBox(
           fit: BoxFit.scaleDown,
           alignment: Alignment.centerRight,
@@ -221,29 +227,27 @@ class JewelryLabelPreview extends StatelessWidget {
     }
 
     final insertLines = data.frontInsertLines;
-    if (insertLines.isNotEmpty) {
+    for (var i = 0; i < insertLines.length; i++) {
       addAt(
         leftX,
-        JewelryLabelLayout.frontRow4InsertYMm,
+        JewelryLabelLayout.frontRow4InsertYMm +
+            i * JewelryLabelLayout.frontInsertLine2OffsetMm,
         fullW,
-        Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            for (var i = 0; i < insertLines.length; i++)
-              Text(
-                insertLines[i],
-                maxLines: 1,
-                softWrap: false,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontSize: JewelryLabelLayout.fontInsertPt * scale / 6,
-                  height: JewelryLabelLayout.frontInsertLineHeight,
-                  fontWeight: FontWeight.w400,
-                  color: AppColors.textPrimary,
-                ),
-              ),
-          ],
+        JewelryLabelLayout.frontRow4BandHeightMm,
+        Align(
+          alignment: Alignment.centerLeft,
+          child: Text(
+            insertLines[i],
+            maxLines: 1,
+            softWrap: false,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              fontSize: JewelryLabelLayout.fontInsertPt * scale / 6,
+              height: JewelryLabelLayout.frontInsertLineHeight,
+              fontWeight: FontWeight.w400,
+              color: AppColors.textPrimary,
+            ),
+          ),
         ),
       );
     }

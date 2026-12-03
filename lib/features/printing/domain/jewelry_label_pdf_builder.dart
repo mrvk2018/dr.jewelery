@@ -96,76 +96,72 @@ abstract final class JewelryLabelPdfBuilder {
         }
 
         final leftX = JewelryLabelLayout.frontContentLeftMm;
-        final leftW = JewelryLabelLayout.frontLeftColumnWidthMm;
-        final sizeX = JewelryLabelLayout.frontSizeColumnLeftMm;
-        final sizeW = JewelryLabelLayout.frontSizeColumnWidthMm;
         final fullW = JewelryLabelLayout.frontFullContentWidthMm;
 
         final children = <pw.Widget>[
           textAt(
             xMm: leftX,
-            yMm: JewelryLabelLayout.frontCategoryYMm,
-            widthMm: leftW,
+            yMm: JewelryLabelLayout.frontRow1YMm,
+            widthMm: JewelryLabelLayout.frontRow1NameWidthMm,
             text: data.category,
             font: regular,
             fontSize: JewelryLabelLayout.fontCategoryPt,
             fitDown: true,
           ),
+          textAt(
+            xMm: JewelryLabelLayout.frontRow1WeightLeftMm,
+            yMm: JewelryLabelLayout.frontRow1YMm,
+            widthMm: JewelryLabelLayout.frontRow1WeightWidthMm,
+            text: data.weightLine,
+            font: bold,
+            fontSize: JewelryLabelLayout.fontFrontWeightPt,
+            align: pw.TextAlign.right,
+            fitDown: true,
+          ),
           if (data.hasBackSize)
             textAt(
               xMm: leftX,
-              yMm: JewelryLabelLayout.frontSizeLineYMm,
-              widthMm: leftW,
+              yMm: JewelryLabelLayout.frontRow2SizeYMm,
+              widthMm: fullW,
               text: data.frontSizeLine,
               font: bold,
               fontSize: JewelryLabelLayout.fontFrontSizeLinePt,
               fitDown: true,
             ),
-          pw.Positioned(
-            left: JewelryLabelLayout.mm(sizeX),
-            top: JewelryLabelLayout.mm(JewelryLabelLayout.frontWeightBlockTopYMm),
-            child: pw.SizedBox(
-              width: JewelryLabelLayout.mm(sizeW),
-              height: JewelryLabelLayout.mm(
-                JewelryLabelLayout.frontWeightBlockHeightMm,
-              ),
-              child: pw.FittedBox(
-                fit: pw.BoxFit.scaleDown,
-                alignment: pw.Alignment.centerRight,
-                child: pw.Text(
-                  data.weightLine,
-                  style: pw.TextStyle(
-                    font: bold,
-                    fontSize: JewelryLabelLayout.fontFrontWeightPt,
-                    lineSpacing: JewelryLabelLayout.pdfLineSpacing,
-                  ),
-                  maxLines: 1,
-                  softWrap: false,
-                  overflow: pw.TextOverflow.clip,
-                  textAlign: pw.TextAlign.right,
-                ),
-              ),
-            ),
-          ),
           textAt(
             xMm: leftX,
-            yMm: JewelryLabelLayout.frontPriceYMm,
-            widthMm: fullW,
+            yMm: JewelryLabelLayout.frontRow3PriceYMm,
+            widthMm: JewelryLabelLayout.frontRow3PriceWidthMm,
             text: data.showroomPriceLine,
             font: bold,
             fontSize: JewelryLabelLayout.fontPricePt,
             fitDown: true,
           ),
-          if (data.hasFrontInsert)
+          if (data.hasDescription)
             textAt(
-              xMm: leftX,
-              yMm: JewelryLabelLayout.frontInsertYMm,
-              widthMm: fullW,
-              text: data.frontInsertsLine,
-              font: regular,
-              fontSize: JewelryLabelLayout.fontInsertPt,
+              xMm: JewelryLabelLayout.frontDescriptionLeftMm,
+              yMm: JewelryLabelLayout.frontRow3PriceYMm,
+              widthMm: JewelryLabelLayout.frontDescriptionWidthMm,
+              text: data.frontDescriptionLine,
+              font: bold,
+              fontSize: JewelryLabelLayout.fontDescriptionPt,
+              align: pw.TextAlign.right,
               fitDown: true,
             ),
+          ...[
+            for (var i = 0; i < data.frontInsertLines.length; i++)
+              textAt(
+                xMm: leftX,
+                yMm: JewelryLabelLayout.frontRow4InsertYMm +
+                    i * JewelryLabelLayout.frontInsertLine2OffsetMm,
+                widthMm: fullW,
+                text: data.frontInsertLines[i],
+                font: regular,
+                fontSize: JewelryLabelLayout.fontInsertPt,
+                maxLines: 1,
+                fitDown: true,
+              ),
+          ],
         ];
 
         final qrSize = JewelryLabelLayout.mm(JewelryLabelLayout.backQrSizeMm);

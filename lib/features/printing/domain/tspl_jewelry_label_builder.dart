@@ -34,10 +34,10 @@ abstract final class TsplJewelryLabelBuilder {
 
     _textEmphasis(
       buffer,
-      JewelryLabelLayout.frontSizeColumnXDots,
-      JewelryLabelLayout.frontWeightBlockYDots,
+      JewelryLabelLayout.frontRow1WeightXDots,
+      JewelryLabelLayout.frontCategoryYDots,
       data.weightLine,
-      font: '4',
+      font: '3',
     );
 
     _textEmphasis(
@@ -48,12 +48,25 @@ abstract final class TsplJewelryLabelBuilder {
       font: '5',
     );
 
-    if (data.hasFrontInsert) {
+    if (data.hasDescription) {
+      _textEmphasis(
+        buffer,
+        JewelryLabelLayout.frontDescriptionXDots,
+        JewelryLabelLayout.frontPriceYDots,
+        data.frontDescriptionLine,
+        font: '3',
+      );
+    }
+
+    final insertLines = data.frontInsertLines;
+    for (var i = 0; i < insertLines.length; i++) {
       _text(
         buffer,
         JewelryLabelLayout.textOriginXDots,
-        JewelryLabelLayout.frontInsertYDots,
-        data.frontInsertsLine,
+        i == 0
+            ? JewelryLabelLayout.frontInsertYDots
+            : JewelryLabelLayout.frontInsertLine2YDots,
+        insertLines[i],
         font: '2',
       );
     }

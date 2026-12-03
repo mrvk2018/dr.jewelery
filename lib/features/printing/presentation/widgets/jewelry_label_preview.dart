@@ -135,15 +135,15 @@ class JewelryLabelPreview extends StatelessWidget {
     }
 
     final leftX = JewelryLabelLayout.frontContentLeftMm;
-    final leftW = JewelryLabelLayout.frontLeftColumnWidthMm;
-    final sizeX = JewelryLabelLayout.frontSizeColumnLeftMm;
-    final sizeW = JewelryLabelLayout.frontSizeColumnWidthMm;
+    final nameW = JewelryLabelLayout.frontRow1NameWidthMm;
+    final weightX = JewelryLabelLayout.frontRow1WeightLeftMm;
+    final weightW = JewelryLabelLayout.frontRow1WeightWidthMm;
     final fullW = JewelryLabelLayout.frontFullContentWidthMm;
 
     addAt(
       leftX,
-      JewelryLabelLayout.frontCategoryYMm,
-      leftW,
+      JewelryLabelLayout.frontRow1YMm,
+      nameW,
       FittedBox(
         fit: BoxFit.scaleDown,
         alignment: Alignment.centerLeft,
@@ -154,11 +154,27 @@ class JewelryLabelPreview extends StatelessWidget {
       ),
     );
 
+    addAt(
+      weightX,
+      JewelryLabelLayout.frontRow1YMm,
+      weightW,
+      FittedBox(
+        fit: BoxFit.scaleDown,
+        alignment: Alignment.centerRight,
+        child: line(
+          data.weightLine,
+          fontPt: JewelryLabelLayout.fontFrontWeightPt,
+          weight: FontWeight.w700,
+          align: TextAlign.right,
+        ),
+      ),
+    );
+
     if (data.hasBackSize) {
       addAt(
         leftX,
-        JewelryLabelLayout.frontSizeLineYMm,
-        leftW,
+        JewelryLabelLayout.frontRow2SizeYMm,
+        fullW,
         FittedBox(
           fit: BoxFit.scaleDown,
           alignment: Alignment.centerLeft,
@@ -172,28 +188,9 @@ class JewelryLabelPreview extends StatelessWidget {
     }
 
     addAt(
-      sizeX,
-      JewelryLabelLayout.frontWeightBlockTopYMm,
-      sizeW,
-      SizedBox(
-        height: mmPx(JewelryLabelLayout.frontWeightBlockHeightMm),
-        child: FittedBox(
-          fit: BoxFit.scaleDown,
-          alignment: Alignment.centerRight,
-          child: line(
-            data.weightLine,
-            fontPt: JewelryLabelLayout.fontFrontWeightPt,
-            weight: FontWeight.w700,
-            align: TextAlign.right,
-          ),
-        ),
-      ),
-    );
-
-    addAt(
       leftX,
-      JewelryLabelLayout.frontPriceYMm,
-      fullW,
+      JewelryLabelLayout.frontRow3PriceYMm,
+      JewelryLabelLayout.frontRow3PriceWidthMm,
       FittedBox(
         fit: BoxFit.scaleDown,
         alignment: Alignment.centerLeft,
@@ -205,18 +202,48 @@ class JewelryLabelPreview extends StatelessWidget {
       ),
     );
 
-    if (data.hasFrontInsert) {
+    if (data.hasDescription) {
       addAt(
-        leftX,
-        JewelryLabelLayout.frontInsertYMm,
-        fullW,
+        JewelryLabelLayout.frontDescriptionLeftMm,
+        JewelryLabelLayout.frontRow3PriceYMm,
+        JewelryLabelLayout.frontDescriptionWidthMm,
         FittedBox(
           fit: BoxFit.scaleDown,
-          alignment: Alignment.centerLeft,
+          alignment: Alignment.centerRight,
           child: line(
-            data.frontInsertsLine,
-            fontPt: JewelryLabelLayout.fontInsertPt,
+            data.frontDescriptionLine,
+            fontPt: JewelryLabelLayout.fontDescriptionPt,
+            weight: FontWeight.w700,
+            align: TextAlign.right,
           ),
+        ),
+      );
+    }
+
+    final insertLines = data.frontInsertLines;
+    if (insertLines.isNotEmpty) {
+      addAt(
+        leftX,
+        JewelryLabelLayout.frontRow4InsertYMm,
+        fullW,
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            for (var i = 0; i < insertLines.length; i++)
+              Text(
+                insertLines[i],
+                maxLines: 1,
+                softWrap: false,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: JewelryLabelLayout.fontInsertPt * scale / 6,
+                  height: JewelryLabelLayout.frontInsertLineHeight,
+                  fontWeight: FontWeight.w400,
+                  color: AppColors.textPrimary,
+                ),
+              ),
+          ],
         ),
       );
     }

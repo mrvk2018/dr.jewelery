@@ -36,34 +36,55 @@ abstract final class JewelryLabelLayout {
         marginAll: 0,
       );
 
-  /// Лицо: Y (mm от верха ленты).
-  static const double frontCategoryYMm = 0.45;
-  /// Строка 2 слева: «р. …» (0.45 … 3.9 — верхний блок).
-  static const double frontSizeLineYMm = 2.0;
-  static const double frontPriceYMm = 4.3;
-  static const double frontInsertYMm = 7.5;
+  /// Лицо: строки сверху вниз (mm).
+  static const double frontRow1YMm = 0.45;
+  static const double frontRow2SizeYMm = 2.05;
+  static const double frontRow3PriceYMm = 4.35;
+  static const double frontRow4InsertYMm = 6.95;
 
-  /// Правая колонка верхнего блока: вес на две строки (0.45 … 3.9 mm).
-  static const double frontWeightBlockTopYMm = 0.45;
-  static const double frontWeightBlockHeightMm = 3.45;
+  static const double frontCategoryYMm = frontRow1YMm;
+  static const double frontSizeLineYMm = frontRow2SizeYMm;
+  static const double frontPriceYMm = frontRow3PriceYMm;
+  static const double frontInsertYMm = frontRow4InsertYMm;
+
+  /// Строка 1: название слева, вес справа.
+  static const double frontRow1NameWidthMm = 10.2;
+  static const double frontRow1WeightWidthMm = 5.3;
+  static const double frontRow1WeightLeftMm =
+      frontContentRightMm - frontRow1WeightWidthMm;
+
+  @Deprecated('Вес на строке 1 справа')
+  static const double frontWeightBlockTopYMm = frontRow1YMm;
+  @Deprecated('Вес на строке 1 справа')
+  static const double frontWeightBlockHeightMm = 2.8;
+
+  /// Строка 3: цена слева, описание справа.
+  static const double frontRow3PriceWidthMm = 9.8;
+  static const double frontDescriptionWidthMm = 5.2;
+  static const double frontDescriptionLeftMm =
+      frontContentRightMm - frontDescriptionWidthMm;
 
   static const double fontCategoryPt = 5.4;
-  static const double fontFrontSizeLinePt = 5.6;
-  static const double fontFrontWeightPt = 7.2;
+  static const double fontFrontSizeLinePt = 6.6;
+  static const double fontFrontWeightPt = 5.8;
   static const double fontPricePt = 8.5;
-  static const double fontInsertPt = 5.2;
+  static const double fontDescriptionPt = 6.2;
+  static const double fontInsertPt = 5.0;
 
   static const double textLineHeight = 1.0;
+  static const double frontInsertLineHeight = 1.05;
   static const double pdfLineSpacing = 0;
 
-  /// Оборот: QR 8×8 @ 41.2×1.8 mm.
-  static const double backQrLeftMm = 41.2;
+  static const double frontInsertLine2OffsetMm = 2.15;
+
+  /// Оборот: QR + вертикальный размер (сдвиг ~2.3 mm вправо от прежних 41.2 / 49.8).
+  static const double backQrLeftMm = 43.5;
   static const double backQrTopMm = 1.8;
   static const double backQrSizeMm = 8.0;
+  static const double backQrToTextGapMm = 1.0;
 
-  /// Текст справа от QR: X = 49.8 … 58.5 mm.
-  static const double backTextLeftMm = 49.8;
-  static const double backTextRightMm = 58.5;
+  static const double backTextLeftMm = backQrLeftMm + backQrSizeMm + backQrToTextGapMm;
+  static const double backTextRightMm = 58.7;
   static const double backTextWidthMm = backTextRightMm - backTextLeftMm;
 
   static const double backRotatedSizeTopYMm = 1.2;
@@ -71,18 +92,46 @@ abstract final class JewelryLabelLayout {
   static const double backRotatedSizeZoneHeightMm =
       backRotatedSizeBottomYMm - backRotatedSizeTopYMm;
 
-  /// Центр зоны 49.8…58.5 mm (не у края 59.0).
-  static const double backRotatedSizeXMm = 54.0;
+  static const double backRotatedSizeXMm =
+      backTextLeftMm + backTextWidthMm / 2;
   static const double backRotatedSizeYMm = 6.0;
   static const double fontBackRotatedSizePt = 7.8;
 
-  static const int frontInsertMaxChars = 18;
+  static const int frontDescriptionMaxChars = 8;
+
+  static String clampFrontDescription(String raw) {
+    final t = raw.trim();
+    if (t.isEmpty) return '';
+    if (t.length <= frontDescriptionMaxChars) return t;
+    return '${t.substring(0, frontDescriptionMaxChars)}…';
+  }
+
+  static const int frontInsertMaxChars = 44;
 
   static String clampFrontInserts(String raw) {
     final t = raw.trim();
     if (t.isEmpty) return '';
     if (t.length <= frontInsertMaxChars) return t;
     return '${t.substring(0, frontInsertMaxChars)}…';
+  }
+
+  /// До 2 строк вставки без обрезки середины слова, если возможно.
+  static List<String> frontInsertLines(String raw) {
+    final t = clampFrontInserts(raw).trim();
+    if (t.isEmpty) return const [];
+    const maxPerLine = 22;
+    if (t.length <= maxPerLine) return [t];
+    final breakAt = t.lastIndexOf(' ', maxPerLine);
+    if (breakAt >= 10) {
+      final a = t.substring(0, breakAt).trim();
+      final b = t.substring(breakAt).trim();
+      if (b.isNotEmpty) return [a, b];
+      return [a];
+    }
+    final hard = t.substring(0, maxPerLine).trim();
+  final rest = t.substring(maxPerLine).trim();
+    if (rest.isEmpty) return [hard];
+    return [hard, rest];
   }
 
   // Legacy 300 DPI термопринтер (SIZE берёт [labelWidthMm] × [labelHeightMm]).
@@ -101,11 +150,15 @@ abstract final class JewelryLabelLayout {
 
   /// Печатные границы лицевого ушка в dots (для TSPL/ZPL).
   static int get textOriginXDots => mmToDots(frontContentLeftMm);
+  static int get frontRow1WeightXDots => mmToDots(frontRow1WeightLeftMm);
+  static int get frontDescriptionXDots => mmToDots(frontDescriptionLeftMm);
   static int get frontSizeColumnXDots => mmToDots(frontSizeColumnLeftMm);
   static int get frontCategoryYDots => mmToDots(frontCategoryYMm);
   static int get frontSizeLineYDots => mmToDots(frontSizeLineYMm);
   static int get frontPriceYDots => mmToDots(frontPriceYMm);
   static int get frontInsertYDots => mmToDots(frontInsertYMm);
+  static int get frontInsertLine2YDots =>
+      mmToDots(frontInsertYMm + frontInsertLine2OffsetMm);
   static int get frontWeightBlockYDots => mmToDots(frontWeightBlockTopYMm);
 
   static int get backQrLeftDots => mmToDots(backQrLeftMm);

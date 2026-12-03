@@ -59,6 +59,19 @@ class JewelryLabelData {
       ? JewelryLabelLayout.clampFrontInserts(insertsLine)
       : '';
 
+  List<String> get frontInsertLines => hasFrontInsert
+      ? JewelryLabelLayout.frontInsertLines(insertsLine)
+      : const [];
+
+  bool get hasDescription {
+    final t = descriptionLine.trim();
+    return t.isNotEmpty && t != '—' && t != '-';
+  }
+
+  String get frontDescriptionLine => hasDescription
+      ? JewelryLabelLayout.clampFrontDescription(descriptionLine)
+      : '';
+
   factory JewelryLabelData.fromProductMap(Map<String, dynamic> map) {
     final nameText = _resolveProductName(map);
     final parsed = parseJewelryProductCategoryFromRow(

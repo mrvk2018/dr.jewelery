@@ -11,12 +11,12 @@ abstract final class ZplJewelryLabelBuilder {
       ..writeln('^LL${JewelryLabelLayout.labelHeightDots}')
       ..writeln('^LH0,0');
 
-    _line(
+    _lineEmphasis(
       buffer,
       JewelryLabelLayout.textOriginXDots,
       JewelryLabelLayout.frontCategoryYDots,
       data.category,
-      15,
+      17,
     );
 
     if (data.hasBackSize) {
@@ -31,10 +31,10 @@ abstract final class ZplJewelryLabelBuilder {
 
     _lineEmphasis(
       buffer,
-      JewelryLabelLayout.frontRow1WeightXDots,
-      JewelryLabelLayout.frontCategoryYDots,
+      JewelryLabelLayout.frontRow2WeightXDots,
+      JewelryLabelLayout.frontSizeLineYDots,
       data.weightLine,
-      20,
+      22,
     );
 
     _lineEmphasis(
@@ -57,14 +57,14 @@ abstract final class ZplJewelryLabelBuilder {
 
     final insertLines = data.frontInsertLines;
     for (var i = 0; i < insertLines.length; i++) {
-      _line(
+      _lineEmphasis(
         buffer,
         JewelryLabelLayout.textOriginXDots,
         i == 0
             ? JewelryLabelLayout.frontInsertYDots
             : JewelryLabelLayout.frontInsertLine2YDots,
         insertLines[i],
-        14,
+        15,
       );
     }
 

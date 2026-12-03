@@ -14,7 +14,7 @@ abstract final class TsplJewelryLabelBuilder {
       ..writeln('CODEPAGE UTF-8')
       ..writeln('CLS');
 
-    _text(
+    _textEmphasis(
       buffer,
       JewelryLabelLayout.textOriginXDots,
       JewelryLabelLayout.frontCategoryYDots,
@@ -34,8 +34,8 @@ abstract final class TsplJewelryLabelBuilder {
 
     _textEmphasis(
       buffer,
-      JewelryLabelLayout.frontRow1WeightXDots,
-      JewelryLabelLayout.frontCategoryYDots,
+      JewelryLabelLayout.frontRow2WeightXDots,
+      JewelryLabelLayout.frontSizeLineYDots,
       data.weightLine,
       font: '3',
     );
@@ -60,7 +60,7 @@ abstract final class TsplJewelryLabelBuilder {
 
     final insertLines = data.frontInsertLines;
     for (var i = 0; i < insertLines.length; i++) {
-      _text(
+      _textEmphasis(
         buffer,
         JewelryLabelLayout.textOriginXDots,
         i == 0

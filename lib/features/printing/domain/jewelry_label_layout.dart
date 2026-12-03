@@ -61,16 +61,21 @@ abstract final class JewelryLabelLayout {
   static const double frontPriceYMm = frontRow3PriceYMm;
   static const double frontInsertYMm = frontRow4InsertYMm;
 
-  /// Строка 1: название слева, вес справа.
-  static const double frontRow1NameWidthMm = 10.2;
-  static const double frontRow1WeightWidthMm = 5.3;
-  static const double frontRow1WeightLeftMm =
-      frontContentRightMm - frontRow1WeightWidthMm;
+  /// Строка 1: только название изделия на всю ширину левого ушка.
+  static double get frontRow1ContentWidthMm => frontFullContentWidthMm;
 
-  @Deprecated('Вес на строке 1 справа')
-  static const double frontWeightBlockTopYMm = frontRow1YMm;
-  @Deprecated('Вес на строке 1 справа')
-  static const double frontWeightBlockHeightMm = 2.8;
+  /// Строка 2: размер слева, вес справа (разный кегль).
+  static const double frontRow2SizeWidthMm = 9.2;
+  static const double frontRow2WeightWidthMm = 5.6;
+  static const double frontRow2WeightLeftMm =
+      frontContentRightMm - frontRow2WeightWidthMm;
+
+  @Deprecated('Используйте frontRow1ContentWidthMm')
+  static const double frontRow1NameWidthMm = 10.2;
+  @Deprecated('Вес на строке 2 справа')
+  static const double frontRow1WeightWidthMm = 5.3;
+  @Deprecated('Вес на строке 2 справа')
+  static double get frontRow1WeightLeftMm => frontRow2WeightLeftMm;
 
   /// Строка 3: цена слева, описание справа.
   static const double frontRow3PriceWidthMm = 9.8;
@@ -78,12 +83,13 @@ abstract final class JewelryLabelLayout {
   static const double frontDescriptionLeftMm =
       frontContentRightMm - frontDescriptionWidthMm;
 
-  static const double fontCategoryPt = 5.4;
+  /// Кегли для термопечати TSC TE310 (все поля — Bold).
+  static const double fontCategoryPt = 6.2;
   static const double fontFrontSizeLinePt = 6.6;
-  static const double fontFrontWeightPt = 5.8;
-  static const double fontPricePt = 8.0;
-  static const double fontDescriptionPt = 6.2;
-  static const double fontInsertPt = 5.0;
+  static const double fontFrontWeightPt = 7.2;
+  static const double fontPricePt = 7.9;
+  static const double fontDescriptionPt = 6.0;
+  static const double fontInsertPt = 5.4;
 
   static const double textLineHeight = 1.0;
   static const double frontInsertLineHeight = 1.05;
@@ -162,7 +168,10 @@ abstract final class JewelryLabelLayout {
 
   /// Печатные границы лицевого ушка в dots (для TSPL/ZPL).
   static int get textOriginXDots => mmToDots(frontContentLeftMm);
-  static int get frontRow1WeightXDots => mmToDots(frontRow1WeightLeftMm);
+  static int get frontRow2WeightXDots => mmToDots(frontRow2WeightLeftMm);
+
+  @Deprecated('Используйте frontRow2WeightXDots')
+  static int get frontRow1WeightXDots => frontRow2WeightXDots;
   static int get frontDescriptionXDots => mmToDots(frontDescriptionLeftMm);
   static int get frontSizeColumnXDots => mmToDots(frontSizeColumnLeftMm);
   static int get frontCategoryYDots => mmToDots(frontCategoryYMm);
@@ -171,8 +180,6 @@ abstract final class JewelryLabelLayout {
   static int get frontInsertYDots => mmToDots(frontInsertYMm);
   static int get frontInsertLine2YDots =>
       mmToDots(frontInsertYMm + frontInsertLine2OffsetMm);
-  static int get frontWeightBlockYDots => mmToDots(frontWeightBlockTopYMm);
-
   static int get backQrLeftDots => mmToDots(backQrLeftMm);
   static int get backQrTopDots => mmToDots(backQrTopMm);
   static int get backQrCellDots => 3;

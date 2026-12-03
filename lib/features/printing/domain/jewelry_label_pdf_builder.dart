@@ -3,6 +3,7 @@ import 'dart:typed_data';
 
 import 'package:barcode/barcode.dart';
 import 'package:flutter/services.dart' show rootBundle;
+import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 
 import 'jewelry_label_data.dart';
@@ -68,6 +69,8 @@ abstract final class JewelryLabelPdfBuilder {
             font: font,
             fontSize: fontSize,
             lineSpacing: JewelryLabelLayout.pdfLineSpacing,
+            color: PdfColors.black,
+            fontWeight: pw.FontWeight.bold,
           );
           final textWidget = pw.Text(
             text,
@@ -104,35 +107,35 @@ abstract final class JewelryLabelPdfBuilder {
           textAt(
             xMm: leftX,
             yMm: JewelryLabelLayout.frontRow1YMm,
-            widthMm: JewelryLabelLayout.frontRow1NameWidthMm,
+            widthMm: JewelryLabelLayout.frontRow1ContentWidthMm,
             heightMm: JewelryLabelLayout.frontRow1BandHeightMm,
             text: data.category,
-            font: regular,
-            fontSize: JewelryLabelLayout.fontCategoryPt,
-            fitDown: true,
-          ),
-          textAt(
-            xMm: JewelryLabelLayout.frontRow1WeightLeftMm,
-            yMm: JewelryLabelLayout.frontRow1YMm,
-            widthMm: JewelryLabelLayout.frontRow1WeightWidthMm,
-            heightMm: JewelryLabelLayout.frontRow1BandHeightMm,
-            text: data.weightLine,
             font: bold,
-            fontSize: JewelryLabelLayout.fontFrontWeightPt,
-            align: pw.TextAlign.right,
+            fontSize: JewelryLabelLayout.fontCategoryPt,
             fitDown: true,
           ),
           if (data.hasBackSize)
             textAt(
               xMm: leftX,
               yMm: JewelryLabelLayout.frontRow2SizeYMm,
-              widthMm: fullW,
+              widthMm: JewelryLabelLayout.frontRow2SizeWidthMm,
               heightMm: JewelryLabelLayout.frontRow2BandHeightMm,
               text: data.frontSizeLine,
               font: bold,
               fontSize: JewelryLabelLayout.fontFrontSizeLinePt,
               fitDown: true,
             ),
+          textAt(
+            xMm: JewelryLabelLayout.frontRow2WeightLeftMm,
+            yMm: JewelryLabelLayout.frontRow2SizeYMm,
+            widthMm: JewelryLabelLayout.frontRow2WeightWidthMm,
+            heightMm: JewelryLabelLayout.frontRow2BandHeightMm,
+            text: data.weightLine,
+            font: bold,
+            fontSize: JewelryLabelLayout.fontFrontWeightPt,
+            align: pw.TextAlign.right,
+            fitDown: true,
+          ),
           textAt(
             xMm: leftX,
             yMm: JewelryLabelLayout.frontRow3PriceYMm,
@@ -164,7 +167,7 @@ abstract final class JewelryLabelPdfBuilder {
                 widthMm: fullW,
                 heightMm: JewelryLabelLayout.frontRow4BandHeightMm,
                 text: data.frontInsertLines[i],
-                font: regular,
+                font: bold,
                 fontSize: JewelryLabelLayout.fontInsertPt,
                 maxLines: 1,
                 fitDown: true,
@@ -212,6 +215,8 @@ abstract final class JewelryLabelPdfBuilder {
                         style: pw.TextStyle(
                           font: bold,
                           fontSize: JewelryLabelLayout.fontBackRotatedSizePt,
+                          color: PdfColors.black,
+                          fontWeight: pw.FontWeight.bold,
                         ),
                         maxLines: 1,
                         softWrap: false,

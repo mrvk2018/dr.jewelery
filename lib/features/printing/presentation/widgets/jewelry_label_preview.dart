@@ -6,6 +6,8 @@ import '../../../../core/theme/app_colors.dart';
 import '../../domain/jewelry_label_data.dart';
 import '../../domain/jewelry_label_layout.dart';
 
+const Color _labelInk = Color(0xFF000000);
+
 /// Превью гантельки 60×12 mm (лицо слева · перемычка · оборот справа).
 class JewelryLabelPreview extends StatelessWidget {
   const JewelryLabelPreview({
@@ -105,7 +107,6 @@ class JewelryLabelPreview extends StatelessWidget {
     Widget line(
       String text, {
       required double fontPt,
-      FontWeight weight = FontWeight.w400,
       TextAlign align = TextAlign.left,
     }) {
       return Text(
@@ -117,8 +118,8 @@ class JewelryLabelPreview extends StatelessWidget {
         style: TextStyle(
           fontSize: fontPt * scale / 6,
           height: JewelryLabelLayout.textLineHeight,
-          fontWeight: weight,
-          color: AppColors.textPrimary,
+          fontWeight: FontWeight.w700,
+          color: _labelInk,
         ),
       );
     }
@@ -136,15 +137,12 @@ class JewelryLabelPreview extends StatelessWidget {
     }
 
     final leftX = JewelryLabelLayout.frontContentLeftMm;
-    final nameW = JewelryLabelLayout.frontRow1NameWidthMm;
-    final weightX = JewelryLabelLayout.frontRow1WeightLeftMm;
-    final weightW = JewelryLabelLayout.frontRow1WeightWidthMm;
     final fullW = JewelryLabelLayout.frontFullContentWidthMm;
 
     addAt(
       leftX,
       JewelryLabelLayout.frontRow1YMm,
-      nameW,
+      JewelryLabelLayout.frontRow1ContentWidthMm,
       JewelryLabelLayout.frontRow1BandHeightMm,
       FittedBox(
         fit: BoxFit.scaleDown,
@@ -156,28 +154,11 @@ class JewelryLabelPreview extends StatelessWidget {
       ),
     );
 
-    addAt(
-      weightX,
-      JewelryLabelLayout.frontRow1YMm,
-      weightW,
-      JewelryLabelLayout.frontRow1BandHeightMm,
-      FittedBox(
-        fit: BoxFit.scaleDown,
-        alignment: Alignment.centerRight,
-        child: line(
-          data.weightLine,
-          fontPt: JewelryLabelLayout.fontFrontWeightPt,
-          weight: FontWeight.w700,
-          align: TextAlign.right,
-        ),
-      ),
-    );
-
     if (data.hasBackSize) {
       addAt(
         leftX,
         JewelryLabelLayout.frontRow2SizeYMm,
-        fullW,
+        JewelryLabelLayout.frontRow2SizeWidthMm,
         JewelryLabelLayout.frontRow2BandHeightMm,
         FittedBox(
           fit: BoxFit.scaleDown,
@@ -185,11 +166,26 @@ class JewelryLabelPreview extends StatelessWidget {
           child: line(
             data.frontSizeLine,
             fontPt: JewelryLabelLayout.fontFrontSizeLinePt,
-            weight: FontWeight.w700,
           ),
         ),
       );
     }
+
+    addAt(
+      JewelryLabelLayout.frontRow2WeightLeftMm,
+      JewelryLabelLayout.frontRow2SizeYMm,
+      JewelryLabelLayout.frontRow2WeightWidthMm,
+      JewelryLabelLayout.frontRow2BandHeightMm,
+      FittedBox(
+        fit: BoxFit.scaleDown,
+        alignment: Alignment.centerRight,
+        child: line(
+          data.weightLine,
+          fontPt: JewelryLabelLayout.fontFrontWeightPt,
+          align: TextAlign.right,
+        ),
+      ),
+    );
 
     addAt(
       leftX,
@@ -202,7 +198,6 @@ class JewelryLabelPreview extends StatelessWidget {
         child: line(
           data.showroomPriceLine,
           fontPt: JewelryLabelLayout.fontPricePt,
-          weight: FontWeight.w700,
         ),
       ),
     );
@@ -219,7 +214,6 @@ class JewelryLabelPreview extends StatelessWidget {
           child: line(
             data.frontDescriptionLine,
             fontPt: JewelryLabelLayout.fontDescriptionPt,
-            weight: FontWeight.w700,
             align: TextAlign.right,
           ),
         ),
@@ -234,19 +228,12 @@ class JewelryLabelPreview extends StatelessWidget {
             i * JewelryLabelLayout.frontInsertLine2OffsetMm,
         fullW,
         JewelryLabelLayout.frontRow4BandHeightMm,
-        Align(
+        FittedBox(
+          fit: BoxFit.scaleDown,
           alignment: Alignment.centerLeft,
-          child: Text(
+          child: line(
             insertLines[i],
-            maxLines: 1,
-            softWrap: false,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              fontSize: JewelryLabelLayout.fontInsertPt * scale / 6,
-              height: JewelryLabelLayout.frontInsertLineHeight,
-              fontWeight: FontWeight.w400,
-              color: AppColors.textPrimary,
-            ),
+            fontPt: JewelryLabelLayout.fontInsertPt,
           ),
         ),
       );
@@ -300,7 +287,7 @@ class JewelryLabelPreview extends StatelessWidget {
                     fontSize:
                         JewelryLabelLayout.fontBackRotatedSizePt * scale / 6,
                     fontWeight: FontWeight.w700,
-                    color: AppColors.textPrimary,
+                    color: _labelInk,
                     height: 1,
                   ),
                 ),

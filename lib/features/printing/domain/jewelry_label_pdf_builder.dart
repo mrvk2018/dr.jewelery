@@ -146,7 +146,7 @@ abstract final class JewelryLabelPdfBuilder {
             fontSize: JewelryLabelLayout.fontPricePt,
             fitDown: true,
           ),
-          if (data.frontDescriptionLine.trim().isNotEmpty)
+          if (data.hasDescription)
             pw.Positioned(
               left: JewelryLabelLayout.mm(
                 JewelryLabelLayout.frontDescriptionLeftMm,
@@ -163,7 +163,7 @@ abstract final class JewelryLabelPdfBuilder {
                   fit: pw.BoxFit.scaleDown,
                   alignment: pw.Alignment.centerRight,
                   child: pw.Text(
-                    data.frontDescriptionLine,
+                    data.frontDescriptionWithBullet,
                     style: pw.TextStyle(
                       font: bold,
                       fontSize: JewelryLabelLayout.fontDescriptionPt,

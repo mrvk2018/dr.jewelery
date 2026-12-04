@@ -72,6 +72,10 @@ class JewelryLabelData {
       ? JewelryLabelLayout.clampFrontDescription(descriptionLine)
       : '';
 
+  /// Строка 3 справа: «• 0.016CT» / «• нонна пол»; пусто, если нет notes.
+  String get frontDescriptionWithBullet =>
+      hasDescription ? '• $frontDescriptionLine' : '';
+
   factory JewelryLabelData.fromProductMap(Map<String, dynamic> map) {
     final nameText = _resolveProductName(map);
     final parsed = parseJewelryProductCategoryFromRow(
@@ -98,7 +102,7 @@ class JewelryLabelData {
     final showroomPrice = productShowroomListPriceKrw(map);
 
     final inserts = _resolveInserts(map);
-    final description = _resolveDescription(map);
+    final description = _normalizeDescriptionCaratUnits(_resolveDescription(map));
 
     final sku = (map['sku'] ?? '').toString().trim();
     final productId = map['id']?.toString().trim() ?? '';
@@ -224,6 +228,18 @@ class JewelryLabelData {
   /// Краткое описание справа от цены — только поле `notes` (без description/name).
   static String _resolveDescription(Map<String, dynamic> map) {
     return map['notes']?.toString().trim() ?? '';
+  }
+
+  static final RegExp _caratAfterDigit =
+      RegExp(r'(\d)\s*ct\b', caseSensitive: false);
+  static final RegExp _standaloneCarat = RegExp(r'\bct\b', caseSensitive: false);
+
+  /// Караты в notes: `0.016ct` → `0.016CT`, отдельное `ct` → `CT`.
+  static String _normalizeDescriptionCaratUnits(String raw) {
+    if (raw.isEmpty) return raw;
+    var s = raw.replaceAllMapped(_caratAfterDigit, (m) => '${m[1]}CT');
+    s = s.replaceAllMapped(_standaloneCarat, (_) => 'CT');
+    return s;
   }
 
   static String _formatNum(Object? value) {

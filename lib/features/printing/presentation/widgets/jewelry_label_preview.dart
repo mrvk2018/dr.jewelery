@@ -202,7 +202,7 @@ class JewelryLabelPreview extends StatelessWidget {
       ),
     );
 
-    if (data.frontDescriptionLine.trim().isNotEmpty) {
+    if (data.hasDescription) {
       addAt(
         JewelryLabelLayout.frontDescriptionLeftMm,
         JewelryLabelLayout.frontRow3PriceYMm,
@@ -212,8 +212,8 @@ class JewelryLabelPreview extends StatelessWidget {
           fit: BoxFit.scaleDown,
           alignment: Alignment.centerRight,
           child: line(
-            data.frontDescriptionLine,
-            fontPt: JewelryLabelLayout.fontInsertPt,
+            data.frontDescriptionWithBullet,
+            fontPt: JewelryLabelLayout.fontDescriptionPt,
             align: TextAlign.right,
           ),
         ),

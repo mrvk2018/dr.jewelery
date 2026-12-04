@@ -77,12 +77,13 @@ abstract final class JewelryLabelLayout {
   @Deprecated('Вес на строке 2 справа')
   static double get frontRow1WeightLeftMm => frontRow2WeightLeftMm;
 
-  /// Строка 3: цена слева, описание (`notes`) справа (кегль как у вставки).
-  static const double frontDescriptionWidthMm = 7.0;
+  /// Строка 3: цена 3.8–11.1 mm, зазор, описание «• …» 11.5–19.3 mm.
+  static const double frontRow3PriceRightMm = 11.1;
   static const double frontRow3PriceWidthMm =
-      frontContentRightMm - frontContentLeftMm - frontDescriptionWidthMm;
-  static const double frontDescriptionLeftMm =
-      frontContentRightMm - frontDescriptionWidthMm;
+      frontRow3PriceRightMm - frontContentLeftMm;
+  static const double frontDescriptionLeftMm = 11.5;
+  static const double frontDescriptionWidthMm =
+      frontContentRightMm - frontDescriptionLeftMm;
 
   /// Кегли для термопечати TSC TE310 (все поля — Bold).
   static const double fontCategoryPt = 6.2;
@@ -90,7 +91,8 @@ abstract final class JewelryLabelLayout {
   static const double fontFrontWeightPt = 7.2;
   static const double fontPricePt = 7.9;
   static const double fontInsertPt = 5.4;
-  static const double fontDescriptionPt = fontInsertPt;
+  static const double fontDescriptionPt = 4.8;
+  static const int fontDescriptionZplHeight = 14;
 
   static const double textLineHeight = 1.0;
   static const double frontInsertLineHeight = 1.05;

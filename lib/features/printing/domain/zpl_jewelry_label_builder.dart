@@ -50,8 +50,8 @@ abstract final class ZplJewelryLabelBuilder {
         buffer,
         JewelryLabelLayout.frontDescriptionXDots,
         JewelryLabelLayout.frontPriceYDots,
-        data.frontDescriptionLine,
-        20,
+        data.frontDescriptionWithBullet,
+        JewelryLabelLayout.fontDescriptionZplHeight,
       );
     }
 

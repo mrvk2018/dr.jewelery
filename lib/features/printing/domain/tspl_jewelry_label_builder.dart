@@ -53,8 +53,8 @@ abstract final class TsplJewelryLabelBuilder {
         buffer,
         JewelryLabelLayout.frontDescriptionXDots,
         JewelryLabelLayout.frontPriceYDots,
-        data.frontDescriptionLine,
-        font: '3',
+        data.frontDescriptionWithBullet,
+        font: '2',
       );
     }
 

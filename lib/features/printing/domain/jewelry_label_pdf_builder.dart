@@ -159,23 +159,22 @@ abstract final class JewelryLabelPdfBuilder {
                 height: JewelryLabelLayout.mm(
                   JewelryLabelLayout.frontRow3BandHeightMm,
                 ),
-                child: pw.ClipRect(
-                  child: pw.Align(
-                    alignment: pw.Alignment.centerRight,
-                    child: pw.Text(
-                      data.frontDescriptionLine,
-                      style: pw.TextStyle(
-                        font: bold,
-                        fontSize: JewelryLabelLayout.fontDescriptionPt,
-                        lineSpacing: JewelryLabelLayout.pdfLineSpacing,
-                        color: PdfColors.black,
-                        fontWeight: pw.FontWeight.bold,
-                      ),
-                      maxLines: 1,
-                      softWrap: false,
-                      overflow: pw.TextOverflow.clip,
-                      textAlign: pw.TextAlign.right,
+                child: pw.FittedBox(
+                  fit: pw.BoxFit.scaleDown,
+                  alignment: pw.Alignment.centerRight,
+                  child: pw.Text(
+                    data.frontDescriptionLine,
+                    style: pw.TextStyle(
+                      font: bold,
+                      fontSize: JewelryLabelLayout.fontDescriptionPt,
+                      lineSpacing: JewelryLabelLayout.pdfLineSpacing,
+                      color: PdfColors.black,
+                      fontWeight: pw.FontWeight.bold,
                     ),
+                    maxLines: 1,
+                    softWrap: false,
+                    overflow: pw.TextOverflow.clip,
+                    textAlign: pw.TextAlign.right,
                   ),
                 ),
               ),

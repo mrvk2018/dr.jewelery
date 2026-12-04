@@ -213,7 +213,7 @@ class JewelryLabelPreview extends StatelessWidget {
           alignment: Alignment.centerRight,
           child: line(
             data.frontDescriptionLine,
-            fontPt: JewelryLabelLayout.fontDescriptionPt,
+            fontPt: JewelryLabelLayout.fontInsertPt,
             align: TextAlign.right,
           ),
         ),

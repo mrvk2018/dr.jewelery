@@ -77,9 +77,10 @@ abstract final class JewelryLabelLayout {
   @Deprecated('Вес на строке 2 справа')
   static double get frontRow1WeightLeftMm => frontRow2WeightLeftMm;
 
-  /// Строка 3: цена слева, описание (`notes`) справа.
-  static const double frontRow3PriceWidthMm = 9.0;
-  static const double frontDescriptionWidthMm = 6.0;
+  /// Строка 3: цена слева, описание (`notes`) справа (кегль как у вставки).
+  static const double frontDescriptionWidthMm = 7.0;
+  static const double frontRow3PriceWidthMm =
+      frontContentRightMm - frontContentLeftMm - frontDescriptionWidthMm;
   static const double frontDescriptionLeftMm =
       frontContentRightMm - frontDescriptionWidthMm;
 
@@ -88,8 +89,8 @@ abstract final class JewelryLabelLayout {
   static const double fontFrontSizeLinePt = 6.6;
   static const double fontFrontWeightPt = 7.2;
   static const double fontPricePt = 7.9;
-  static const double fontDescriptionPt = 6.0;
   static const double fontInsertPt = 5.4;
+  static const double fontDescriptionPt = fontInsertPt;
 
   static const double textLineHeight = 1.0;
   static const double frontInsertLineHeight = 1.05;

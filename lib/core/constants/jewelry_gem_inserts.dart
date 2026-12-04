@@ -36,6 +36,8 @@ const List<String> kJewelryGemInserts = [
   'Янтарь',
   'Ситалл',
   'Малахит',
+  'Микс',
+  'Хризолит',
 ];
 
 final Set<String> _catalogLookup = {

@@ -119,10 +119,13 @@ class JewelryAdminDashboardState extends State<JewelryAdminDashboard> {
   bool _initialLoading = true;
   int _activeReservationCount = 0;
   int _pendingDraftCount = 0;
+  final ScrollController _mobileScrollController = ScrollController();
+  bool _showMobileScrollTopFab = false;
 
   @override
   void initState() {
     super.initState();
+    _mobileScrollController.addListener(_onMobileScroll);
     _posCart.addListener(_onPosCartChanged);
     _posLiveCartSync = PosLiveCartSync(
       cart: _posCart,
@@ -134,10 +137,19 @@ class JewelryAdminDashboardState extends State<JewelryAdminDashboard> {
 
   @override
   void dispose() {
+    _mobileScrollController.removeListener(_onMobileScroll);
+    _mobileScrollController.dispose();
     _posLiveCartSync?.dispose();
     _posCart.removeListener(_onPosCartChanged);
     _posCart.dispose();
     super.dispose();
+  }
+
+  void _onMobileScroll() {
+    final show = _mobileScrollController.hasClients &&
+        _mobileScrollController.offset > 160;
+    if (show == _showMobileScrollTopFab || !mounted) return;
+    setState(() => _showMobileScrollTopFab = show);
   }
 
   String get _posStaffStoreCode {
@@ -902,17 +914,128 @@ class JewelryAdminDashboardState extends State<JewelryAdminDashboard> {
     );
     final panelAdmin = isSuperAdmin && !widget.sellerStaffMode;
     final selectedProductId = _productId(_selected);
+    final mobileProductList = MediaQuery.sizeOf(context).width < 700;
+
+  final bottomBar = _BottomActionBar(
+      hasSelection: _selected != null,
+      isSuperAdmin: panelAdmin,
+      posCartCount: _posCart.lineCount,
+      compactMobile: mobileProductList,
+      onAddToPosCart: _addSelectedToPosCart,
+      onOpenPosCart: _openPosCartSheet,
+      onOpenPosQrScanner: _openPosQrScanner,
+      onPrint: _printDuplicateLabel,
+      onEdit: _editSelectedCard,
+      onMarkSold: _markSoldSelected,
+      onWriteOff: _writeOffSelected,
+      onTransfer: _startProductTransfer,
+    );
 
     return Scaffold(
       backgroundColor: AppColors.background,
+      floatingActionButton: mobileProductList &&
+              !_initialLoading &&
+              _showMobileScrollTopFab
+          ? FloatingActionButton.small(
+              onPressed: () {
+                unawaited(
+                  _mobileScrollController.animateTo(
+                    0,
+                    duration: const Duration(milliseconds: 350),
+                    curve: Curves.easeOut,
+                  ),
+                );
+              },
+              child: const Icon(Icons.arrow_upward),
+            )
+          : null,
+      bottomNavigationBar: mobileProductList && !_initialLoading
+          ? SafeArea(
+              top: false,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
+                child: bottomBar,
+              ),
+            )
+          : null,
       body: _initialLoading
           ? const Center(child: CircularProgressIndicator())
           : LayoutBuilder(
               builder: (context, constraints) {
                 final lowViewport = constraints.maxHeight < 700;
                 final tableMinHeight = lowViewport ? 300.0 : 260.0;
-                final mobileProductList =
-                    MediaQuery.sizeOf(context).width < 700;
+
+                if (mobileProductList) {
+                  return CustomScrollView(
+                    controller: _mobileScrollController,
+                    slivers: [
+                      SliverPadding(
+                        padding: const EdgeInsets.fromLTRB(12, 10, 12, 0),
+                        sliver: SliverList(
+                          delegate: SliverChildListDelegate([
+                            _TopControlBar(
+                              isSuperAdmin: panelAdmin,
+                              showSellerQuickActions: widget.sellerStaffMode,
+                              activeReservationCount: _activeReservationCount,
+                              pendingDraftCount: _pendingDraftCount,
+                              warehouseOpsCollapsible: true,
+                              onOpenDraft: _openDraftIntake,
+                              onOpenScrap: widget.sellerStaffMode
+                                  ? _openSellerScrapIntake
+                                  : _openScrapIntake,
+                              onAddProduct: _openAddProductDialog,
+                              onProductReturn: _openProductReturnDialog,
+                              onOpenReservations: _openReservations,
+                              onOpenScrapLedger: _openScrapLedger,
+                            ),
+                            const SizedBox(height: 8),
+                            SmartFilterWidget(
+                              database: widget.database,
+                              compactAdminLayout: true,
+                              onFilterApplied: _applyRows,
+                            ),
+                            const SizedBox(height: 8),
+                            _ShowroomKpiStrip(
+                              totalCount: _products.length,
+                              totalWeightGrams: _totalWeightGrams,
+                              totalPriceKrw: _totalPriceKrw,
+                              storeStats: _storeSelectionStats,
+                            ),
+                            const SizedBox(height: 8),
+                          ]),
+                        ),
+                      ),
+                      _ProductMobileListPanel.sliver(
+                        products: _products,
+                        selectedProductId: selectedProductId,
+                        isSuperAdmin: panelAdmin,
+                        onSelect: _selectProductRow,
+                        onEdit: _openEditProductDialog,
+                        cell: _cell,
+                        insertLabel: adminProductInsertLabel,
+                        productName: extractStoredProductName,
+                        weight: _weight,
+                        size: _size,
+                        thumbnailUrl: _thumbnailUrlForRow,
+                        statusLabel: _catalogStatus,
+                      ),
+                      if (_selected != null)
+                        SliverToBoxAdapter(
+                          child: Padding(
+                            padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
+                            child: _SelectedProductMediaBar(
+                              selected: _selected!,
+                              gallerySlots: _gallerySlots(_selected!),
+                              cell: _cell,
+                              weight: _weight,
+                              onPhotoTap: _openSelectedPhotoPreview,
+                            ),
+                          ),
+                        ),
+                      const SliverToBoxAdapter(child: SizedBox(height: 24)),
+                    ],
+                  );
+                }
 
                 final columnChildren = <Widget>[
                   _TopControlBar(
@@ -943,24 +1066,7 @@ class JewelryAdminDashboardState extends State<JewelryAdminDashboard> {
                     storeStats: _storeSelectionStats,
                   ),
                   const SizedBox(height: 8),
-                  if (mobileProductList)
-                    Expanded(
-                      child: _ProductMobileListPanel(
-                        products: _products,
-                        selectedProductId: selectedProductId,
-                        isSuperAdmin: panelAdmin,
-                        onSelect: _selectProductRow,
-                        onEdit: _openEditProductDialog,
-                        cell: _cell,
-                        insertLabel: adminProductInsertLabel,
-                        productName: extractStoredProductName,
-                        weight: _weight,
-                        size: _size,
-                        thumbnailUrl: _thumbnailUrlForRow,
-                        statusLabel: _catalogStatus,
-                      ),
-                    )
-                  else if (!lowViewport)
+                  if (!lowViewport)
                     Expanded(
                       child: ConstrainedBox(
                         constraints: BoxConstraints(minHeight: tableMinHeight),
@@ -1012,29 +1118,12 @@ class JewelryAdminDashboardState extends State<JewelryAdminDashboard> {
                     ),
                   ],
                   const SizedBox(height: 8),
-                  _BottomActionBar(
-                    hasSelection: _selected != null,
-                    isSuperAdmin: panelAdmin,
-                    posCartCount: _posCart.lineCount,
-                    onAddToPosCart: _addSelectedToPosCart,
-                    onOpenPosCart: _openPosCartSheet,
-                    onOpenPosQrScanner: _openPosQrScanner,
-                    onPrint: _printDuplicateLabel,
-                    onEdit: _editSelectedCard,
-                    onMarkSold: _markSoldSelected,
-                    onWriteOff: _writeOffSelected,
-                    onTransfer: _startProductTransfer,
-                  ),
+                  bottomBar,
                 ];
 
                 final padded = Padding(
                   padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
-                  child: mobileProductList
-                      ? Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: columnChildren,
-                        )
-                      : lowViewport
+                  child: lowViewport
                           ? SingleChildScrollView(
                               child: ConstrainedBox(
                                 constraints: BoxConstraints(
@@ -1060,12 +1149,13 @@ class JewelryAdminDashboardState extends State<JewelryAdminDashboard> {
   }
 }
 
-class _TopControlBar extends StatelessWidget {
+class _TopControlBar extends StatefulWidget {
   const _TopControlBar({
     required this.isSuperAdmin,
     required this.showSellerQuickActions,
     required this.activeReservationCount,
     required this.pendingDraftCount,
+    this.warehouseOpsCollapsible = false,
     required this.onOpenDraft,
     required this.onOpenScrap,
     required this.onAddProduct,
@@ -1078,12 +1168,20 @@ class _TopControlBar extends StatelessWidget {
   final bool showSellerQuickActions;
   final int activeReservationCount;
   final int pendingDraftCount;
+  final bool warehouseOpsCollapsible;
   final VoidCallback onOpenDraft;
   final VoidCallback onOpenScrap;
   final VoidCallback onAddProduct;
   final VoidCallback onProductReturn;
   final VoidCallback onOpenReservations;
   final VoidCallback onOpenScrapLedger;
+
+  @override
+  State<_TopControlBar> createState() => _TopControlBarState();
+}
+
+class _TopControlBarState extends State<_TopControlBar> {
+  bool _opsCollapsed = true;
 
   static final _compactBtnStyle = ButtonStyle(
     padding: const WidgetStatePropertyAll(
@@ -1097,6 +1195,81 @@ class _TopControlBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final buttons = <Widget>[
+      if (widget.isSuperAdmin) ...[
+        AdminQuickActionOutlinedButton(
+          onPressed: widget.onOpenDraft,
+          style: _compactBtnStyle,
+          icon: Icons.move_to_inbox_outlined,
+          label: 'Приёмка черновиков',
+          badgeCount: widget.pendingDraftCount,
+        ),
+        OutlinedButton.icon(
+          onPressed: widget.onOpenScrap,
+          style: _compactBtnStyle,
+          icon: const Icon(Icons.scale_outlined, size: 16),
+          label: const Text('Приёмка лома'),
+        ),
+        OutlinedButton.icon(
+          onPressed: widget.onOpenScrapLedger,
+          style: _compactBtnStyle,
+          icon: const Icon(Icons.inventory_2_outlined, size: 16),
+          label: const Text('Учёт / Списание лома'),
+        ),
+        FilledButton.icon(
+          onPressed: widget.onAddProduct,
+          style: _compactBtnStyle.copyWith(
+            backgroundColor: const WidgetStatePropertyAll(AppColors.primary),
+            foregroundColor:
+                const WidgetStatePropertyAll(AppColors.textOnPrimary),
+          ),
+          icon: const Icon(Icons.add_circle_outline, size: 16),
+          label: const Text('Добавить товар'),
+        ),
+        OutlinedButton.icon(
+          onPressed: widget.onProductReturn,
+          style: _compactBtnStyle,
+          icon: const Icon(Icons.replay_outlined, size: 16),
+          label: const Text('Возврат товара'),
+        ),
+      ],
+      if (widget.showSellerQuickActions) ...[
+        OutlinedButton.icon(
+          onPressed: widget.onOpenScrap,
+          style: _compactBtnStyle,
+          icon: const Icon(Icons.scale_outlined, size: 16),
+          label: const Text('Приёмка лома'),
+        ),
+        OutlinedButton.icon(
+          onPressed: widget.onOpenScrapLedger,
+          style: _compactBtnStyle,
+          icon: const Icon(Icons.inventory_2_outlined, size: 16),
+          label: const Text('Учёт / Списание лома'),
+        ),
+        OutlinedButton.icon(
+          onPressed: widget.onProductReturn,
+          style: _compactBtnStyle,
+          icon: const Icon(Icons.replay_outlined, size: 16),
+          label: const Text('Возврат товара'),
+        ),
+      ],
+      if (widget.isSuperAdmin || widget.showSellerQuickActions)
+        AdminQuickActionOutlinedButton(
+          onPressed: widget.onOpenReservations,
+          style: _compactBtnStyle,
+          icon: Icons.bookmark_outline,
+          label: 'Брони / Залоги',
+          badgeCount: widget.activeReservationCount,
+        ),
+    ];
+
+    final wrap = Wrap(
+      spacing: 8,
+      runSpacing: 8,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      children: buttons,
+    );
+
     return Card(
       elevation: 0,
       margin: EdgeInsets.zero,
@@ -1106,80 +1279,50 @@ class _TopControlBar extends StatelessWidget {
       ),
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-        child: Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          crossAxisAlignment: WrapCrossAlignment.center,
-          children: [
-            if (isSuperAdmin) ...[
-              AdminQuickActionOutlinedButton(
-                onPressed: onOpenDraft,
-                style: _compactBtnStyle,
-                icon: Icons.move_to_inbox_outlined,
-                label: 'Приёмка черновиков',
-                badgeCount: pendingDraftCount,
-              ),
-              OutlinedButton.icon(
-                onPressed: onOpenScrap,
-                style: _compactBtnStyle,
-                icon: const Icon(Icons.scale_outlined, size: 16),
-                label: const Text('Приёмка лома'),
-              ),
-              OutlinedButton.icon(
-                onPressed: onOpenScrapLedger,
-                style: _compactBtnStyle,
-                icon: const Icon(Icons.inventory_2_outlined, size: 16),
-                label: const Text('Учёт / Списание лома'),
-              ),
-              FilledButton.icon(
-                onPressed: onAddProduct,
-                style: _compactBtnStyle.copyWith(
-                  backgroundColor:
-                      const WidgetStatePropertyAll(AppColors.primary),
-                  foregroundColor:
-                      const WidgetStatePropertyAll(AppColors.textOnPrimary),
-                ),
-                icon: const Icon(Icons.add_circle_outline, size: 16),
-                label: const Text('Добавить товар'),
-              ),
-            ],
-            if (isSuperAdmin)
-              OutlinedButton.icon(
-                onPressed: onProductReturn,
-                style: _compactBtnStyle,
-                icon: const Icon(Icons.replay_outlined, size: 16),
-                label: const Text('Возврат товара'),
-              ),
-            if (showSellerQuickActions) ...[
-              OutlinedButton.icon(
-                onPressed: onOpenScrap,
-                style: _compactBtnStyle,
-                icon: const Icon(Icons.scale_outlined, size: 16),
-                label: const Text('Приёмка лома'),
-              ),
-              OutlinedButton.icon(
-                onPressed: onOpenScrapLedger,
-                style: _compactBtnStyle,
-                icon: const Icon(Icons.inventory_2_outlined, size: 16),
-                label: const Text('Учёт / Списание лома'),
-              ),
-              OutlinedButton.icon(
-                onPressed: onProductReturn,
-                style: _compactBtnStyle,
-                icon: const Icon(Icons.replay_outlined, size: 16),
-                label: const Text('Возврат товара'),
-              ),
-            ],
-            if (isSuperAdmin || showSellerQuickActions)
-              AdminQuickActionOutlinedButton(
-                onPressed: onOpenReservations,
-                style: _compactBtnStyle,
-                icon: Icons.bookmark_outline,
-                label: 'Брони / Залоги',
-                badgeCount: activeReservationCount,
-              ),
-          ],
-        ),
+        child: widget.warehouseOpsCollapsible
+            ? Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          'Операции склада',
+                          style: AppTypography.heading(fontSize: 14),
+                        ),
+                      ),
+                      TextButton.icon(
+                        onPressed: () =>
+                            setState(() => _opsCollapsed = !_opsCollapsed),
+                        icon: Icon(
+                          _opsCollapsed
+                              ? Icons.unfold_more
+                              : Icons.unfold_less,
+                          size: 18,
+                        ),
+                        style: TextButton.styleFrom(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 4,
+                          ),
+                          minimumSize: Size.zero,
+                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                          visualDensity: VisualDensity.compact,
+                        ),
+                        label: Text(
+                          _opsCollapsed ? 'Развернуть' : 'Свернуть',
+                          style: const TextStyle(fontSize: 12),
+                        ),
+                      ),
+                    ],
+                  ),
+                  if (!_opsCollapsed) ...[
+                    const SizedBox(height: 8),
+                    wrap,
+                  ],
+                ],
+              )
+            : wrap,
       ),
     );
   }
@@ -1491,6 +1634,170 @@ class _ProductMobileListPanel extends StatelessWidget {
     };
   }
 
+  static Widget sliver({
+    required List<Map<String, dynamic>> products,
+    required String? selectedProductId,
+    required bool isSuperAdmin,
+    required ValueChanged<Map<String, dynamic>> onSelect,
+    required ValueChanged<Map<String, dynamic>> onEdit,
+    required String Function(Map<String, dynamic>, String) cell,
+    required String Function(Map<String, dynamic>) insertLabel,
+    required String Function(Map<String, dynamic>) productName,
+    required double Function(Map<String, dynamic>) weight,
+    required double Function(Map<String, dynamic>) size,
+    required String? Function(Map<String, dynamic>) thumbnailUrl,
+    required String Function(Map<String, dynamic>) statusLabel,
+  }) {
+    final panel = _ProductMobileListPanel(
+      products: products,
+      selectedProductId: selectedProductId,
+      isSuperAdmin: isSuperAdmin,
+      onSelect: onSelect,
+      onEdit: onEdit,
+      cell: cell,
+      insertLabel: insertLabel,
+      productName: productName,
+      weight: weight,
+      size: size,
+      thumbnailUrl: thumbnailUrl,
+      statusLabel: statusLabel,
+    );
+    if (products.isEmpty) {
+      return SliverPadding(
+        padding: const EdgeInsets.symmetric(horizontal: 12),
+        sliver: SliverToBoxAdapter(
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 32),
+            child: Text(
+              'Нет активных позиций (stock_quantity > 0)',
+              style: AppTypography.productMeta(),
+              textAlign: TextAlign.center,
+            ),
+          ),
+        ),
+      );
+    }
+    return SliverPadding(
+      padding: const EdgeInsets.symmetric(horizontal: 12),
+      sliver: SliverList.separated(
+        itemCount: products.length,
+        separatorBuilder: (_, _) => const SizedBox(height: 8),
+        itemBuilder: (context, index) =>
+            panel._buildCard(context, products[index]),
+      ),
+    );
+  }
+
+  Widget _buildCard(BuildContext context, Map<String, dynamic> row) {
+    final rowId = row['id']?.toString().trim() ?? '';
+    final selected = rowId.isNotEmpty && rowId == selectedProductId;
+    final sku = cell(row, 'sku');
+    final thumb = thumbnailUrl(row);
+    final krw = adminShowroomSalePriceKrw(row);
+    final status = _humanStatus(statusLabel(row));
+
+    return Material(
+      color: selected
+          ? AppColors.accent.withValues(alpha: 0.12)
+          : AppColors.cardBackground,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(10),
+        side: BorderSide(
+          color: selected ? AppColors.accent : AppColors.border,
+        ),
+      ),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(10),
+        onTap: () => onSelect(row),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(10, 10, 10, 12),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              _TableThumb(url: thumb),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      sku,
+                      style: AppTypography.caption(
+                        fontWeight: FontWeight.w800,
+                      ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      productName(row),
+                      style: AppTypography.productName(),
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      '${cell(row, 'category')} · ${cell(row, 'metal')}',
+                      style: AppTypography.productMeta().copyWith(fontSize: 12),
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      '${weight(row).toStringAsFixed(2)} г · размер ${size(row).toStringAsFixed(2)}',
+                      style: AppTypography.productMeta().copyWith(fontSize: 12),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      insertLabel(row),
+                      style: AppTypography.productMeta().copyWith(fontSize: 12),
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    const SizedBox(height: 6),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 6,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        _StoreLocationBadge(row: row),
+                        Text(
+                          status,
+                          style: AppTypography.caption(
+                            fontWeight: FontWeight.w700,
+                            color: AppColors.accent,
+                          ),
+                        ),
+                        if (krw != null)
+                          Padding(
+                            padding: const EdgeInsets.only(bottom: 2),
+                            child: KrwText(
+                              amount: krw,
+                              style: AppTypography.price(fontSize: 13),
+                              digitStyle: AppTypography.price(fontSize: 13),
+                            ),
+                          )
+                        else
+                          const Text('—'),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+              if (isSuperAdmin)
+                IconButton(
+                  tooltip: 'Редактировать',
+                  visualDensity: VisualDensity.compact,
+                  onPressed: () => onEdit(row),
+                  icon: const Icon(Icons.edit_outlined, size: 18),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     if (products.isEmpty) {
@@ -1507,119 +1814,8 @@ class _ProductMobileListPanel extends StatelessWidget {
       padding: const EdgeInsets.only(bottom: 8),
       itemCount: products.length,
       separatorBuilder: (_, _) => const SizedBox(height: 8),
-      itemBuilder: (context, index) {
-        final row = products[index];
-        final rowId = row['id']?.toString().trim() ?? '';
-        final selected =
-            rowId.isNotEmpty && rowId == selectedProductId;
-        final sku = cell(row, 'sku');
-        final thumb = thumbnailUrl(row);
-        final krw = adminShowroomSalePriceKrw(row);
-        final status = _humanStatus(statusLabel(row));
-
-        return Material(
-          color: selected
-              ? AppColors.accent.withValues(alpha: 0.12)
-              : AppColors.cardBackground,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(10),
-            side: BorderSide(
-              color: selected ? AppColors.accent : AppColors.border,
-            ),
-          ),
-          child: InkWell(
-            borderRadius: BorderRadius.circular(10),
-            onTap: () => onSelect(row),
-            child: Padding(
-              padding: const EdgeInsets.all(10),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  _TableThumb(url: thumb),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          sku,
-                          style: AppTypography.caption(
-                            fontWeight: FontWeight.w800,
-                          ),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                        const SizedBox(height: 4),
-                        Text(
-                          productName(row),
-                          style: AppTypography.productName(),
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                        const SizedBox(height: 4),
-                        Text(
-                          '${cell(row, 'category')} · ${cell(row, 'metal')}',
-                          style: AppTypography.productMeta().copyWith(fontSize: 12),
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                        const SizedBox(height: 4),
-                        Text(
-                          '${weight(row).toStringAsFixed(2)} г · размер ${size(row).toStringAsFixed(2)}',
-                          style: AppTypography.productMeta().copyWith(fontSize: 12),
-                        ),
-                        const SizedBox(height: 4),
-                        Text(
-                          insertLabel(row),
-                          style: AppTypography.productMeta().copyWith(fontSize: 12),
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                        const SizedBox(height: 6),
-                        Wrap(
-                          spacing: 8,
-                          runSpacing: 4,
-                          crossAxisAlignment: WrapCrossAlignment.center,
-                          children: [
-                            _StoreLocationBadge(row: row),
-                            Text(
-                              status,
-                              style: AppTypography.caption(
-                                fontWeight: FontWeight.w700,
-                                color: AppColors.accent,
-                              ),
-                            ),
-                            if (krw != null)
-                              KrwText(
-                                amount: krw,
-                                style: AppTypography.price(fontSize: 13),
-                                digitStyle:
-                                    AppTypography.price(fontSize: 13),
-                              )
-                            else
-                              const Text('—'),
-                          ],
-                        ),
-                      ],
-                    ),
-                  ),
-                  if (isSuperAdmin)
-                    IconButton(
-                      tooltip: 'Редактировать',
-                      padding: EdgeInsets.zero,
-                      constraints: const BoxConstraints(
-                        minWidth: 36,
-                        minHeight: 36,
-                      ),
-                      onPressed: () => onEdit(row),
-                      icon: const Icon(Icons.edit_outlined, size: 20),
-                    ),
-                ],
-              ),
-            ),
-          ),
-        );
-      },
+      itemBuilder: (context, index) =>
+          _buildCard(context, products[index]),
     );
   }
 }
@@ -2013,6 +2209,7 @@ class _BottomActionBar extends StatelessWidget {
     required this.hasSelection,
     required this.isSuperAdmin,
     required this.posCartCount,
+    this.compactMobile = false,
     required this.onAddToPosCart,
     required this.onOpenPosCart,
     required this.onOpenPosQrScanner,
@@ -2026,6 +2223,7 @@ class _BottomActionBar extends StatelessWidget {
   final bool hasSelection;
   final bool isSuperAdmin;
   final int posCartCount;
+  final bool compactMobile;
   final VoidCallback onAddToPosCart;
   final VoidCallback onOpenPosCart;
   final VoidCallback onOpenPosQrScanner;
@@ -2049,8 +2247,147 @@ class _BottomActionBar extends StatelessWidget {
     ),
   );
 
+  Future<void> _openMoreSheet(BuildContext context) async {
+    await showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      builder: (sheetContext) {
+        return SafeArea(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              ListTile(
+                leading: const Icon(Icons.print_outlined),
+                title: const Text('Дубликат бирки'),
+                enabled: hasSelection,
+                onTap: hasSelection
+                    ? () {
+                        Navigator.pop(sheetContext);
+                        onPrint();
+                      }
+                    : null,
+              ),
+              ListTile(
+                leading: const Icon(Icons.edit_outlined),
+                title: const Text('Редактировать'),
+                enabled: hasSelection && isSuperAdmin,
+                onTap: hasSelection && isSuperAdmin
+                    ? () {
+                        Navigator.pop(sheetContext);
+                        onEdit();
+                      }
+                    : null,
+              ),
+              ListTile(
+                leading: const Icon(Icons.local_shipping_outlined),
+                title: const Text('В трансфер'),
+                enabled: hasSelection,
+                onTap: hasSelection
+                    ? () {
+                        Navigator.pop(sheetContext);
+                        onTransfer();
+                      }
+                    : null,
+              ),
+              ListTile(
+                leading: const Icon(Icons.handshake_outlined),
+                title: const Text('Продано'),
+                enabled: hasSelection && isSuperAdmin,
+                onTap: hasSelection && isSuperAdmin
+                    ? () {
+                        Navigator.pop(sheetContext);
+                        onMarkSold();
+                      }
+                    : null,
+              ),
+              ListTile(
+                leading: const Icon(Icons.delete_outline),
+                title: const Text('Списать'),
+                enabled: hasSelection && isSuperAdmin,
+                onTap: hasSelection && isSuperAdmin
+                    ? () {
+                        Navigator.pop(sheetContext);
+                        onWriteOff();
+                      }
+                    : null,
+              ),
+              ListTile(
+                leading: const Icon(Icons.qr_code_scanner),
+                title: const Text('QR POS'),
+                onTap: () {
+                  Navigator.pop(sheetContext);
+                  onOpenPosQrScanner();
+                },
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
+    if (compactMobile) {
+      if (!hasSelection) {
+        return Badge(
+          isLabelVisible: posCartCount > 0,
+          label: Text('$posCartCount'),
+          child: SizedBox(
+            width: double.infinity,
+            child: OutlinedButton.icon(
+              onPressed: onOpenPosCart,
+              style: _barBtnStyle,
+              icon: const Icon(Icons.shopping_cart_checkout_outlined, size: 18),
+              label: Text(
+                posCartCount > 0
+                    ? 'POS-корзина ($posCartCount)'
+                    : 'POS-корзина',
+              ),
+            ),
+          ),
+        );
+      }
+      return Row(
+        children: [
+          Expanded(
+            child: FilledButton(
+              onPressed: onAddToPosCart,
+              style: _barBtnStyle.copyWith(
+                backgroundColor: const WidgetStatePropertyAll(AppColors.accent),
+              ),
+              child: const Text('+ В корзину', textAlign: TextAlign.center),
+            ),
+          ),
+          const SizedBox(width: 6),
+          Expanded(
+            child: Badge(
+              isLabelVisible: posCartCount > 0,
+              label: Text('$posCartCount'),
+              child: OutlinedButton(
+                onPressed: onOpenPosCart,
+                style: _barBtnStyle,
+                child: Text(
+                  posCartCount > 0 ? 'POS ($posCartCount)' : 'POS-корзина',
+                  textAlign: TextAlign.center,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(width: 6),
+          Expanded(
+            child: OutlinedButton(
+              onPressed: () => unawaited(_openMoreSheet(context)),
+              style: _barBtnStyle,
+              child: const Text('Ещё ▲', textAlign: TextAlign.center),
+            ),
+          ),
+        ],
+      );
+    }
+
     final buttons = <Widget>[
       FilledButton.icon(
         onPressed: hasSelection ? onAddToPosCart : null,

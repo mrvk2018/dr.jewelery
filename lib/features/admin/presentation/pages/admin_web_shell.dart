@@ -22,6 +22,7 @@ import '../../application/product_transfers_in_transit_counter.dart';
 import '../widgets/admin_nav_count_badge.dart';
 import '../../../../screens/inventory_revision_screen.dart';
 import 'admin_online_orders_screen.dart';
+import '../widgets/batch_label_print_dialog.dart';
 import 'jewelry_admin_dashboard.dart';
 
 /// Web-админка: супер-админ или режим продавца (смена после пасхалки).
@@ -124,6 +125,12 @@ class _AdminWebShellState extends State<AdminWebShell> {
             icon: Icons.scale_outlined,
             selectedIcon: Icons.scale,
             label: 'Приёмка лома',
+          ),
+        if (isSuperAdmin)
+          (
+            icon: Icons.print_outlined,
+            selectedIcon: Icons.print,
+            label: _batchLabelPrintNavLabel,
           ),
         (
           icon: Icons.logout_outlined,
@@ -302,10 +309,18 @@ class _AdminWebShellState extends State<AdminWebShell> {
   }
 
   static const _exitAdminNavLabel = 'Выйти из админки';
+  static const _batchLabelPrintNavLabel = 'Печать бирок';
 
-  bool _isExitAdminRailIndex(int index, List<dynamic> destinations) =>
-      index == destinations.length - 1 &&
-      destinations[index].label == _exitAdminNavLabel;
+  bool _isNavActionLabel(String label) =>
+      label == _exitAdminNavLabel || label == _batchLabelPrintNavLabel;
+
+  int _navPageCount(
+    List<({IconData icon, IconData selectedIcon, String label})> destinations,
+    bool sellerMode,
+  ) {
+    if (sellerMode) return destinations.length;
+    return destinations.where((d) => !_isNavActionLabel(d.label)).length;
+  }
 
   Future<void> _openQrTerminal() async {
     await Navigator.of(context).push(
@@ -390,9 +405,17 @@ class _AdminWebShellState extends State<AdminWebShell> {
     required int transfersTabIndex,
     bool closeDrawer = false,
   }) {
-    if (!sellerMode && _isExitAdminRailIndex(index, destinations)) {
-      _exitAdminPanel();
-      return;
+    if (!sellerMode) {
+      final label = destinations[index].label;
+      if (label == _exitAdminNavLabel) {
+        _exitAdminPanel();
+        return;
+      }
+      if (label == _batchLabelPrintNavLabel) {
+        unawaited(BatchLabelPrintDialog.show(context, database: _database));
+        if (closeDrawer) Navigator.of(context).pop();
+        return;
+      }
     }
     setState(() => _selectedIndex = index);
     if ((!sellerMode && index == _salesHistoryTabIndex) ||
@@ -472,14 +495,20 @@ class _AdminWebShellState extends State<AdminWebShell> {
               child: ListView.builder(
                 itemCount: destinations.length,
                 itemBuilder: (context, index) {
-                  if (!sellerMode && index >= pageCount) {
+                  final dest = destinations[index];
+                  if (!sellerMode && _isNavActionLabel(dest.label)) {
                     return ListTile(
-                      leading: const Icon(Icons.logout_outlined),
-                      title: const Text(_exitAdminNavLabel),
-                      onTap: _exitAdminPanel,
+                      leading: Icon(dest.icon),
+                      title: Text(dest.label),
+                      onTap: () => _onSelectDestination(
+                        index,
+                        sellerMode: sellerMode,
+                        destinations: destinations,
+                        transfersTabIndex: transfersTabIndex,
+                        closeDrawer: true,
+                      ),
                     );
                   }
-                  final dest = destinations[index];
                   final selected = index == safeIndex;
                   final isTransfers = index == transfersTabIndex;
                   final isRevision = index == revisionTabIndex;
@@ -620,9 +649,7 @@ class _AdminWebShellState extends State<AdminWebShell> {
 
     final destinations =
         sellerMode ? _sellerDestinations() : _adminDestinations(isSuperAdmin);
-    final pageCount = sellerMode
-        ? destinations.length
-        : destinations.length - 1; // последний пункт — выход
+    final pageCount = _navPageCount(destinations, sellerMode);
     final safeIndex = _selectedIndex.clamp(0, pageCount - 1);
     if (safeIndex != _selectedIndex) {
       WidgetsBinding.instance.addPostFrameCallback((_) {

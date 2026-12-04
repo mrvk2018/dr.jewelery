@@ -765,6 +765,16 @@ abstract class DatabaseService {
   /// @nodoc предпочитайте [fetchProductRowForLabel] с `productId`.
   Future<Map<String, dynamic>?> fetchProductRowForLabelBySku(String sku);
 
+  /// Активные позиции витрины для массовой печати бирок (`id`, `sku`, `store_location`), сортировка SKU.
+  Future<List<Map<String, dynamic>>> listShowroomLabelPrintIndex({
+    String? storeLocation,
+  });
+
+  /// Строки `products` для бирки по списку `id` (те же поля, что [fetchProductRowForLabel]).
+  Future<List<Map<String, dynamic>>> fetchProductRowsForLabelByIds(
+    List<String> productIds,
+  );
+
   /// Админка: 4 фиксированных слота по `products.id` (RPC синхронизирует весь SKU).
   Future<bool> updateProductGallerySlotsByProductId({
     required String productId,
@@ -3564,6 +3574,86 @@ class CloudDatabaseService implements DatabaseService {
   @override
   Future<Map<String, dynamic>?> fetchProductRowForLabelBySku(String sku) =>
       fetchProductRowForLabel(sku: sku);
+
+  @override
+  Future<List<Map<String, dynamic>>> listShowroomLabelPrintIndex({
+    String? storeLocation,
+  }) async {
+    const pageSize = 1000;
+    final loc = storeLocation?.trim().toUpperCase();
+    final all = <Map<String, dynamic>>[];
+    try {
+      var offset = 0;
+      for (;;) {
+        var query = _supabaseClient
+            .from('products')
+            .select('id, sku, store_location')
+            .eq('status', 'active')
+            .gt('stock_quantity', 0);
+        if (loc == 'ANS' || loc == 'ICN') {
+          query = query.eq('store_location', loc!);
+        }
+        final rows = await query
+            .order('sku', ascending: true)
+            .range(offset, offset + pageSize - 1);
+        if (rows.isEmpty) break;
+        for (final row in rows) {
+          all.add(Map<String, dynamic>.from(row));
+        }
+        if (rows.length < pageSize) break;
+        offset += pageSize;
+      }
+      return all;
+    } catch (error, stackTrace) {
+      debugPrint(
+        'CloudDatabaseService.listShowroomLabelPrintIndex failed: $error',
+      );
+      debugPrint('$stackTrace');
+      return all;
+    }
+  }
+
+  @override
+  Future<List<Map<String, dynamic>>> fetchProductRowsForLabelByIds(
+    List<String> productIds,
+  ) async {
+    final ids = productIds
+        .map((e) => e.trim())
+        .where((e) => e.isNotEmpty)
+        .toSet()
+        .toList();
+    if (ids.isEmpty) return const [];
+
+    final byId = <String, Map<String, dynamic>>{};
+    const chunkSize = 200;
+    try {
+      for (var i = 0; i < ids.length; i += chunkSize) {
+        final chunk = ids.sublist(
+          i,
+          i + chunkSize > ids.length ? ids.length : i + chunkSize,
+        );
+        final rows = await _supabaseClient
+            .from('products')
+            .select(_labelProductRowColumns)
+            .inFilter('id', chunk);
+        for (final row in rows) {
+          final map = Map<String, dynamic>.from(row);
+          final id = map['id']?.toString().trim() ?? '';
+          if (id.isNotEmpty) byId[id] = map;
+        }
+      }
+      return [
+        for (final id in ids)
+          if (byId.containsKey(id)) byId[id]!,
+      ];
+    } catch (error, stackTrace) {
+      debugPrint(
+        'CloudDatabaseService.fetchProductRowsForLabelByIds failed: $error',
+      );
+      debugPrint('$stackTrace');
+      return const [];
+    }
+  }
 
   @override
   Future<Map<String, dynamic>?> fetchProductMediaFieldsBySku(String sku) async {

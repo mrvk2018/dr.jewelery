@@ -221,19 +221,9 @@ class JewelryLabelData {
     return '';
   }
 
+  /// Краткое описание справа от цены — только поле `notes` (без description/name).
   static String _resolveDescription(Map<String, dynamic> map) {
-    final notes = map['notes']?.toString().trim() ?? '';
-    if (notes.isNotEmpty) return notes;
-
-    final raw = map['description'];
-    if (raw is Map) {
-      for (final key in ['ru', 'ko', 'en']) {
-        final t = raw[key]?.toString().trim();
-        if (t != null && t.isNotEmpty) return t;
-      }
-    }
-    if (raw is String && raw.trim().isNotEmpty) return raw.trim();
-    return '';
+    return map['notes']?.toString().trim() ?? '';
   }
 
   static String _formatNum(Object? value) {

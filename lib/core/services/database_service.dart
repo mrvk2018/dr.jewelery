@@ -2228,11 +2228,15 @@ class CloudDatabaseService implements DatabaseService {
 
   static const _postgrestPageSize = 1000;
 
-  static const _adminCatalogProductColumns =
+  /// Поля для бирки (краткое описание — колонка `notes`, см. JewelryLabelData).
+  static const _labelProductRowColumns =
       'id, sku, stock_quantity, weight_grams, size_value, available_sizes, '
-      'metal_type, gem_inserts, notes, additional_images, image_url, name, '
-      'price, sale_price, manufacturer, status, metal, insert, store_location, '
-      'warehouse_attributes, gallery_slots';
+      'metal_type, gem_inserts, notes, name, category, price, sale_price, '
+      'manufacturer, metal, insert, warehouse_attributes, qr_code_payload';
+
+  static const _adminCatalogProductColumns =
+      '$_labelProductRowColumns, additional_images, image_url, status, '
+      'store_location, gallery_slots';
 
   @override
   Future<List<Map<String, dynamic>>> fetchAllProductRowsForAdminCatalog() async {
@@ -3513,7 +3517,7 @@ class CloudDatabaseService implements DatabaseService {
     try {
       final row = await _supabaseClient
           .from('products')
-          .select(_adminCatalogProductColumns)
+          .select(_labelProductRowColumns)
           .eq('sku', normalizedSku)
           .order('updated_at', ascending: false)
           .limit(1)

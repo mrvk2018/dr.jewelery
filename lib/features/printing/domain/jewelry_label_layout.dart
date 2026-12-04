@@ -115,13 +115,13 @@ abstract final class JewelryLabelLayout {
   static const double backRotatedSizeYMm = 6.0;
   static const double fontBackRotatedSizePt = 7.8;
 
-  static const int frontDescriptionMaxChars = 8;
+  static const int frontDescriptionMaxChars = 12;
 
   static String clampFrontDescription(String raw) {
     final t = raw.trim();
     if (t.isEmpty) return '';
     if (t.length <= frontDescriptionMaxChars) return t;
-    return '${t.substring(0, frontDescriptionMaxChars)}…';
+    return t.substring(0, frontDescriptionMaxChars);
   }
 
   static const int frontInsertMaxChars = 44;

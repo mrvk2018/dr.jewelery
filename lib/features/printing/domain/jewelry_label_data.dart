@@ -77,29 +77,9 @@ class JewelryLabelData {
     return t.isNotEmpty && t != '—' && t != '-';
   }
 
-  /// Строка 2 слева: notes и/или размер (без веса).
-  String get row2LeftLine {
-    final parts = <String>[
-      if (hasDescription) frontDescriptionLine,
-      if (hasBackSize) frontSizeLine,
-    ];
-    return parts.join(' • ');
-  }
-
-  /// Строка 2 справа: вес.
-  String get row2RightLine => hasWeight ? weightLine.trim() : '';
-
-  bool get hasRow2Left => row2LeftLine.isNotEmpty;
-  bool get hasRow2Right => row2RightLine.isNotEmpty;
-  bool get hasRow2Both => hasRow2Left && hasRow2Right;
-  bool get hasRow2Combined => hasRow2Left || hasRow2Right;
-
-  /// TSPL/ZPL: одна строка без разнесения по краям.
-  String get row2CombinedLine {
-    if (hasRow2Both) return '$row2LeftLine • $row2RightLine';
-    if (hasRow2Left) return row2LeftLine;
-    return row2RightLine;
-  }
+  /// Строка 3 справа: «• 0.016CT» / «• нонна пол».
+  String get frontDescriptionWithBullet =>
+      hasDescription ? '• $frontDescriptionLine' : '';
 
   factory JewelryLabelData.fromProductMap(Map<String, dynamic> map) {
     final nameText = _resolveProductName(map);

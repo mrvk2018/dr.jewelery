@@ -43,86 +43,6 @@ abstract final class JewelryLabelPdfBuilder {
   static Future<Uint8List> buildSingle(JewelryLabelData data) =>
       buildBytes([data]);
 
-  static pw.Widget _frontRow2Band({
-    required JewelryLabelData data,
-    required pw.Font bold,
-    required double leftX,
-  }) {
-    final fontSize = JewelryLabelLayout.fontRow2CombinedPt;
-    pw.TextStyle style() => pw.TextStyle(
-          font: bold,
-          fontSize: fontSize,
-          lineSpacing: JewelryLabelLayout.pdfLineSpacing,
-          color: PdfColors.black,
-          fontWeight: pw.FontWeight.bold,
-        );
-
-    pw.Widget labelText(
-      String text, {
-      pw.TextAlign align = pw.TextAlign.left,
-    }) {
-      return pw.Text(
-        text,
-        style: style(),
-        maxLines: 1,
-        softWrap: false,
-        overflow: pw.TextOverflow.clip,
-        textAlign: align,
-      );
-    }
-
-    late final pw.Widget rowContent;
-    if (data.hasRow2Both) {
-      rowContent = pw.Row(
-        mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
-        crossAxisAlignment: pw.CrossAxisAlignment.center,
-        children: [
-          pw.Flexible(child: labelText(data.row2LeftLine)),
-          labelText('•'),
-          pw.Flexible(
-            child: pw.Align(
-              alignment: pw.Alignment.centerRight,
-              child: labelText(data.row2RightLine, align: pw.TextAlign.right),
-            ),
-          ),
-        ],
-      );
-    } else if (data.hasRow2Left) {
-      rowContent = pw.Align(
-        alignment: pw.Alignment.centerLeft,
-        child: labelText(data.row2LeftLine),
-      );
-    } else {
-      rowContent = pw.Align(
-        alignment: pw.Alignment.centerRight,
-        child: labelText(data.row2RightLine, align: pw.TextAlign.right),
-      );
-    }
-
-    return pw.Positioned(
-      left: JewelryLabelLayout.mm(leftX),
-      top: JewelryLabelLayout.mm(JewelryLabelLayout.frontRow2SizeYMm),
-      child: pw.SizedBox(
-        width: JewelryLabelLayout.mm(
-          JewelryLabelLayout.frontRow2CombinedWidthMm,
-        ),
-        height: JewelryLabelLayout.mm(
-          JewelryLabelLayout.frontRow2BandHeightMm,
-        ),
-        child: pw.FittedBox(
-          fit: pw.BoxFit.scaleDown,
-          alignment: pw.Alignment.center,
-          child: pw.SizedBox(
-            width: JewelryLabelLayout.mm(
-              JewelryLabelLayout.frontRow2CombinedWidthMm,
-            ),
-            child: rowContent,
-          ),
-        ),
-      ),
-    );
-  }
-
   static pw.Page _page(
     JewelryLabelData data, {
     required pw.Font regular,
@@ -193,8 +113,30 @@ abstract final class JewelryLabelPdfBuilder {
             fontSize: JewelryLabelLayout.fontCategoryPt,
             fitDown: true,
           ),
-          if (data.hasRow2Combined)
-            _frontRow2Band(data: data, bold: bold, leftX: leftX),
+          if (data.hasBackSize)
+            textAt(
+              xMm: leftX,
+              yMm: JewelryLabelLayout.frontRow2SizeYMm,
+              widthMm: JewelryLabelLayout.frontRow2SizeWidthMm,
+              heightMm: JewelryLabelLayout.frontRow2BandHeightMm,
+              text: data.frontSizeLine,
+              font: bold,
+              fontSize: JewelryLabelLayout.fontFrontSizeLinePt,
+              fitDown: true,
+            ),
+          if (data.hasWeight)
+            textAt(
+              xMm: JewelryLabelLayout.frontRow2WeightLeftMm,
+              yMm: JewelryLabelLayout.frontRow2SizeYMm,
+              widthMm: JewelryLabelLayout.frontRow2WeightWidthMm,
+              heightMm: JewelryLabelLayout.frontRow2BandHeightMm,
+              text: data.weightLine,
+              font: bold,
+              fontSize: JewelryLabelLayout.fontFrontWeightPt,
+              align: pw.TextAlign.right,
+              fitDown: true,
+              fittedAlignment: pw.Alignment.centerRight,
+            ),
           textAt(
             xMm: leftX,
             yMm: JewelryLabelLayout.frontRow3PriceYMm,
@@ -206,6 +148,39 @@ abstract final class JewelryLabelPdfBuilder {
             fitDown: true,
             fittedAlignment: pw.Alignment.centerLeft,
           ),
+          if (data.hasDescription)
+            pw.Positioned(
+              left: JewelryLabelLayout.mm(
+                JewelryLabelLayout.frontDescriptionLeftMm,
+              ),
+              top: JewelryLabelLayout.mm(JewelryLabelLayout.frontRow3PriceYMm),
+              child: pw.SizedBox(
+                width: JewelryLabelLayout.mm(
+                  JewelryLabelLayout.frontDescriptionWidthMm,
+                ),
+                height: JewelryLabelLayout.mm(
+                  JewelryLabelLayout.frontRow3BandHeightMm,
+                ),
+                child: pw.FittedBox(
+                  fit: pw.BoxFit.scaleDown,
+                  alignment: pw.Alignment.bottomRight,
+                  child: pw.Text(
+                    data.frontDescriptionWithBullet,
+                    style: pw.TextStyle(
+                      font: bold,
+                      fontSize: JewelryLabelLayout.fontDescriptionPt,
+                      lineSpacing: JewelryLabelLayout.pdfLineSpacing,
+                      color: PdfColors.black,
+                      fontWeight: pw.FontWeight.bold,
+                    ),
+                    maxLines: 1,
+                    softWrap: false,
+                    overflow: pw.TextOverflow.clip,
+                    textAlign: pw.TextAlign.right,
+                  ),
+                ),
+              ),
+            ),
           ...[
             for (var i = 0; i < data.frontInsertLines.length; i++)
               textAt(

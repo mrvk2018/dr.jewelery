@@ -64,14 +64,9 @@ abstract final class JewelryLabelLayout {
   /// Строка 1: только название изделия на всю ширину левого ушка.
   static double get frontRow1ContentWidthMm => frontFullContentWidthMm;
 
-  /// Строка 2: объединённая линия (описание • размер • вес) на всю ширину ушка.
-  static double get frontRow2CombinedWidthMm => frontFullContentWidthMm;
-
-  @Deprecated('Строка 2 — единая row2CombinedLine')
+  /// Строка 2: размер слева, вес справа.
   static const double frontRow2SizeWidthMm = 9.2;
-  @Deprecated('Строка 2 — единая row2CombinedLine')
   static const double frontRow2WeightWidthMm = 5.6;
-  @Deprecated('Строка 2 — единая row2CombinedLine')
   static const double frontRow2WeightLeftMm =
       frontContentRightMm - frontRow2WeightWidthMm;
 
@@ -82,14 +77,11 @@ abstract final class JewelryLabelLayout {
   @Deprecated('Вес на строке 2 справа')
   static double get frontRow1WeightLeftMm => frontRow2WeightLeftMm;
 
-  /// Строка 3: только цена на всю ширину левого ушка (3.8 … 19.3 mm).
-  static double get frontRow3PriceWidthMm => frontFullContentWidthMm;
-
-  @Deprecated('Описание перенесено на строку 2')
-  static const double frontRow3PriceRightMm = 11.1;
-  @Deprecated('Описание перенесено на строку 2')
-  static const double frontDescriptionLeftMm = 11.5;
-  @Deprecated('Описание перенесено на строку 2')
+  /// Строка 3: цена слева (3.8 … 13.3 mm), описание справа (13.6 … 19.3 mm).
+  static const double frontRow3PriceRightMm = 13.3;
+  static const double frontRow3PriceWidthMm =
+      frontRow3PriceRightMm - frontContentLeftMm;
+  static const double frontDescriptionLeftMm = 13.6;
   static const double frontDescriptionWidthMm =
       frontContentRightMm - frontDescriptionLeftMm;
 
@@ -97,14 +89,10 @@ abstract final class JewelryLabelLayout {
   static const double fontCategoryPt = 6.2;
   static const double fontFrontSizeLinePt = 6.6;
   static const double fontFrontWeightPt = 7.2;
-  static const double fontRow2CombinedPt = 5.8;
-  static const double fontPricePt = 7.9;
+  static const double fontPricePt = 7.5;
   static const double fontInsertPt = 5.4;
-  @Deprecated('Используйте fontRow2CombinedPt')
-  static const double fontDescriptionPt = fontRow2CombinedPt;
-  static const int fontRow2CombinedZplHeight = 18;
-  @Deprecated('Используйте fontRow2CombinedZplHeight')
-  static const int fontDescriptionZplHeight = fontRow2CombinedZplHeight;
+  static const double fontDescriptionPt = 4.2;
+  static const int fontDescriptionZplHeight = 12;
 
   static const double textLineHeight = 1.0;
   static const double frontInsertLineHeight = 1.05;

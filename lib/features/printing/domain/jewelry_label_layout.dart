@@ -64,9 +64,14 @@ abstract final class JewelryLabelLayout {
   /// Строка 1: только название изделия на всю ширину левого ушка.
   static double get frontRow1ContentWidthMm => frontFullContentWidthMm;
 
-  /// Строка 2: размер слева, вес справа (разный кегль).
+  /// Строка 2: объединённая линия (описание • размер • вес) на всю ширину ушка.
+  static double get frontRow2CombinedWidthMm => frontFullContentWidthMm;
+
+  @Deprecated('Строка 2 — единая row2CombinedLine')
   static const double frontRow2SizeWidthMm = 9.2;
+  @Deprecated('Строка 2 — единая row2CombinedLine')
   static const double frontRow2WeightWidthMm = 5.6;
+  @Deprecated('Строка 2 — единая row2CombinedLine')
   static const double frontRow2WeightLeftMm =
       frontContentRightMm - frontRow2WeightWidthMm;
 
@@ -77,11 +82,14 @@ abstract final class JewelryLabelLayout {
   @Deprecated('Вес на строке 2 справа')
   static double get frontRow1WeightLeftMm => frontRow2WeightLeftMm;
 
-  /// Строка 3: цена 3.8–11.1 mm, зазор, описание «• …» 11.5–19.3 mm.
+  /// Строка 3: только цена на всю ширину левого ушка (3.8 … 19.3 mm).
+  static double get frontRow3PriceWidthMm => frontFullContentWidthMm;
+
+  @Deprecated('Описание перенесено на строку 2')
   static const double frontRow3PriceRightMm = 11.1;
-  static const double frontRow3PriceWidthMm =
-      frontRow3PriceRightMm - frontContentLeftMm;
+  @Deprecated('Описание перенесено на строку 2')
   static const double frontDescriptionLeftMm = 11.5;
+  @Deprecated('Описание перенесено на строку 2')
   static const double frontDescriptionWidthMm =
       frontContentRightMm - frontDescriptionLeftMm;
 
@@ -89,10 +97,14 @@ abstract final class JewelryLabelLayout {
   static const double fontCategoryPt = 6.2;
   static const double fontFrontSizeLinePt = 6.6;
   static const double fontFrontWeightPt = 7.2;
+  static const double fontRow2CombinedPt = 5.8;
   static const double fontPricePt = 7.9;
   static const double fontInsertPt = 5.4;
-  static const double fontDescriptionPt = 4.6;
-  static const int fontDescriptionZplHeight = 13;
+  @Deprecated('Используйте fontRow2CombinedPt')
+  static const double fontDescriptionPt = fontRow2CombinedPt;
+  static const int fontRow2CombinedZplHeight = 18;
+  @Deprecated('Используйте fontRow2CombinedZplHeight')
+  static const int fontDescriptionZplHeight = fontRow2CombinedZplHeight;
 
   static const double textLineHeight = 1.0;
   static const double frontInsertLineHeight = 1.05;

@@ -22,23 +22,15 @@ abstract final class TsplJewelryLabelBuilder {
       font: '2',
     );
 
-    if (data.hasBackSize) {
+    if (data.hasRow2Combined) {
       _textEmphasis(
         buffer,
         JewelryLabelLayout.textOriginXDots,
         JewelryLabelLayout.frontSizeLineYDots,
-        data.frontSizeLine,
+        data.row2CombinedLine,
         font: '3',
       );
     }
-
-    _textEmphasis(
-      buffer,
-      JewelryLabelLayout.frontRow2WeightXDots,
-      JewelryLabelLayout.frontSizeLineYDots,
-      data.weightLine,
-      font: '3',
-    );
 
     _textEmphasis(
       buffer,
@@ -47,16 +39,6 @@ abstract final class TsplJewelryLabelBuilder {
       data.showroomPriceLine,
       font: '5',
     );
-
-    if (data.hasDescription) {
-      _textEmphasis(
-        buffer,
-        JewelryLabelLayout.frontDescriptionXDots,
-        JewelryLabelLayout.frontPriceYDots,
-        data.frontDescriptionWithBullet,
-        font: '2',
-      );
-    }
 
     final insertLines = data.frontInsertLines;
     for (var i = 0; i < insertLines.length; i++) {

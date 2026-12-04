@@ -113,28 +113,19 @@ abstract final class JewelryLabelPdfBuilder {
             fontSize: JewelryLabelLayout.fontCategoryPt,
             fitDown: true,
           ),
-          if (data.hasBackSize)
+          if (data.hasRow2Combined)
             textAt(
               xMm: leftX,
               yMm: JewelryLabelLayout.frontRow2SizeYMm,
-              widthMm: JewelryLabelLayout.frontRow2SizeWidthMm,
+              widthMm: JewelryLabelLayout.frontRow2CombinedWidthMm,
               heightMm: JewelryLabelLayout.frontRow2BandHeightMm,
-              text: data.frontSizeLine,
+              text: data.row2CombinedLine,
               font: bold,
-              fontSize: JewelryLabelLayout.fontFrontSizeLinePt,
+              fontSize: JewelryLabelLayout.fontRow2CombinedPt,
+              align: pw.TextAlign.right,
               fitDown: true,
+              fittedAlignment: pw.Alignment.centerRight,
             ),
-          textAt(
-            xMm: JewelryLabelLayout.frontRow2WeightLeftMm,
-            yMm: JewelryLabelLayout.frontRow2SizeYMm,
-            widthMm: JewelryLabelLayout.frontRow2WeightWidthMm,
-            heightMm: JewelryLabelLayout.frontRow2BandHeightMm,
-            text: data.weightLine,
-            font: bold,
-            fontSize: JewelryLabelLayout.fontFrontWeightPt,
-            align: pw.TextAlign.right,
-            fitDown: true,
-          ),
           textAt(
             xMm: leftX,
             yMm: JewelryLabelLayout.frontRow3PriceYMm,
@@ -144,41 +135,8 @@ abstract final class JewelryLabelPdfBuilder {
             font: bold,
             fontSize: JewelryLabelLayout.fontPricePt,
             fitDown: true,
-            fittedAlignment: pw.Alignment.bottomLeft,
+            fittedAlignment: pw.Alignment.centerLeft,
           ),
-          if (data.hasDescription)
-            pw.Positioned(
-              left: JewelryLabelLayout.mm(
-                JewelryLabelLayout.frontDescriptionLeftMm,
-              ),
-              top: JewelryLabelLayout.mm(JewelryLabelLayout.frontRow3PriceYMm),
-              child: pw.SizedBox(
-                width: JewelryLabelLayout.mm(
-                  JewelryLabelLayout.frontDescriptionWidthMm,
-                ),
-                height: JewelryLabelLayout.mm(
-                  JewelryLabelLayout.frontRow3BandHeightMm,
-                ),
-                child: pw.FittedBox(
-                  fit: pw.BoxFit.scaleDown,
-                  alignment: pw.Alignment.bottomRight,
-                  child: pw.Text(
-                    data.frontDescriptionWithBullet,
-                    style: pw.TextStyle(
-                      font: bold,
-                      fontSize: JewelryLabelLayout.fontDescriptionPt,
-                      lineSpacing: JewelryLabelLayout.pdfLineSpacing,
-                      color: PdfColors.black,
-                      fontWeight: pw.FontWeight.bold,
-                    ),
-                    maxLines: 1,
-                    softWrap: false,
-                    overflow: pw.TextOverflow.clip,
-                    textAlign: pw.TextAlign.right,
-                  ),
-                ),
-              ),
-            ),
           ...[
             for (var i = 0; i < data.frontInsertLines.length; i++)
               textAt(

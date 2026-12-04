@@ -154,38 +154,23 @@ class JewelryLabelPreview extends StatelessWidget {
       ),
     );
 
-    if (data.hasBackSize) {
+    if (data.hasRow2Combined) {
       addAt(
         leftX,
         JewelryLabelLayout.frontRow2SizeYMm,
-        JewelryLabelLayout.frontRow2SizeWidthMm,
+        JewelryLabelLayout.frontRow2CombinedWidthMm,
         JewelryLabelLayout.frontRow2BandHeightMm,
         FittedBox(
           fit: BoxFit.scaleDown,
-          alignment: Alignment.centerLeft,
+          alignment: Alignment.centerRight,
           child: line(
-            data.frontSizeLine,
-            fontPt: JewelryLabelLayout.fontFrontSizeLinePt,
+            data.row2CombinedLine,
+            fontPt: JewelryLabelLayout.fontRow2CombinedPt,
+            align: TextAlign.right,
           ),
         ),
       );
     }
-
-    addAt(
-      JewelryLabelLayout.frontRow2WeightLeftMm,
-      JewelryLabelLayout.frontRow2SizeYMm,
-      JewelryLabelLayout.frontRow2WeightWidthMm,
-      JewelryLabelLayout.frontRow2BandHeightMm,
-      FittedBox(
-        fit: BoxFit.scaleDown,
-        alignment: Alignment.centerRight,
-        child: line(
-          data.weightLine,
-          fontPt: JewelryLabelLayout.fontFrontWeightPt,
-          align: TextAlign.right,
-        ),
-      ),
-    );
 
     addAt(
       leftX,
@@ -194,31 +179,13 @@ class JewelryLabelPreview extends StatelessWidget {
       JewelryLabelLayout.frontRow3BandHeightMm,
       FittedBox(
         fit: BoxFit.scaleDown,
-        alignment: Alignment.bottomLeft,
+        alignment: Alignment.centerLeft,
         child: line(
           data.showroomPriceLine,
           fontPt: JewelryLabelLayout.fontPricePt,
         ),
       ),
     );
-
-    if (data.hasDescription) {
-      addAt(
-        JewelryLabelLayout.frontDescriptionLeftMm,
-        JewelryLabelLayout.frontRow3PriceYMm,
-        JewelryLabelLayout.frontDescriptionWidthMm,
-        JewelryLabelLayout.frontRow3BandHeightMm,
-        FittedBox(
-          fit: BoxFit.scaleDown,
-          alignment: Alignment.bottomRight,
-          child: line(
-            data.frontDescriptionWithBullet,
-            fontPt: JewelryLabelLayout.fontDescriptionPt,
-            align: TextAlign.right,
-          ),
-        ),
-      );
-    }
 
     final insertLines = data.frontInsertLines;
     for (var i = 0; i < insertLines.length; i++) {

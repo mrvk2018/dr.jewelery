@@ -19,23 +19,15 @@ abstract final class ZplJewelryLabelBuilder {
       17,
     );
 
-    if (data.hasBackSize) {
+    if (data.hasRow2Combined) {
       _lineEmphasis(
         buffer,
         JewelryLabelLayout.textOriginXDots,
         JewelryLabelLayout.frontSizeLineYDots,
-        data.frontSizeLine,
-        20,
+        data.row2CombinedLine,
+        JewelryLabelLayout.fontRow2CombinedZplHeight,
       );
     }
-
-    _lineEmphasis(
-      buffer,
-      JewelryLabelLayout.frontRow2WeightXDots,
-      JewelryLabelLayout.frontSizeLineYDots,
-      data.weightLine,
-      22,
-    );
 
     _lineEmphasis(
       buffer,
@@ -44,16 +36,6 @@ abstract final class ZplJewelryLabelBuilder {
       data.showroomPriceLine,
       28,
     );
-
-    if (data.hasDescription) {
-      _lineEmphasis(
-        buffer,
-        JewelryLabelLayout.frontDescriptionXDots,
-        JewelryLabelLayout.frontPriceYDots,
-        data.frontDescriptionWithBullet,
-        JewelryLabelLayout.fontDescriptionZplHeight,
-      );
-    }
 
     final insertLines = data.frontInsertLines;
     for (var i = 0; i < insertLines.length; i++) {

@@ -69,12 +69,25 @@ class JewelryLabelData {
   }
 
   String get frontDescriptionLine => hasDescription
-      ? JewelryLabelLayout.clampFrontDescription(descriptionLine)
+      ? _normalizeDescriptionCaratUnits(descriptionLine.trim())
       : '';
 
-  /// Строка 3 справа: «• 0.016CT» / «• нонна пол»; пусто, если нет notes.
-  String get frontDescriptionWithBullet =>
-      hasDescription ? '• $frontDescriptionLine' : '';
+  bool get hasWeight {
+    final t = weightLine.trim();
+    return t.isNotEmpty && t != '—' && t != '-';
+  }
+
+  /// Строка 2: notes + размер + вес через « • » (единый кегль на этикетке).
+  String get row2CombinedLine {
+    final parts = <String>[
+      if (hasDescription) frontDescriptionLine,
+      if (hasBackSize) frontSizeLine,
+      if (hasWeight) weightLine.trim(),
+    ];
+    return parts.join(' • ');
+  }
+
+  bool get hasRow2Combined => row2CombinedLine.isNotEmpty;
 
   factory JewelryLabelData.fromProductMap(Map<String, dynamic> map) {
     final nameText = _resolveProductName(map);

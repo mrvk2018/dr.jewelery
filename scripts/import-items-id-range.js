@@ -35,6 +35,7 @@ async function fetchMssqlIdRange(pool, minId, maxId) {
         i.Stones,
         i.Status,
         i.Mart,
+        i.Manager,
         i.Comment,
         a.Type,
         a.Metall

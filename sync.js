@@ -223,7 +223,7 @@ const DELETE_CHUNK_SIZE = 500;
 const MIRROR_PRODUCT_COLUMNS =
   'id, sku, stock_quantity, status, product_status, manual_return_lock, name, description, metal, metal_type, sale_price, old_price, ' +
   'discount_percent, category, insert, gem_inserts, icon_index, available_sizes, warehouse_attributes, ' +
-  'weight_grams, image_url, images, store_location';
+  'weight_grams, image_url, images, store_location, manufacturer';
 
 const MIRROR_SCALAR_KEYS = [
   'sku',
@@ -447,6 +447,24 @@ function preserveAdminEditedInsert(scalars, existing) {
   if (curated.toLowerCase() === mssqlStones.toLowerCase()) return scalars;
   const out = { ...scalars };
   out.insert = supInsert || curated;
+  return out;
+}
+
+/** DrJaw Items.Manager → products.manufacturer только если в Supabase пусто. */
+function applyManufacturerIfEmpty(scalars, row, existing) {
+  const fromMssql = String(row.Manager ?? '').trim();
+  if (!fromMssql) return scalars;
+
+  const out = { ...scalars };
+  if (!existing) {
+    out.manufacturer = fromMssql;
+    return out;
+  }
+
+  const current = String(existing.manufacturer ?? '').trim();
+  if (!current) {
+    out.manufacturer = fromMssql;
+  }
   return out;
 }
 
@@ -750,6 +768,7 @@ async function fetchDrJawRows(pool) {
       i.Stones,
       i.Status,
       i.Mart,
+      i.Manager,
       i.Comment,
       a.Type,
       a.Metall
@@ -1166,7 +1185,12 @@ async function syncProducts(supabase, pool, allInStockRows, rowsToProcess) {
       const existing = supabaseById.get(id);
       scalars = preserveManualReturnScalars(scalars, existing);
       scalars = preserveAdminEditedInsert(scalars, existing);
+      scalars = applyManufacturerIfEmpty(scalars, row, existing);
       const isNew = !existing;
+      const manufacturerBackfill =
+        existing != null &&
+        String(scalars.manufacturer ?? '').trim() !== '' &&
+        String(existing.manufacturer ?? '').trim() === '';
 
       let scalarsMatch = false;
       let imagesMatch = false;
@@ -1182,7 +1206,7 @@ async function syncProducts(supabase, pool, allInStockRows, rowsToProcess) {
         imagesMatch = urlsMatch && fingerprints.match;
       }
 
-      if (!isNew && scalarsMatch && imagesMatch) {
+      if (!isNew && scalarsMatch && imagesMatch && !manufacturerBackfill) {
         skippedIdentical += 1;
         if (SYNC_LOG_EACH_ROW) {
           console.log(`[sync:mirror skip] id=${id} sku=${sku} (identical)`);
@@ -1683,6 +1707,7 @@ module.exports = {
   slotMssqlByteSizes,
   resolveStoreLocationFromMart,
   parsePriceKrw,
+  applyManufacturerIfEmpty,
 };
 
 if (require.main === module) {

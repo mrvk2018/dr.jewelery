@@ -13,6 +13,91 @@ const { createClient } = require('@supabase/supabase-js');
 const translate = require('google-translate-api-x');
 const sharp = require('sharp');
 
+/** Кириллица → латиница для путей Storage (как lib/core/utils/storage_sku_safe.dart). */
+function transliterateCyrillicToLatin(input) {
+  const multi = {
+    щ: 'shch',
+    Щ: 'Shch',
+    ш: 'sh',
+    Ш: 'Sh',
+    ч: 'ch',
+    Ч: 'Ch',
+    ц: 'ts',
+    Ц: 'Ts',
+    х: 'kh',
+    Х: 'Kh',
+    ю: 'yu',
+    Ю: 'Yu',
+    я: 'ya',
+    Я: 'Ya',
+    ё: 'yo',
+    Ё: 'Yo',
+    ж: 'zh',
+    Ж: 'Zh',
+  };
+  const single = {
+    а: 'a',
+    А: 'A',
+    б: 'b',
+    Б: 'B',
+    в: 'v',
+    В: 'V',
+    г: 'g',
+    Г: 'G',
+    д: 'd',
+    Д: 'D',
+    е: 'e',
+    Е: 'E',
+    з: 'z',
+    З: 'Z',
+    и: 'i',
+    И: 'I',
+    й: 'y',
+    Й: 'Y',
+    к: 'k',
+    К: 'K',
+    л: 'l',
+    Л: 'L',
+    м: 'm',
+    М: 'M',
+    н: 'n',
+    Н: 'N',
+    о: 'o',
+    О: 'O',
+    п: 'p',
+    П: 'P',
+    р: 'r',
+    Р: 'R',
+    с: 's',
+    С: 'S',
+    т: 't',
+    Т: 'T',
+    у: 'u',
+    У: 'U',
+    ф: 'f',
+    Ф: 'F',
+    ы: 'y',
+    Ы: 'Y',
+    э: 'e',
+    Э: 'E',
+    ъ: '',
+    Ъ: '',
+    ь: '',
+    Ь: '',
+  };
+  let out = '';
+  for (const ch of String(input ?? '')) {
+    out += multi[ch] ?? single[ch] ?? ch;
+  }
+  return out;
+}
+
+function safeStorageSku(sku) {
+  const trimmed = String(sku ?? '').trim();
+  if (!trimmed) return '';
+  return transliterateCyrillicToLatin(trimmed).replace(/[^a-zA-Z0-9_.-]+/g, '_');
+}
+
 const PROGRESS_EVERY = Number(process.env.SYNC_PROGRESS_EVERY || 15);
 const SYNC_LOG_EACH_ROW = process.env.SYNC_LOG_EACH_ROW === '1';
 
@@ -609,7 +694,7 @@ async function uploadArticulImageSlot(
     return null;
   }
 
-  const safeArticul = sku.replace(/[^\w.-]+/g, '_');
+  const safeArticul = safeStorageSku(sku);
   if (safeArticul !== sku) {
     console.warn(
       `[sync:image] sku sanitized for storage: "${sku}" → "${safeArticul}" slot=${slotIndex}`,
@@ -791,7 +876,7 @@ function imagesComparableJson(imageUrl, images) {
 }
 
 function storagePublicUrlBase(supabase, articul, slotIndex) {
-  const safeArticul = String(articul).replace(/[^\w.-]+/g, '_');
+  const safeArticul = safeStorageSku(articul);
   const suffix =
     ARTICUL_IMAGE_SLOT_SUFFIXES[slotIndex] ??
     `_${Math.max(0, slotIndex)}`;

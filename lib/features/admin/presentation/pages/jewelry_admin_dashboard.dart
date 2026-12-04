@@ -295,6 +295,35 @@ class JewelryAdminDashboardState extends State<JewelryAdminDashboard> {
     );
   }
 
+  Future<void> _mergeFreshLabelRowIntoSelection({required String sku}) async {
+    final trimmed = sku.trim();
+    if (trimmed.isEmpty) return;
+    try {
+      final fresh = await widget.database.fetchProductRowForLabelBySku(trimmed);
+      if (fresh == null || !mounted) return;
+      final freshId = fresh['id']?.toString();
+      setState(() {
+        if (_selected != null &&
+            freshId != null &&
+            _productId(_selected) == freshId) {
+          _selected = Map<String, dynamic>.from(_selected!)..addAll(fresh);
+        }
+        if (freshId != null) {
+          final index = _products.indexWhere((row) => _productId(row) == freshId);
+          if (index >= 0) {
+            _products[index] = Map<String, dynamic>.from(_products[index])
+              ..addAll(fresh);
+          }
+        }
+      });
+    } catch (error, stackTrace) {
+      debugPrint(
+        'JewelryAdminDashboard._mergeFreshLabelRowIntoSelection: $error',
+      );
+      debugPrint('$stackTrace');
+    }
+  }
+
   void _applyRows(List<Map<String, dynamic>> rows) {
     final active = rows.where(_isShowroomRow).toList();
     Map<String, dynamic>? selected = _selected;
@@ -462,6 +491,8 @@ class JewelryAdminDashboardState extends State<JewelryAdminDashboard> {
     Map<String, dynamic>? editProduct,
   }) async {
     final isEdit = editProduct != null;
+    final editSkuForRefresh =
+        editProduct == null ? '' : _cell(editProduct, 'sku');
     await showDialog<void>(
       context: context,
       builder: (context) => _ManualProductDialog(
@@ -478,6 +509,9 @@ class JewelryAdminDashboardState extends State<JewelryAdminDashboard> {
             _snack('Товар успешно добавлен на витрину');
           }
           await _refreshCatalog();
+          if (isEdit && editSkuForRefresh.isNotEmpty) {
+            await _mergeFreshLabelRowIntoSelection(sku: editSkuForRefresh);
+          }
         },
       ),
     );
@@ -776,8 +810,21 @@ class JewelryAdminDashboardState extends State<JewelryAdminDashboard> {
       return;
     }
 
-    final labelData = JewelryLabelData.fromProductMap(row);
     final sku = _cell(row, 'sku');
+    Map<String, dynamic> labelRow = row;
+    if (sku.isNotEmpty) {
+      try {
+        final fresh = await widget.database.fetchProductRowForLabelBySku(sku);
+        if (fresh != null) labelRow = fresh;
+      } catch (error, stackTrace) {
+        debugPrint(
+          'JewelryAdminDashboard._printDuplicateLabel fetch fresh row: $error',
+        );
+        debugPrint('$stackTrace');
+      }
+    }
+    final labelData = JewelryLabelData.fromProductMap(labelRow);
+    if (!mounted) return;
 
     final confirmed = await showDialog<bool>(
       context: context,
@@ -2355,6 +2402,7 @@ class _ManualProductDialog extends StatefulWidget {
 class _ManualProductDialogState extends State<_ManualProductDialog> {
   static const _manufacturerOptions = [
     'Sokolov',
+    'Династия',
     'Диамант',
     'DINASTIA',
     'new gold',
@@ -2611,7 +2659,13 @@ class _ManualProductDialogState extends State<_ManualProductDialog> {
   }
 
   void _initManufacturerFields(String storedManufacturer) {
-    if (storedManufacturer.isEmpty) return;
+    if (storedManufacturer.isEmpty) {
+      if (_isEditMode) {
+        _manufacturerCategory = 'Другое';
+        _customManufacturerController.clear();
+      }
+      return;
+    }
     if (_manufacturerOptions.contains(storedManufacturer)) {
       _manufacturerCategory = storedManufacturer;
       return;
@@ -3135,7 +3189,7 @@ class _ManualProductDialogState extends State<_ManualProductDialog> {
         return;
       }
 
-      final ok = _isEditMode
+      final updateOutcome = _isEditMode
           ? await widget.database.updateManualProduct(
               productId: widget.editProduct!['id']?.toString() ?? '',
               sku: sku,
@@ -3152,6 +3206,10 @@ class _ManualProductDialogState extends State<_ManualProductDialog> {
               storeLocation: _storeLocationCode,
               writeStoreLocation: true,
             )
+          : null;
+
+      final ok = _isEditMode
+          ? (updateOutcome?.ok ?? false)
           : await widget.database.insertManualProduct(
               sku: sku,
               name: productName,
@@ -3170,7 +3228,9 @@ class _ManualProductDialogState extends State<_ManualProductDialog> {
       if (!ok) {
         _snack(
           _isEditMode
-              ? 'Не удалось обновить карточку'
+              ? (updateOutcome?.error?.trim().isNotEmpty == true
+                  ? updateOutcome!.error!.trim()
+                  : 'Не удалось обновить карточку')
               : (asDraft
                   ? 'Не удалось сохранить в черновики'
                   : 'Не удалось добавить товар'),

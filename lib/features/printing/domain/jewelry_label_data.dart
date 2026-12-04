@@ -222,6 +222,9 @@ class JewelryLabelData {
   }
 
   static String _resolveDescription(Map<String, dynamic> map) {
+    final notes = map['notes']?.toString().trim() ?? '';
+    if (notes.isNotEmpty) return notes;
+
     final raw = map['description'];
     if (raw is Map) {
       for (final key in ['ru', 'ko', 'en']) {
@@ -230,8 +233,6 @@ class JewelryLabelData {
       }
     }
     if (raw is String && raw.trim().isNotEmpty) return raw.trim();
-    final notes = map['notes']?.toString().trim() ?? '';
-    if (notes.isNotEmpty) return notes;
     return '';
   }
 

@@ -17,6 +17,7 @@ import '../../features/admin/domain/admin_pos_sale_exception.dart';
 
 import '../constants/supabase_config.dart';
 import '../utils/product_gallery_urls.dart';
+import '../utils/storage_sku_safe.dart';
 import '../utils/round_krw_up_1000.dart';
 import '../utils/product_size_utils.dart';
 import '../utils/store_location_utils.dart';
@@ -144,6 +145,7 @@ typedef ProductGallerySkuLookup = ({
 typedef ScrapMetalUpsertResult = ({bool ok, String? id, String? error});
 typedef ScrapMetalWriteOffResult = ({bool ok, int writtenOff, String? error});
 typedef ScrapMetalDeleteResult = ({bool ok, String? error});
+typedef ManualProductUpdateOutcome = ({bool ok, String? error});
 
 abstract final class AdminCatalogRpc {
   static const markProductSoldManual = 'mark_product_sold_manual';
@@ -175,6 +177,7 @@ abstract final class AdminCatalogRpc {
   static const deleteDraftProduct = 'delete_draft_product';
   static const setDraftStoreLocation = 'set_draft_product_store_location';
   static const updateDraftProduct = 'update_draft_product';
+  static const adminUpdateManualProduct = 'admin_update_manual_product';
   static const draftStoreLocationParam = 'p_store_location';
   static const draftPayloadParam = 'p_payload';
   static const draftProductIdParam = 'p_id';
@@ -692,7 +695,7 @@ abstract class DatabaseService {
   });
 
   /// Ручное редактирование карточки на витрине (admin / RLS).
-  Future<bool> updateManualProduct({
+  Future<ManualProductUpdateOutcome> updateManualProduct({
     required String productId,
     required String sku,
     required String name,
@@ -2995,8 +2998,30 @@ class CloudDatabaseService implements DatabaseService {
     }
   }
 
+  static ManualProductUpdateOutcome _manualProductUpdateFail(String message) {
+    return (ok: false, error: message);
+  }
+
+  static bool _manualProductUpdateRpcOk(dynamic result) {
+    if (result is Map) {
+      final map = Map<String, dynamic>.from(result);
+      return map['ok'] == true;
+    }
+    return false;
+  }
+
+  static String? _manualProductUpdateRpcError(dynamic result) {
+    if (result is Map) {
+      final map = Map<String, dynamic>.from(result);
+      if (map['ok'] == true) return null;
+      final err = map['error']?.toString().trim();
+      if (err != null && err.isNotEmpty) return err;
+    }
+    return 'Сервер отклонил обновление карточки';
+  }
+
   @override
-  Future<bool> updateManualProduct({
+  Future<ManualProductUpdateOutcome> updateManualProduct({
     required String productId,
     required String sku,
     required String name,
@@ -3013,7 +3038,9 @@ class CloudDatabaseService implements DatabaseService {
     bool writeStoreLocation = false,
   }) async {
     final normalizedSku = sku.trim();
-    if (normalizedSku.isEmpty) return false;
+    if (normalizedSku.isEmpty) {
+      return _manualProductUpdateFail('Укажите SKU');
+    }
     final priceKrw = roundKrwUpTo1000(price.clamp(0, 999999999));
 
     final displayName = name.trim();
@@ -3044,15 +3071,41 @@ class CloudDatabaseService implements DatabaseService {
       );
     }
 
+    final id = productId.trim();
+
     try {
-      final id = productId.trim();
+      if (id.isNotEmpty) {
+        final rpcResult = await _supabaseClient.rpc(
+          AdminCatalogRpc.adminUpdateManualProduct,
+          params: {
+            AdminCatalogRpc.productIdParam: id,
+            AdminCatalogRpc.draftPayloadParam: patch,
+            AdminOrdersRpc.adminEmailParam: AdminOrdersRpc.adminEmail,
+          },
+        );
+        if (_manualProductUpdateRpcOk(rpcResult)) {
+          return (ok: true, error: null);
+        }
+        final rpcError = _manualProductUpdateRpcError(rpcResult);
+        debugPrint(
+          'CloudDatabaseService.updateManualProduct RPC declined: $rpcError',
+        );
+      }
+    } catch (error, stackTrace) {
+      debugPrint(
+        'CloudDatabaseService.updateManualProduct RPC failed: $error',
+      );
+      debugPrint('$stackTrace');
+    }
+
+    try {
       if (id.isNotEmpty) {
         final rows = await _supabaseClient
             .from('products')
             .update(patch)
             .eq('id', id)
             .select('sku');
-        if (rows.isNotEmpty) return true;
+        if (rows.isNotEmpty) return (ok: true, error: null);
       }
 
       final rows = await _supabaseClient
@@ -3060,11 +3113,23 @@ class CloudDatabaseService implements DatabaseService {
           .update(patch)
           .eq('sku', normalizedSku)
           .select('sku');
-      return rows.isNotEmpty;
+      if (rows.isNotEmpty) return (ok: true, error: null);
+      return _manualProductUpdateFail(
+        'Карточка не найдена или изменения не применены',
+      );
+    } on PostgrestException catch (error, stackTrace) {
+      debugPrint('CloudDatabaseService.updateManualProduct failed: $error');
+      debugPrint('$stackTrace');
+      final message = error.message.trim();
+      return _manualProductUpdateFail(
+        message.isEmpty
+            ? 'Supabase отклонил обновление карточки'
+            : message,
+      );
     } catch (error, stackTrace) {
       debugPrint('CloudDatabaseService.updateManualProduct failed: $error');
       debugPrint('$stackTrace');
-      return false;
+      return _manualProductUpdateFail('Ошибка обновления: $error');
     }
   }
 
@@ -3109,9 +3174,7 @@ class CloudDatabaseService implements DatabaseService {
   static const _productImageMaxSidePx = 1600;
   static const _productImageWebpContentType = 'image/webp';
 
-  static String _safeStorageSku(String sku) {
-    return sku.replaceAll(RegExp(r'[^a-zA-Z0-9_.-]+'), '_');
-  }
+  static String _safeStorageSku(String sku) => safeStorageSku(sku);
 
   static String _gallerySlotStorageSuffix(int slotIndex) {
     if (slotIndex <= 0) return '';

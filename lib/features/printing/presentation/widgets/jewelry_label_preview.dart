@@ -194,7 +194,7 @@ class JewelryLabelPreview extends StatelessWidget {
       JewelryLabelLayout.frontRow3BandHeightMm,
       FittedBox(
         fit: BoxFit.scaleDown,
-        alignment: Alignment.centerLeft,
+        alignment: Alignment.bottomLeft,
         child: line(
           data.showroomPriceLine,
           fontPt: JewelryLabelLayout.fontPricePt,
@@ -210,7 +210,7 @@ class JewelryLabelPreview extends StatelessWidget {
         JewelryLabelLayout.frontRow3BandHeightMm,
         FittedBox(
           fit: BoxFit.scaleDown,
-          alignment: Alignment.centerRight,
+          alignment: Alignment.bottomRight,
           child: line(
             data.frontDescriptionWithBullet,
             fontPt: JewelryLabelLayout.fontDescriptionPt,

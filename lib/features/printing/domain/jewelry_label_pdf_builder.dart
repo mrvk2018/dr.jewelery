@@ -63,6 +63,7 @@ abstract final class JewelryLabelPdfBuilder {
           int maxLines = 1,
           pw.TextAlign align = pw.TextAlign.left,
           bool fitDown = false,
+          pw.Alignment fittedAlignment = pw.Alignment.centerLeft,
         }) {
           if (text.trim().isEmpty) return pw.SizedBox();
           final style = pw.TextStyle(
@@ -83,9 +84,7 @@ abstract final class JewelryLabelPdfBuilder {
           final child = fitDown
               ? pw.FittedBox(
                   fit: pw.BoxFit.scaleDown,
-                  alignment: align == pw.TextAlign.right
-                      ? pw.Alignment.centerRight
-                      : pw.Alignment.centerLeft,
+                  alignment: fittedAlignment,
                   child: textWidget,
                 )
               : textWidget;
@@ -145,6 +144,7 @@ abstract final class JewelryLabelPdfBuilder {
             font: bold,
             fontSize: JewelryLabelLayout.fontPricePt,
             fitDown: true,
+            fittedAlignment: pw.Alignment.bottomLeft,
           ),
           if (data.hasDescription)
             pw.Positioned(
@@ -161,7 +161,7 @@ abstract final class JewelryLabelPdfBuilder {
                 ),
                 child: pw.FittedBox(
                   fit: pw.BoxFit.scaleDown,
-                  alignment: pw.Alignment.centerRight,
+                  alignment: pw.Alignment.bottomRight,
                   child: pw.Text(
                     data.frontDescriptionWithBullet,
                     style: pw.TextStyle(

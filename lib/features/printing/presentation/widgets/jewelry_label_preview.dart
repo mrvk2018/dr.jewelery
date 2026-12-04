@@ -155,6 +155,42 @@ class JewelryLabelPreview extends StatelessWidget {
     );
 
     if (data.hasRow2Combined) {
+      final row2Font = JewelryLabelLayout.fontRow2CombinedPt;
+      Widget row2Content;
+      if (data.hasRow2Both) {
+        row2Content = Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          crossAxisAlignment: CrossAxisAlignment.center,
+          children: [
+            Flexible(
+              child: line(data.row2LeftLine, fontPt: row2Font),
+            ),
+            line('•', fontPt: row2Font),
+            Flexible(
+              child: line(
+                data.row2RightLine,
+                fontPt: row2Font,
+                align: TextAlign.right,
+              ),
+            ),
+          ],
+        );
+      } else if (data.hasRow2Left) {
+        row2Content = Align(
+          alignment: Alignment.centerLeft,
+          child: line(data.row2LeftLine, fontPt: row2Font),
+        );
+      } else {
+        row2Content = Align(
+          alignment: Alignment.centerRight,
+          child: line(
+            data.row2RightLine,
+            fontPt: row2Font,
+            align: TextAlign.right,
+          ),
+        );
+      }
+
       addAt(
         leftX,
         JewelryLabelLayout.frontRow2SizeYMm,
@@ -162,11 +198,10 @@ class JewelryLabelPreview extends StatelessWidget {
         JewelryLabelLayout.frontRow2BandHeightMm,
         FittedBox(
           fit: BoxFit.scaleDown,
-          alignment: Alignment.centerRight,
-          child: line(
-            data.row2CombinedLine,
-            fontPt: JewelryLabelLayout.fontRow2CombinedPt,
-            align: TextAlign.right,
+          alignment: Alignment.center,
+          child: SizedBox(
+            width: mmPx(JewelryLabelLayout.frontRow2CombinedWidthMm),
+            child: row2Content,
           ),
         ),
       );

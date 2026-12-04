@@ -295,11 +295,17 @@ class JewelryAdminDashboardState extends State<JewelryAdminDashboard> {
     );
   }
 
-  Future<void> _mergeFreshLabelRowIntoSelection({required String sku}) async {
+  Future<void> _mergeFreshLabelRowIntoSelection({
+    required String sku,
+    String? productId,
+  }) async {
     final trimmed = sku.trim();
-    if (trimmed.isEmpty) return;
+    if (trimmed.isEmpty && (productId?.trim().isEmpty ?? true)) return;
     try {
-      final fresh = await widget.database.fetchProductRowForLabelBySku(trimmed);
+      final fresh = await widget.database.fetchProductRowForLabel(
+        productId: productId,
+        sku: trimmed,
+      );
       if (fresh == null || !mounted) return;
       final freshId = fresh['id']?.toString();
       setState(() {
@@ -493,6 +499,8 @@ class JewelryAdminDashboardState extends State<JewelryAdminDashboard> {
     final isEdit = editProduct != null;
     final editSkuForRefresh =
         editProduct == null ? '' : _cell(editProduct, 'sku');
+    final editProductId =
+        editProduct == null ? null : editProduct['id']?.toString();
     await showDialog<void>(
       context: context,
       builder: (context) => _ManualProductDialog(
@@ -509,8 +517,11 @@ class JewelryAdminDashboardState extends State<JewelryAdminDashboard> {
             _snack('Товар успешно добавлен на витрину');
           }
           await _refreshCatalog();
-          if (isEdit && editSkuForRefresh.isNotEmpty) {
-            await _mergeFreshLabelRowIntoSelection(sku: editSkuForRefresh);
+          if (isEdit) {
+            await _mergeFreshLabelRowIntoSelection(
+              sku: editSkuForRefresh,
+              productId: editProductId,
+            );
           }
         },
       ),
@@ -811,10 +822,14 @@ class JewelryAdminDashboardState extends State<JewelryAdminDashboard> {
     }
 
     final sku = _cell(row, 'sku');
+    final productId = _productId(row);
     Map<String, dynamic> labelRow = row;
-    if (sku.isNotEmpty) {
+    if (productId != null || sku.isNotEmpty) {
       try {
-        final fresh = await widget.database.fetchProductRowForLabelBySku(sku);
+        final fresh = await widget.database.fetchProductRowForLabel(
+          productId: productId,
+          sku: sku,
+        );
         if (fresh != null) labelRow = fresh;
       } catch (error, stackTrace) {
         debugPrint(

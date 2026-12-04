@@ -202,7 +202,7 @@ class JewelryLabelPreview extends StatelessWidget {
       ),
     );
 
-    if (data.hasDescription) {
+    if (data.frontDescriptionLine.trim().isNotEmpty) {
       addAt(
         JewelryLabelLayout.frontDescriptionLeftMm,
         JewelryLabelLayout.frontRow3PriceYMm,

@@ -756,7 +756,13 @@ abstract class DatabaseService {
     Iterable<Map<String, dynamic>>? catalogRows,
   });
 
-  /// Строка `products` для печати бирки после ручного сохранения (в т.ч. `id`).
+  /// Строка `products` для бирки: предпочтительно по `productId` (уникальный экземпляр).
+  Future<Map<String, dynamic>?> fetchProductRowForLabel({
+    String? productId,
+    String? sku,
+  });
+
+  /// @nodoc предпочитайте [fetchProductRowForLabel] с `productId`.
   Future<Map<String, dynamic>?> fetchProductRowForLabelBySku(String sku);
 
   /// Админка: 4 фиксированных слота по `products.id` (RPC синхронизирует весь SKU).
@@ -3511,8 +3517,30 @@ class CloudDatabaseService implements DatabaseService {
   }
 
   @override
-  Future<Map<String, dynamic>?> fetchProductRowForLabelBySku(String sku) async {
-    final normalizedSku = sku.trim();
+  Future<Map<String, dynamic>?> fetchProductRowForLabel({
+    String? productId,
+    String? sku,
+  }) async {
+    final id = productId?.trim() ?? '';
+    if (id.isNotEmpty) {
+      try {
+        final row = await _supabaseClient
+            .from('products')
+            .select(_labelProductRowColumns)
+            .eq('id', id)
+            .maybeSingle();
+        if (row != null) {
+          return Map<String, dynamic>.from(row);
+        }
+      } catch (error, stackTrace) {
+        debugPrint(
+          'CloudDatabaseService.fetchProductRowForLabel by id failed: $error',
+        );
+        debugPrint('$stackTrace');
+      }
+    }
+
+    final normalizedSku = sku?.trim() ?? '';
     if (normalizedSku.isEmpty) return null;
     try {
       final row = await _supabaseClient
@@ -3526,12 +3554,16 @@ class CloudDatabaseService implements DatabaseService {
       return Map<String, dynamic>.from(row);
     } catch (error, stackTrace) {
       debugPrint(
-        'CloudDatabaseService.fetchProductRowForLabelBySku failed: $error',
+        'CloudDatabaseService.fetchProductRowForLabel by sku failed: $error',
       );
       debugPrint('$stackTrace');
       return null;
     }
   }
+
+  @override
+  Future<Map<String, dynamic>?> fetchProductRowForLabelBySku(String sku) =>
+      fetchProductRowForLabel(sku: sku);
 
   @override
   Future<Map<String, dynamic>?> fetchProductMediaFieldsBySku(String sku) async {

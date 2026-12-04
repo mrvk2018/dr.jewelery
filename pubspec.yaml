@@ -79,6 +79,7 @@ flutter:
 
   assets:
     - assets/images/
+    - assets/fonts/
 
   # Bundled Noto fallbacks for Web (RU/KO glyphs when Inter/Playfair lack coverage).
   fonts:

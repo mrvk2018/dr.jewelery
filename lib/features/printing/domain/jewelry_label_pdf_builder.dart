@@ -146,17 +146,39 @@ abstract final class JewelryLabelPdfBuilder {
             fontSize: JewelryLabelLayout.fontPricePt,
             fitDown: true,
           ),
-          if (data.hasDescription)
-            textAt(
-              xMm: JewelryLabelLayout.frontDescriptionLeftMm,
-              yMm: JewelryLabelLayout.frontRow3PriceYMm,
-              widthMm: JewelryLabelLayout.frontDescriptionWidthMm,
-              heightMm: JewelryLabelLayout.frontRow3BandHeightMm,
-              text: data.frontDescriptionLine,
-              font: bold,
-              fontSize: JewelryLabelLayout.fontDescriptionPt,
-              align: pw.TextAlign.right,
-              fitDown: true,
+          if (data.frontDescriptionLine.trim().isNotEmpty)
+            pw.Positioned(
+              left: JewelryLabelLayout.mm(
+                JewelryLabelLayout.frontDescriptionLeftMm,
+              ),
+              top: JewelryLabelLayout.mm(JewelryLabelLayout.frontRow3PriceYMm),
+              child: pw.SizedBox(
+                width: JewelryLabelLayout.mm(
+                  JewelryLabelLayout.frontDescriptionWidthMm,
+                ),
+                height: JewelryLabelLayout.mm(
+                  JewelryLabelLayout.frontRow3BandHeightMm,
+                ),
+                child: pw.ClipRect(
+                  child: pw.Align(
+                    alignment: pw.Alignment.centerRight,
+                    child: pw.Text(
+                      data.frontDescriptionLine,
+                      style: pw.TextStyle(
+                        font: bold,
+                        fontSize: JewelryLabelLayout.fontDescriptionPt,
+                        lineSpacing: JewelryLabelLayout.pdfLineSpacing,
+                        color: PdfColors.black,
+                        fontWeight: pw.FontWeight.bold,
+                      ),
+                      maxLines: 1,
+                      softWrap: false,
+                      overflow: pw.TextOverflow.clip,
+                      textAlign: pw.TextAlign.right,
+                    ),
+                  ),
+                ),
+              ),
             ),
           ...[
             for (var i = 0; i < data.frontInsertLines.length; i++)

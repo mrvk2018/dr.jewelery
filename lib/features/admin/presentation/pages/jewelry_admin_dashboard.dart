@@ -1364,7 +1364,6 @@ class _ProductTablePanel extends StatefulWidget {
 class _ProductTablePanelState extends State<_ProductTablePanel> {
   final ScrollController _verticalScroll = ScrollController();
 
-  static const _rowHeight = 44.0;
   static const _headerHeight = 38.0;
 
   /// Доли ширины таблицы (сумма ≈ 1.0).
@@ -1400,10 +1399,21 @@ class _ProductTablePanelState extends State<_ProductTablePanel> {
     super.dispose();
   }
 
-  List<double> _columnWidths(double tableWidth) {
-  final horizontalPad = 16.0;
-  final inner = tableWidth - horizontalPad;
-    return _colFlex.map((f) => inner * f).toList();
+  List<double> _columnWidths(double tableWidth, double thumbSize) {
+    const horizontalPad = 16.0;
+    final inner = math.max(0.0, tableWidth - horizontalPad);
+    final widths = _colFlex.map((f) => inner * f).toList();
+    if (widths.isEmpty || widths[0] >= thumbSize) return widths;
+    final photo = math.min(thumbSize, inner);
+    final rest = math.max(0.0, inner - photo);
+    final restFlex = _colFlex.skip(1).fold<double>(0, (sum, flex) => sum + flex);
+    widths[0] = photo;
+    for (var i = 1; i < widths.length; i++) {
+      widths[i] = restFlex == 0 ? 0 : rest * (_colFlex[i] / restFlex);
+    }
+    final assigned = widths.fold<double>(0, (sum, width) => sum + width);
+    widths[widths.length - 1] += inner - assigned;
+    return widths;
   }
 
   Widget _headerCell(String label, double width) {
@@ -1447,6 +1457,8 @@ class _ProductTablePanelState extends State<_ProductTablePanel> {
   @override
   Widget build(BuildContext context) {
     final products = widget.products;
+    final thumbSize = _TableThumb.sizeOf(context);
+    final rowHeight = thumbSize + 8;
 
     return Card(
       elevation: 0,
@@ -1465,7 +1477,7 @@ class _ProductTablePanelState extends State<_ProductTablePanel> {
             )
           : LayoutBuilder(
               builder: (context, constraints) {
-                final widths = _columnWidths(constraints.maxWidth);
+                final widths = _columnWidths(constraints.maxWidth, thumbSize);
 
                 Widget tableHeader() {
                   return Container(
@@ -1516,7 +1528,7 @@ class _ProductTablePanelState extends State<_ProductTablePanel> {
                               child: InkWell(
                                 onTap: () => widget.onSelect(row),
                                 child: SizedBox(
-                                  height: _rowHeight,
+                                  height: rowHeight,
                                   child: Padding(
                                     padding:
                                         const EdgeInsets.symmetric(horizontal: 8),
@@ -1524,7 +1536,10 @@ class _ProductTablePanelState extends State<_ProductTablePanel> {
                                       children: [
                                         SizedBox(
                                           width: widths[0],
-                                          child: _TableThumb(url: thumb),
+                                          child: Align(
+                                            alignment: Alignment.centerLeft,
+                                            child: _TableThumb(url: thumb),
+                                          ),
                                         ),
                                         _dataCell(sku, widths[1]),
                                         SizedBox(
@@ -1820,37 +1835,72 @@ class _ProductMobileListPanel extends StatelessWidget {
   }
 }
 
+@visibleForTesting
+Widget debugShowroomTableThumb({String? url}) => _TableThumb(url: url);
+
+@visibleForTesting
+Widget debugShowroomProductTable(List<Map<String, dynamic>> products) {
+  String cell(Map<String, dynamic> row, String key) =>
+      row[key]?.toString() ?? '';
+  return _ProductTablePanel(
+    products: products,
+    selectedProductId: null,
+    isSuperAdmin: true,
+    onSelect: (_) {},
+    onEdit: (_) {},
+    cell: cell,
+    insertLabel: (row) => cell(row, 'insert'),
+    productName: (row) => cell(row, 'name'),
+    salePriceLabel: adminShowroomSalePriceLabel,
+    weight: (_) => 3.25,
+    size: (_) => 16.5,
+    thumbnailUrl: (row) => row['thumb'] as String?,
+  );
+}
+
 class _TableThumb extends StatelessWidget {
   const _TableThumb({this.url});
 
   final String? url;
 
+  static double sizeOf(BuildContext context) {
+    final thumbSize =
+        (MediaQuery.sizeOf(context).width * 0.13).clamp(44.0, 54.0);
+    return thumbSize;
+  }
+
   @override
   Widget build(BuildContext context) {
+    final thumbSize = sizeOf(context);
     return SizedBox(
-      width: 36,
-      height: 36,
+      width: thumbSize,
+      height: thumbSize,
       child: DecoratedBox(
         decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(6),
-          border: Border.all(color: AppColors.border),
-          color: AppColors.cardBackground,
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(8),
+          border: Border.all(color: Colors.black12),
         ),
-        child: url == null
-            ? Icon(
-                Icons.image_outlined,
-                size: 18,
-                color: AppColors.textSecondary.withValues(alpha: 0.5),
-              )
-            : ClipRRect(
-                borderRadius: BorderRadius.circular(6),
-                child: Image.network(
-                  url!,
-                  fit: BoxFit.cover,
-                  errorBuilder: (_, _, _) =>
-                      const Icon(Icons.broken_image_outlined, size: 18),
+        child: Padding(
+          padding: const EdgeInsets.all(2),
+          child: url == null
+              ? Icon(
+                  Icons.image_outlined,
+                  size: 18,
+                  color: AppColors.textSecondary.withValues(alpha: 0.5),
+                )
+              : ClipRRect(
+                  borderRadius: BorderRadius.circular(6),
+                  child: Image.network(
+                    url!,
+                    width: double.infinity,
+                    height: double.infinity,
+                    fit: BoxFit.contain,
+                    errorBuilder: (_, _, _) =>
+                        const Icon(Icons.broken_image_outlined, size: 18),
+                  ),
                 ),
-              ),
+        ),
       ),
     );
   }

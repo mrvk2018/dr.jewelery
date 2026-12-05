@@ -13,6 +13,10 @@ class ProductImage extends StatelessWidget {
     this.fit = BoxFit.cover,
     this.placeholderIconSize = 48,
     this.placeholderAlignment = Alignment.center,
+    /// Декодировать превью примерно в этом размере (снижает давление на GPU/WebGL в сетках).
+    this.memCacheWidth,
+    this.memCacheHeight,
+    this.showLoadingSpinner = true,
   });
 
   final ProductItem product;
@@ -21,6 +25,11 @@ class ProductImage extends StatelessWidget {
   final BoxFit fit;
   final double placeholderIconSize;
   final Alignment placeholderAlignment;
+  final int? memCacheWidth;
+  final int? memCacheHeight;
+  final bool showLoadingSpinner;
+
+  static const Color imageBackground = Color(0xFFF8F8F8);
 
   static const _placeholderIcons = [
     Icons.diamond_outlined,
@@ -42,7 +51,7 @@ class ProductImage extends StatelessWidget {
     final icon =
         _placeholderIcons[product.iconIndex % _placeholderIcons.length];
     return ColoredBox(
-      color: AppColors.cardBackground,
+      color: imageBackground,
       child: Align(
         alignment: placeholderAlignment,
         child: Icon(
@@ -56,17 +65,19 @@ class ProductImage extends StatelessWidget {
 
   Widget _loadingPlaceholder() {
     return ColoredBox(
-      color: AppColors.cardBackground,
-      child: Center(
-        child: SizedBox(
-          width: 28,
-          height: 28,
-          child: CircularProgressIndicator(
-            strokeWidth: 2,
-            color: AppColors.accent,
-          ),
-        ),
-      ),
+      color: imageBackground,
+      child: showLoadingSpinner
+          ? Center(
+              child: SizedBox(
+                width: 24,
+                height: 24,
+                child: CircularProgressIndicator(
+                  strokeWidth: 2,
+                  color: AppColors.accent.withValues(alpha: 0.85),
+                ),
+              ),
+            )
+          : null,
     );
   }
 
@@ -77,14 +88,33 @@ class ProductImage extends StatelessWidget {
       return _placeholder();
     }
 
-    return CachedNetworkImage(
-      imageUrl: url,
-      cacheKey: url,
-      fit: fit,
-      width: double.infinity,
-      height: double.infinity,
-      placeholder: (context, _) => _loadingPlaceholder(),
-      errorWidget: (context, url, error) => _placeholder(),
+    final cacheWidth = memCacheWidth;
+    final cacheHeight = memCacheHeight ?? cacheWidth;
+
+    return ColoredBox(
+      color: imageBackground,
+      child: CachedNetworkImage(
+        imageUrl: url,
+        cacheKey: url,
+        fit: fit,
+        width: double.infinity,
+        height: double.infinity,
+        memCacheWidth: cacheWidth,
+        memCacheHeight: cacheHeight,
+        fadeInDuration: Duration.zero,
+        fadeOutDuration: Duration.zero,
+        placeholder: (context, _) => _loadingPlaceholder(),
+        errorWidget: (context, url, error) => _placeholder(),
+        imageBuilder: (context, imageProvider) => Image(
+          image: imageProvider,
+          fit: fit,
+          width: double.infinity,
+          height: double.infinity,
+          gaplessPlayback: true,
+          filterQuality: FilterQuality.medium,
+          matchTextDirection: true,
+        ),
+      ),
     );
   }
 }

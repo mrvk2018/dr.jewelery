@@ -119,7 +119,12 @@ class _ProductCardState extends State<ProductCard> {
                 child: Stack(
                   fit: StackFit.expand,
                   children: [
-                    ProductImage(product: product),
+                    ProductImage(
+                      product: product,
+                      memCacheWidth: 500,
+                      memCacheHeight: 500,
+                      showLoadingSpinner: false,
+                    ),
                     Positioned(
                       top: 8,
                       left: 8,
@@ -158,34 +163,40 @@ class _ProductCardState extends State<ProductCard> {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Flexible(
-                              child: Text(
-                                displayName,
-                                maxLines: 2,
-                                overflow: TextOverflow.ellipsis,
-                                style: AppTypography.productTitle,
-                              ),
+                            Text(
+                              displayName,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: AppTypography.productTitle,
                             ),
-                            const SizedBox(height: 2),
-                            Flexible(
-                              child: Text(
-                                LocalizedText.attribute(
-                                  product.metal,
-                                  languageCode: currentLang,
-                                ),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: AppTypography.productMetaStyle,
+                            const SizedBox(height: 3),
+                            Text(
+                              LocalizedText.attribute(
+                                product.metal,
+                                languageCode: currentLang,
+                              ),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: AppTypography.productMetaStyle.copyWith(
+                                height: 1.35,
+                              ),
+                              textHeightBehavior: const TextHeightBehavior(
+                                applyHeightToFirstAscent: true,
+                                applyHeightToLastDescent: true,
                               ),
                             ),
                             if (_sizeWeightLabel(context, product) != null) ...[
                               const SizedBox(height: 2),
-                              Flexible(
-                                child: Text(
-                                  _sizeWeightLabel(context, product)!,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: AppTypography.productMetaStyle,
+                              Text(
+                                _sizeWeightLabel(context, product)!,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: AppTypography.productMetaStyle.copyWith(
+                                  height: 1.35,
+                                ),
+                                textHeightBehavior: const TextHeightBehavior(
+                                  applyHeightToFirstAscent: true,
+                                  applyHeightToLastDescent: true,
                                 ),
                               ),
                             ],

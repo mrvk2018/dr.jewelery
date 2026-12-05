@@ -61,6 +61,8 @@ class CartItemTile extends StatelessWidget {
               child: ProductImage(
                 product: product,
                 placeholderIconSize: 36,
+                memCacheWidth: 200,
+                memCacheHeight: 200,
               ),
             ),
           ),

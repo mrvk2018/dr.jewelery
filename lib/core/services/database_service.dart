@@ -683,7 +683,7 @@ abstract class DatabaseService {
     required String metalType,
     required double weightGrams,
     required int price,
-    double? sizeValue,
+    String? sizeInput,
     String gemInserts,
     String notes,
     String? productCategory,
@@ -702,7 +702,7 @@ abstract class DatabaseService {
     required String metalType,
     required double weightGrams,
     required int price,
-    double? sizeValue,
+    String? sizeInput,
     String gemInserts,
     String notes,
     String? productCategory,
@@ -1104,6 +1104,7 @@ class CloudDatabaseService implements DatabaseService {
       'insert': (row['insert'] as String?)?.trim() ?? '',
       'iconIndex': (row['icon_index'] as num?)?.toInt() ?? 0,
       'availableSizes': _parseAvailableSizesField(row['available_sizes']),
+      'sizeText': (row['size_text'] as String?)?.trim(),
       ..._productRowGalleryJsonFields(row),
       'weightGrams': (row['weight_grams'] as num?)?.toDouble(),
       'catalogStatus': (row['status'] as String?)?.trim() ?? 'active',
@@ -2246,7 +2247,7 @@ class CloudDatabaseService implements DatabaseService {
 
   /// Поля для бирки (краткое описание — колонка `notes`, см. JewelryLabelData).
   static const _labelProductRowColumns =
-      'id, sku, stock_quantity, weight_grams, size_value, available_sizes, '
+      'id, sku, stock_quantity, weight_grams, size_value, size_text, available_sizes, '
       'metal_type, gem_inserts, notes, name, category, price, sale_price, '
       'manufacturer, metal, insert, warehouse_attributes, qr_code_payload';
 
@@ -2958,7 +2959,7 @@ class CloudDatabaseService implements DatabaseService {
     required String metalType,
     required double weightGrams,
     required int price,
-    double? sizeValue,
+    String? sizeInput,
     String gemInserts = '',
     String notes = '',
     String? productCategory,
@@ -3005,7 +3006,7 @@ class CloudDatabaseService implements DatabaseService {
         payload['store_location'] = locValue;
       }
       payload['stock_quantity'] = isDraft ? 0 : 1;
-      payload.addAll(productSizeDbFieldsFromInput(sizeValue));
+      payload.addAll(productSizeDbFieldsFromInput(sizeInput ?? ''));
       final qr = qrCodePayload?.trim();
       if (qr != null && qr.isNotEmpty) {
         payload['qr_code_payload'] = qr;
@@ -3048,7 +3049,7 @@ class CloudDatabaseService implements DatabaseService {
     required String metalType,
     required double weightGrams,
     required int price,
-    double? sizeValue,
+    String? sizeInput,
     String gemInserts = '',
     String notes = '',
     String? productCategory,
@@ -3081,7 +3082,7 @@ class CloudDatabaseService implements DatabaseService {
       'sale_price': priceKrw,
       'old_price': priceKrw,
     };
-    patch.addAll(productSizeDbFieldsFromInput(sizeValue));
+    patch.addAll(productSizeDbFieldsFromInput(sizeInput ?? ''));
     if (stockQuantity != null) {
       patch['stock_quantity'] = stockQuantity.clamp(0, 999999);
     }

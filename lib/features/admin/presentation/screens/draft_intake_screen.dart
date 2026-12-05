@@ -209,8 +209,8 @@ class _DraftIntakeScreenState extends State<DraftIntakeScreen> {
     return (row['weight_grams'] as num?)?.toDouble() ?? 0;
   }
 
-  static double _size(Map<String, dynamic> row) =>
-      productDisplaySizeFromRow(row);
+  static String _sizeLabel(Map<String, dynamic> row) =>
+      productSizeLabelFromRow(row);
 
   /// Как витрина админки: `sale_price`, затем legacy `price` (KRW).
   static int? _salePriceKrw(Map<String, dynamic> row) {
@@ -1458,7 +1458,7 @@ class _DraftTableWideRow extends StatelessWidget {
           Expanded(
             flex: 1,
             child: _DraftFittedText(
-              _DraftIntakeScreenState._size(row).toStringAsFixed(2),
+              _DraftIntakeScreenState._sizeLabel(row),
             ),
           ),
           Expanded(
@@ -1530,7 +1530,7 @@ class _DraftTableNarrowRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final metaStyle = AppTypography.productMeta();
     final weight = _DraftIntakeScreenState._weight(row).toStringAsFixed(2);
-    final size = _DraftIntakeScreenState._size(row).toStringAsFixed(2);
+    final size = _DraftIntakeScreenState._sizeLabel(row);
     final metal = _DraftIntakeScreenState._field(row, 'metal_type');
     final inserts = _DraftIntakeScreenState._field(row, 'gem_inserts');
     final thumbUrl = _DraftIntakeScreenState._thumbnailUrl(row);

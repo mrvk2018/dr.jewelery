@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../../checkout/presentation/pages/checkout_screen.dart';
 import '../../../../core/extensions/context_extensions.dart';
+import '../../../../core/utils/product_size_utils.dart';
 import '../../../../shared/providers/cart_controller.dart';
 import '../../../../core/l10n/localized_text.dart';
 import '../../../../core/theme/app_colors.dart';
@@ -99,6 +100,10 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
   Widget build(BuildContext context) {
     final languageCode = context.langCode;
     final favorites = FavoritesScope.of(context);
+    final sizeLabel = productSizeDisplayLabel(
+      sizeText: product.sizeText,
+      availableSizes: product.availableSizes,
+    );
     return Scaffold(
       backgroundColor: AppColors.background,
       appBar: AppBar(
@@ -145,6 +150,16 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                     discountPercent:
                         displayDiscountPercentForProduct(product),
                   ),
+                  if (sizeLabel.isNotEmpty) ...[
+                    const SizedBox(height: 12),
+                    Text(
+                      'Размер: $sizeLabel',
+                      style: AppTypography.productMeta().copyWith(
+                        fontSize: 14,
+                        color: AppColors.textPrimary,
+                      ),
+                    ),
+                  ],
                   const SizedBox(height: 20),
                   ProductSizeSelector(
                     sizes: _sizes,

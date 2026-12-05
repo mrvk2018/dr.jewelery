@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../../core/extensions/context_extensions.dart';
+import '../../../../core/utils/product_size_utils.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/utils/won_format.dart';
 import '../../../../core/widgets/krw_text.dart';
@@ -9,6 +10,19 @@ import '../../../../shared/models/product_item.dart';
 import '../../../../shared/widgets/product_image.dart';
 import '../../domain/models/cart_item.dart';
 import '../../../product/presentation/widgets/product_size_selector.dart';
+
+String? _cartItemSizeLabel(CartItem item) {
+  final product = item.product;
+  if (product == null) return null;
+  if (item.selectedSizeAsDouble != null) {
+    return formatSizeLabel(item.selectedSizeAsDouble!);
+  }
+  final label = productSizeDisplayLabel(
+    sizeText: product.sizeText,
+    availableSizes: product.availableSizes,
+  );
+  return label.isEmpty ? null : label;
+}
 
 /// Карточка товара в корзине.
 class CartItemTile extends StatelessWidget {
@@ -79,10 +93,10 @@ class CartItemTile extends StatelessWidget {
                   overflow: TextOverflow.ellipsis,
                   style: AppTypography.productName(),
                 ),
-                if (item.selectedSizeAsDouble != null) ...[
+                if (_cartItemSizeLabel(item) != null) ...[
                   const SizedBox(height: 4),
                   Text(
-                    'Размер: ${formatSizeLabel(item.selectedSizeAsDouble!)}',
+                    'Размер: ${_cartItemSizeLabel(item)!}',
                     style: AppTypography.productMeta(),
                   ),
                 ],

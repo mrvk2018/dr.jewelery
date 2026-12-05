@@ -11,6 +11,7 @@ import '../../../../shared/providers/favorites_scope.dart';
 import '../../../../shared/widgets/out_of_stock_plaque.dart';
 import '../../../../shared/widgets/product_image.dart';
 import '../../../product/presentation/pages/product_detail_screen.dart';
+import '../../../../core/utils/product_size_utils.dart';
 import '../../../product/presentation/widgets/product_size_selector.dart';
 
 /// Карточка товара для сетки рекомендаций на главном экране.
@@ -35,8 +36,12 @@ class ProductCard extends StatefulWidget {
 class _ProductCardState extends State<ProductCard> {
   String? _sizeWeightLabel(BuildContext context, ProductItem product) {
     final parts = <String>[];
-    if (product.availableSizes.isNotEmpty) {
-      parts.add(product.availableSizes.first.toString());
+    final sizeLabel = productSizeDisplayLabel(
+      sizeText: product.sizeText,
+      availableSizes: product.availableSizes,
+    );
+    if (sizeLabel.isNotEmpty) {
+      parts.add(sizeLabel);
     }
     final grams = product.weightGrams;
     if (grams != null) {

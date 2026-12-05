@@ -222,7 +222,7 @@ const DELETE_CHUNK_SIZE = 500;
 /** Поля products для зеркальной сверки MSSQL ↔ Supabase. */
 const MIRROR_PRODUCT_COLUMNS =
   'id, sku, stock_quantity, status, product_status, manual_return_lock, name, description, metal, metal_type, sale_price, old_price, ' +
-  'discount_percent, category, insert, gem_inserts, icon_index, available_sizes, warehouse_attributes, ' +
+  'discount_percent, category, insert, gem_inserts, icon_index, available_sizes, size_value, size_text, warehouse_attributes, ' +
   'weight_grams, image_url, images, store_location, manufacturer';
 
 const MIRROR_SCALAR_KEYS = [
@@ -447,6 +447,18 @@ function preserveAdminEditedInsert(scalars, existing) {
   if (curated.toLowerCase() === mssqlStones.toLowerCase()) return scalars;
   const out = { ...scalars };
   out.insert = supInsert || curated;
+  return out;
+}
+
+/** Не затирать size_text / диапазон, заданный вручную в админке. */
+function preserveAdminEditedSize(scalars, existing) {
+  if (!existing) return scalars;
+  const sizeText = String(existing.size_text ?? '').trim();
+  if (!sizeText) return scalars;
+  const out = { ...scalars };
+  out.size_text = existing.size_text;
+  out.size_value = existing.size_value;
+  out.available_sizes = existing.available_sizes;
   return out;
 }
 
@@ -1185,6 +1197,7 @@ async function syncProducts(supabase, pool, allInStockRows, rowsToProcess) {
       const existing = supabaseById.get(id);
       scalars = preserveManualReturnScalars(scalars, existing);
       scalars = preserveAdminEditedInsert(scalars, existing);
+      scalars = preserveAdminEditedSize(scalars, existing);
       scalars = applyManufacturerIfEmpty(scalars, row, existing);
       const isNew = !existing;
       const manufacturerBackfill =

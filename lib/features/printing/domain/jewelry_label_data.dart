@@ -101,8 +101,11 @@ class JewelryLabelData {
     final weightRaw = map['weight_grams'];
     final weightLine = _formatWeightLine(weightRaw);
 
+    final sizeTextRaw = map['size_text']?.toString().trim();
     final sizeNum = productDisplaySizeFromRow(map);
-    final sizeLine = sizeNum > 0 ? _formatNum(sizeNum) : '';
+    final sizeLine = (sizeTextRaw != null && sizeTextRaw.isNotEmpty)
+        ? sizeTextRaw
+        : (sizeNum > 0 ? _formatNum(sizeNum) : '');
 
     final showroomPrice = productShowroomListPriceKrw(map);
 

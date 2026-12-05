@@ -25,6 +25,7 @@ class ProductItem {
     required this.insert,
     this.iconIndex = 0,
     this.availableSizes = const [],
+    this.sizeText,
     this.imageUrl,
     this.images = const [],
     this.weightGrams,
@@ -48,6 +49,8 @@ class ProductItem {
   final String insert;
   final int iconIndex;
   final List<double> availableSizes;
+  /// Подпись диапазона (18-20) с админки / Supabase `size_text`.
+  final String? sizeText;
   /// Публичный URL главного фото (legacy / первый кадр из [images]).
   final String? imageUrl;
   /// До 4 публичных URL фото в Supabase Storage (колонка `images` text[]).
@@ -86,6 +89,7 @@ class ProductItem {
         'insert': insert,
         'iconIndex': iconIndex,
         'availableSizes': availableSizes,
+        if (sizeText != null && sizeText!.trim().isNotEmpty) 'sizeText': sizeText,
         if (imageUrl != null) 'imageUrl': imageUrl,
         if (images.isNotEmpty) 'images': images,
         if (weightGrams != null) 'weightGrams': weightGrams,
@@ -176,6 +180,9 @@ class ProductItem {
           .map((size) => double.tryParse(size.toString()) ?? 0.0)
           .where((size) => size > 0.0)
           .toList(),
+      sizeText: json['sizeText']?.toString().trim().isNotEmpty == true
+          ? json['sizeText'].toString().trim()
+          : json['size_text']?.toString().trim(),
       imageUrl: imageUrl,
       images: images,
       weightGrams: (json['weightGrams'] as num?)?.toDouble() ??
@@ -207,6 +214,7 @@ class ProductItem {
     String? insert,
     int? iconIndex,
     List<double>? availableSizes,
+    String? sizeText,
     String? imageUrl,
     List<String>? images,
     double? weightGrams,
@@ -226,6 +234,7 @@ class ProductItem {
       insert: insert ?? this.insert,
       iconIndex: iconIndex ?? this.iconIndex,
       availableSizes: availableSizes ?? this.availableSizes,
+      sizeText: sizeText ?? this.sizeText,
       imageUrl: imageUrl ?? this.imageUrl,
       images: images ?? this.images,
       weightGrams: weightGrams ?? this.weightGrams,

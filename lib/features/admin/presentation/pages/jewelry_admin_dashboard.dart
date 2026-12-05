@@ -209,7 +209,7 @@ class JewelryAdminDashboardState extends State<JewelryAdminDashboard> {
     return (row['weight_grams'] as num?)?.toDouble() ?? 0;
   }
 
-  double _size(Map<String, dynamic> row) => productDisplaySizeFromRow(row);
+  String _sizeLabel(Map<String, dynamic> row) => productSizeLabelFromRow(row);
 
   List<String?> _gallerySlots(Map<String, dynamic> row) =>
       productGallerySlotsFromRow(row);
@@ -1015,7 +1015,7 @@ class JewelryAdminDashboardState extends State<JewelryAdminDashboard> {
                         insertLabel: adminProductInsertLabel,
                         productName: extractStoredProductName,
                         weight: _weight,
-                        size: _size,
+                        sizeLabel: _sizeLabel,
                         thumbnailUrl: _thumbnailUrlForRow,
                         statusLabel: _catalogStatus,
                       ),
@@ -1081,7 +1081,7 @@ class JewelryAdminDashboardState extends State<JewelryAdminDashboard> {
                           productName: extractStoredProductName,
                           salePriceLabel: adminShowroomSalePriceLabel,
                           weight: _weight,
-                          size: _size,
+                          sizeLabel: _sizeLabel,
                           thumbnailUrl: _thumbnailUrlForRow,
                         ),
                       ),
@@ -1103,7 +1103,7 @@ class JewelryAdminDashboardState extends State<JewelryAdminDashboard> {
                         productName: extractStoredProductName,
                         salePriceLabel: adminShowroomSalePriceLabel,
                         weight: _weight,
-                        size: _size,
+                        sizeLabel: _sizeLabel,
                         thumbnailUrl: _thumbnailUrlForRow,
                       ),
                     ),
@@ -1340,7 +1340,7 @@ class _ProductTablePanel extends StatefulWidget {
     required this.productName,
     required this.salePriceLabel,
     required this.weight,
-    required this.size,
+    required this.sizeLabel,
     required this.thumbnailUrl,
   });
 
@@ -1354,7 +1354,7 @@ class _ProductTablePanel extends StatefulWidget {
   final String Function(Map<String, dynamic>) productName;
   final String Function(Map<String, dynamic>) salePriceLabel;
   final double Function(Map<String, dynamic>) weight;
-  final double Function(Map<String, dynamic>) size;
+  final String Function(Map<String, dynamic>) sizeLabel;
   final String? Function(Map<String, dynamic>) thumbnailUrl;
 
   @override
@@ -1557,7 +1557,7 @@ class _ProductTablePanelState extends State<_ProductTablePanel> {
                                           widths[4],
                                         ),
                                         _dataCell(
-                                          widget.size(row).toStringAsFixed(2),
+                                          widget.sizeLabel(row),
                                           widths[5],
                                         ),
                                         _dataCell(
@@ -1620,7 +1620,7 @@ class _ProductMobileListPanel extends StatelessWidget {
     required this.insertLabel,
     required this.productName,
     required this.weight,
-    required this.size,
+    required this.sizeLabel,
     required this.thumbnailUrl,
     required this.statusLabel,
   });
@@ -1634,7 +1634,7 @@ class _ProductMobileListPanel extends StatelessWidget {
   final String Function(Map<String, dynamic>) insertLabel;
   final String Function(Map<String, dynamic>) productName;
   final double Function(Map<String, dynamic>) weight;
-  final double Function(Map<String, dynamic>) size;
+  final String Function(Map<String, dynamic>) sizeLabel;
   final String? Function(Map<String, dynamic>) thumbnailUrl;
   final String Function(Map<String, dynamic>) statusLabel;
 
@@ -1659,7 +1659,7 @@ class _ProductMobileListPanel extends StatelessWidget {
     required String Function(Map<String, dynamic>) insertLabel,
     required String Function(Map<String, dynamic>) productName,
     required double Function(Map<String, dynamic>) weight,
-    required double Function(Map<String, dynamic>) size,
+    required String Function(Map<String, dynamic>) sizeLabel,
     required String? Function(Map<String, dynamic>) thumbnailUrl,
     required String Function(Map<String, dynamic>) statusLabel,
   }) {
@@ -1673,7 +1673,7 @@ class _ProductMobileListPanel extends StatelessWidget {
       insertLabel: insertLabel,
       productName: productName,
       weight: weight,
-      size: size,
+      sizeLabel: sizeLabel,
       thumbnailUrl: thumbnailUrl,
       statusLabel: statusLabel,
     );
@@ -1759,7 +1759,7 @@ class _ProductMobileListPanel extends StatelessWidget {
                     ),
                     const SizedBox(height: 4),
                     Text(
-                      '${weight(row).toStringAsFixed(2)} г · размер ${size(row).toStringAsFixed(2)}',
+                      '${weight(row).toStringAsFixed(2)} г · размер ${sizeLabel(row)}',
                       style: AppTypography.productMeta().copyWith(fontSize: 12),
                     ),
                     const SizedBox(height: 4),
@@ -1853,7 +1853,7 @@ Widget debugShowroomProductTable(List<Map<String, dynamic>> products) {
     productName: (row) => cell(row, 'name'),
     salePriceLabel: adminShowroomSalePriceLabel,
     weight: (_) => 3.25,
-    size: (_) => 16.5,
+    sizeLabel: (_) => '16.5',
     thumbnailUrl: (row) => row['thumb'] as String?,
   );
 }
@@ -2958,9 +2958,7 @@ class _ManualProductDialogState extends State<_ManualProductDialog> {
 
     _skuController.text = edit['sku']?.toString().trim() ?? '';
     _weightController.text = _formatNumField(edit['weight_grams']);
-    final editSize = productDisplaySizeFromRow(edit);
-    _sizeController.text =
-        editSize > 0 ? _formatNumField(editSize) : '';
+    _sizeController.text = productSizeEditInitialText(edit);
     final parsed = parseGemInsertsFromProductField(
       edit['gem_inserts'] ?? edit['insert'],
     );
@@ -3544,7 +3542,8 @@ class _ManualProductDialogState extends State<_ManualProductDialog> {
 
     setState(() => _saving = true);
     try {
-      final size = double.tryParse(_sizeController.text.replaceAll(',', '.'));
+      final sizeFields =
+          productSizeDbFieldsFromInput(_sizeController.text.trim());
       final notes = _notesController.text.trim();
       final manufacturer = _resolvedManufacturer;
 
@@ -3567,7 +3566,7 @@ class _ManualProductDialogState extends State<_ManualProductDialog> {
           'insert': formatAdminGemInsertsForSave(_selectedCatalogGems),
           'gem_inserts': formatAdminGemInsertsForSave(_selectedCatalogGems),
           'weight_grams': weight,
-          ...productSizeDbFieldsFromInput(size),
+          ...sizeFields,
           'notes': notes,
           'manufacturer': manufacturer,
           'sale_price': price,
@@ -3600,7 +3599,7 @@ class _ManualProductDialogState extends State<_ManualProductDialog> {
               metalType: _resolvedMetalType,
               weightGrams: weight,
               price: price,
-              sizeValue: size,
+              sizeInput: _sizeController.text.trim(),
               gemInserts: formatAdminGemInsertsForSave(_selectedCatalogGems),
               notes: notes,
               manufacturer: manufacturer,
@@ -3619,7 +3618,7 @@ class _ManualProductDialogState extends State<_ManualProductDialog> {
               metalType: _resolvedMetalType,
               weightGrams: weight,
               price: price,
-              sizeValue: size,
+              sizeInput: _sizeController.text.trim(),
               gemInserts: formatAdminGemInsertsForSave(_selectedCatalogGems),
               notes: notes,
               isDraft: asDraft,
@@ -3976,9 +3975,10 @@ class _ManualProductDialogState extends State<_ManualProductDialog> {
               const SizedBox(height: 8),
               TextField(
                 controller: _sizeController,
-                keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                keyboardType: TextInputType.text,
                 decoration: const InputDecoration(
                   labelText: 'Размер',
+                  hintText: '17.5 или 18-20 / 18/20',
                   border: OutlineInputBorder(),
                 ),
               ),

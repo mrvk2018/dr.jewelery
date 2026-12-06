@@ -5,6 +5,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'app.dart';
 import 'core/constants/supabase_config.dart';
+import 'core/services/app_update_service.dart';
 import 'core/services/payment_service.dart';
 
 Future<void> main() async {
@@ -28,4 +29,8 @@ Future<void> main() async {
   PaymentService.configure();
 
   runApp(const JewelrySunlightApp());
+
+  WidgetsBinding.instance.addPostFrameCallback((_) {
+    AppUpdateService.checkForAndroidUpdate();
+  });
 }

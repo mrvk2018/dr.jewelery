@@ -978,6 +978,8 @@ class JewelryAdminDashboardState extends State<JewelryAdminDashboard> {
                               showSellerQuickActions: widget.sellerStaffMode,
                               activeReservationCount: _activeReservationCount,
                               pendingDraftCount: _pendingDraftCount,
+                              posCartCount: _posCart.lineCount,
+                              onOpenPosQrScanner: _openPosQrScanner,
                               warehouseOpsCollapsible: true,
                               onOpenDraft: _openDraftIntake,
                               onOpenScrap: widget.sellerStaffMode
@@ -1043,6 +1045,8 @@ class JewelryAdminDashboardState extends State<JewelryAdminDashboard> {
                     showSellerQuickActions: widget.sellerStaffMode,
                     activeReservationCount: _activeReservationCount,
                     pendingDraftCount: _pendingDraftCount,
+                    posCartCount: _posCart.lineCount,
+                    onOpenPosQrScanner: _openPosQrScanner,
                     onOpenDraft: _openDraftIntake,
                     onOpenScrap: widget.sellerStaffMode
                         ? _openSellerScrapIntake
@@ -1155,6 +1159,8 @@ class _TopControlBar extends StatefulWidget {
     required this.showSellerQuickActions,
     required this.activeReservationCount,
     required this.pendingDraftCount,
+    required this.posCartCount,
+    required this.onOpenPosQrScanner,
     this.warehouseOpsCollapsible = false,
     required this.onOpenDraft,
     required this.onOpenScrap,
@@ -1168,6 +1174,8 @@ class _TopControlBar extends StatefulWidget {
   final bool showSellerQuickActions;
   final int activeReservationCount;
   final int pendingDraftCount;
+  final int posCartCount;
+  final VoidCallback onOpenPosQrScanner;
   final bool warehouseOpsCollapsible;
   final VoidCallback onOpenDraft;
   final VoidCallback onOpenScrap;
@@ -1195,6 +1203,28 @@ class _TopControlBarState extends State<_TopControlBar> {
 
   @override
   Widget build(BuildContext context) {
+    final posScanButton = SizedBox(
+      width: double.infinity,
+      child: FilledButton.icon(
+        onPressed: widget.onOpenPosQrScanner,
+        style: FilledButton.styleFrom(
+          backgroundColor: const Color(0xFF1B5E20),
+          foregroundColor: Colors.white,
+          padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 16),
+          textStyle: const TextStyle(
+            fontSize: 15,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+        icon: const Icon(Icons.qr_code_scanner, size: 26),
+        label: Text(
+          widget.posCartCount > 0
+              ? 'Сканер POS · в корзине ${widget.posCartCount}'
+              : 'Сканер POS — пикнуть бирку в корзину',
+        ),
+      ),
+    );
+
     final buttons = <Widget>[
       if (widget.isSuperAdmin) ...[
         AdminQuickActionOutlinedButton(
@@ -1263,11 +1293,18 @@ class _TopControlBarState extends State<_TopControlBar> {
         ),
     ];
 
-    final wrap = Wrap(
-      spacing: 8,
-      runSpacing: 8,
-      crossAxisAlignment: WrapCrossAlignment.center,
-      children: buttons,
+    final wrap = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        posScanButton,
+        const SizedBox(height: 10),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: buttons,
+        ),
+      ],
     );
 
     return Card(
@@ -2459,11 +2496,14 @@ class _BottomActionBar extends StatelessWidget {
           ),
         ),
       ),
-      OutlinedButton.icon(
+      FilledButton.icon(
         onPressed: onOpenPosQrScanner,
-        style: _barBtnStyle,
-        icon: const Icon(Icons.qr_code_scanner, size: 16),
-        label: const Text('QR POS'),
+        style: _barBtnStyle.copyWith(
+          backgroundColor: const WidgetStatePropertyAll(Color(0xFF1B5E20)),
+          foregroundColor: const WidgetStatePropertyAll(Colors.white),
+        ),
+        icon: const Icon(Icons.qr_code_scanner, size: 18),
+        label: const Text('Сканер POS'),
       ),
       FilledButton.tonalIcon(
         onPressed: hasSelection ? onPrint : null,

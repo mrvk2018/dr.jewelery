@@ -248,6 +248,7 @@ class _InventoryRevisionScreenState extends State<InventoryRevisionScreen>
     await UniversalQrScannerSheet.show(
       context,
       title: 'Ревизия · сканирование',
+      cameraEnabled: false,
       onScan: (payload) => _handleRevisionScan(sessionId, payload),
     );
   }

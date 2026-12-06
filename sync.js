@@ -462,6 +462,16 @@ function preserveAdminEditedSize(scalars, existing) {
   return out;
 }
 
+const WA_ADMIN_EDITED_IMAGES = 'admin_edited_images';
+
+/** Галерея изменена в админке (RPC admin_set_product_gallery_slots). */
+function hasAdminEditedImages(existing) {
+  if (!existing || !existing.warehouse_attributes) return false;
+  const flag = existing.warehouse_attributes[WA_ADMIN_EDITED_IMAGES];
+  if (flag === true) return true;
+  return String(flag || '').toLowerCase() === 'true';
+}
+
 /** DrJaw Items.Manager → products.manufacturer только если в Supabase пусто. */
 function applyManufacturerIfEmpty(scalars, row, existing) {
   const fromMssql = String(row.Manager ?? '').trim();
@@ -563,6 +573,7 @@ function warehouseAttributesForScalarCompare(attrs) {
   delete copy[WA_IMAGE_SLOT_MSSQL_BYTES];
   delete copy[WA_IMAGE_SLOT_STORAGE_BYTES];
   delete copy[WA_IMAGE_FINGERPRINTS_AT];
+  delete copy[WA_ADMIN_EDITED_IMAGES];
   return copy;
 }
 
@@ -591,12 +602,27 @@ function byteSizeArraysEqual(a, b) {
   return true;
 }
 
-function mergeWarehouseImageFingerprints(row, mssqlBytes, storageBytes) {
-  return buildWarehouseAttributes(row, {
+function mergeWarehouseImageFingerprints(row, mssqlBytes, storageBytes, existing = null) {
+  const extra = {
     [WA_IMAGE_SLOT_MSSQL_BYTES]: mssqlBytes,
     [WA_IMAGE_SLOT_STORAGE_BYTES]: storageBytes,
     [WA_IMAGE_FINGERPRINTS_AT]: new Date().toISOString(),
-  });
+  };
+  if (existing && hasAdminEditedImages(existing)) {
+    extra[WA_ADMIN_EDITED_IMAGES] = true;
+    const wa = existing.warehouse_attributes || {};
+    if (Array.isArray(wa[WA_IMAGE_SLOT_MSSQL_BYTES])) {
+      extra[WA_IMAGE_SLOT_MSSQL_BYTES] = wa[WA_IMAGE_SLOT_MSSQL_BYTES];
+    }
+    if (Array.isArray(wa[WA_IMAGE_SLOT_STORAGE_BYTES])) {
+      extra[WA_IMAGE_SLOT_STORAGE_BYTES] = wa[WA_IMAGE_SLOT_STORAGE_BYTES];
+    }
+  }
+  const built = buildWarehouseAttributes(row, extra);
+  if (existing?.warehouse_attributes && typeof existing.warehouse_attributes === 'object') {
+    return { ...existing.warehouse_attributes, ...built };
+  }
+  return built;
 }
 
 function logProgress(processed, total, photosUploaded, skippedProtected) {
@@ -1199,6 +1225,7 @@ async function syncProducts(supabase, pool, allInStockRows, rowsToProcess) {
       scalars = preserveAdminEditedInsert(scalars, existing);
       scalars = preserveAdminEditedSize(scalars, existing);
       scalars = applyManufacturerIfEmpty(scalars, row, existing);
+      const adminImagesLocked = hasAdminEditedImages(existing);
       const isNew = !existing;
       const manufacturerBackfill =
         existing != null &&
@@ -1217,6 +1244,9 @@ async function syncProducts(supabase, pool, allInStockRows, rowsToProcess) {
         const fingerprints = mirrorImageFingerprintsMatch(slots, existing);
         fingerprintMismatch = !fingerprints.match;
         imagesMatch = urlsMatch && fingerprints.match;
+        if (adminImagesLocked) {
+          imagesMatch = true;
+        }
       }
 
       if (!isNew && scalarsMatch && imagesMatch && !manufacturerBackfill) {
@@ -1231,7 +1261,7 @@ async function syncProducts(supabase, pool, allInStockRows, rowsToProcess) {
           existing?.warehouse_attributes,
           WA_IMAGE_SLOT_STORAGE_BYTES,
         ) ?? [0, 0, 0, 0];
-        let needUploadImages = isNew || !imagesMatch;
+        let needUploadImages = (isNew || !imagesMatch) && !adminImagesLocked;
 
         if (needUploadImages) {
           try {
@@ -1284,10 +1314,20 @@ async function syncProducts(supabase, pool, allInStockRows, rowsToProcess) {
             row,
             mssqlByteSizes,
             storageByteSizes,
+            existing,
           ),
         };
 
-        if (imageUrls.length > 0) {
+        if (adminImagesLocked && existing) {
+          if (existing.image_url != null) {
+            payload.image_url = existing.image_url;
+          }
+          if (Array.isArray(existing.images) && existing.images.length > 0) {
+            payload.images = existing.images;
+          } else if (existing.image_url) {
+            payload.images = [existing.image_url];
+          }
+        } else if (imageUrls.length > 0) {
           payload.image_url = imageUrls[0];
           payload.images = imageUrls;
         } else if (needUploadImages && slots) {
@@ -1460,14 +1500,15 @@ function mergePrimaryPhotoIntoImages(primaryUrl, existingImages) {
 async function resyncStalePrimaryPhotos(supabase, pool, { allActive = false } = {}) {
   const rows = await fetchAllProducts(
     supabase,
-    'id, sku, image_url, images, status',
+    'id, sku, image_url, images, status, warehouse_attributes',
     'active',
   );
   console.log(`[photo0] active products (full fetch): ${rows.length}`);
 
-  const candidates = rows.filter((p) =>
-    allActive ? true : needsPrimaryPhotoResync(p),
-  );
+  const candidates = rows.filter((p) => {
+    if (hasAdminEditedImages(p)) return false;
+    return allActive ? true : needsPrimaryPhotoResync(p);
+  });
   const skuToProductIds = new Map();
   for (const p of candidates) {
     const sku = String(p.sku || '').trim();

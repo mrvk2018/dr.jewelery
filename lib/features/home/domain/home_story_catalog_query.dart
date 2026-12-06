@@ -1,3 +1,5 @@
+import '../../catalog/domain/models/catalog_constants.dart';
+
 /// Параметры серверного запроса подборки «Истории» на главной.
 class HomeStoryCatalogQuery {
   const HomeStoryCatalogQuery({
@@ -24,7 +26,14 @@ class HomeStoryCatalogQuery {
         return const HomeStoryCatalogQuery(minDiscountPercent: 1);
       case 'rings':
         return const HomeStoryCatalogQuery(
-          categoryIlikePatterns: ['%Кольц%'],
+          categories: [CatalogCategories.rings],
+          categoryIlikePatterns: [
+            '%Кольц%',
+            '%Обручальное%',
+            '%Спаси и сохрани%',
+            '%Печатк%',
+            '%Перстен%',
+          ],
         );
       case 'new':
         return const HomeStoryCatalogQuery(orderIdDescending: true);

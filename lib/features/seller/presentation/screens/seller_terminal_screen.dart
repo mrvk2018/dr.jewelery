@@ -4,13 +4,15 @@ import '../../../../core/services/database_service.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_typography.dart';
 import '../../../../core/utils/won_format.dart';
-import '../../../../core/widgets/krw_text.dart';
+import '../../../admin/application/pos_cart_controller.dart';
 import '../../../admin/presentation/screens/scrap_metal_intake_screen.dart';
+import '../../../admin/presentation/widgets/admin_pos_cart_sheet.dart';
+import '../../../admin/presentation/widgets/pos_qr_scanner_sheet.dart';
 import '../../../printing/presentation/widgets/product_return_dialog.dart';
+import '../../../../core/utils/store_location_utils.dart';
+import '../../../../widgets/universal_qr_scanner_sheet.dart';
 import '../../application/seller_terminal_service.dart';
 import '../../data/seller_token_store.dart';
-import '../../domain/seller_pos_pricing.dart';
-import '../widgets/seller_qr_scanner.dart';
 
 enum SellerSubMode { hub, pos, transferOut, transferIn }
 
@@ -31,8 +33,7 @@ class _SellerTerminalScreenState extends State<SellerTerminalScreen> {
   String? _activeShiftId;
   bool _busy = false;
 
-  Map<String, dynamic>? _posProduct;
-  int _discountPercent = 0;
+  final PosCartController _posCart = PosCartController();
 
   String _transferTo = 'ANS';
   final List<Map<String, dynamic>> _scannedOutItems = [];
@@ -52,7 +53,54 @@ class _SellerTerminalScreenState extends State<SellerTerminalScreen> {
   @override
   void dispose() {
     _bindController.dispose();
+    _posCart.dispose();
     super.dispose();
+  }
+
+  Future<void> _openHidScannerSheet({
+    required String title,
+    required Future<void> Function(String payload) onScan,
+  }) {
+    return UniversalQrScannerSheet.show(
+      context,
+      title: title,
+      cameraEnabled: false,
+      onScan: onScan,
+    );
+  }
+
+  Future<void> _openTerminalPosScanner() async {
+    final service = _service;
+    if (service == null) return;
+    await PosQrScannerSheet.open(
+      context: context,
+      cart: _posCart,
+      database: service.database,
+      staffStoreCode: StoreLocationCode.icn,
+    );
+  }
+
+  Future<void> _openTerminalPosCart() async {
+    final service = _service;
+    if (service == null) return;
+    final code = service.sellerCode ?? '';
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (context) => AdminPosCartSheet(
+        cart: _posCart,
+        database: service.database,
+        lockSellerSelection: true,
+        presetSellerPromoCode: code,
+        presetSellerName: code,
+        onOpenQrScanner: _openTerminalPosScanner,
+        onArchived: () async {
+          _posCart.clearCart();
+          if (mounted) setState(() {});
+        },
+      ),
+    );
   }
 
   Future<void> _bootstrap() async {
@@ -80,7 +128,7 @@ class _SellerTerminalScreenState extends State<SellerTerminalScreen> {
         _accessRevoked = true;
         _activeShiftId = null;
         _mode = SellerSubMode.hub;
-        _posProduct = null;
+        _posCart.clearCart();
         _scannedOutItems.clear();
         _inboundTransfers = const [];
         _matchedInboundQr.clear();
@@ -185,7 +233,7 @@ class _SellerTerminalScreenState extends State<SellerTerminalScreen> {
       setState(() {
         _activeShiftId = null;
         _mode = SellerSubMode.hub;
-        _posProduct = null;
+        _posCart.clearCart();
         _scannedOutItems.clear();
         _matchedInboundQr.clear();
       });
@@ -200,7 +248,6 @@ class _SellerTerminalScreenState extends State<SellerTerminalScreen> {
   void _goHub() {
     setState(() {
       _mode = SellerSubMode.hub;
-      _posProduct = null;
     });
   }
 
@@ -217,35 +264,6 @@ class _SellerTerminalScreenState extends State<SellerTerminalScreen> {
       if (!mounted) return;
       _checkRevoked(service);
       setState(() => _inboundTransfers = rows);
-    } finally {
-      if (mounted) setState(() => _busy = false);
-    }
-  }
-
-  Future<void> _onPosQr(String payload) async {
-    final service = _service;
-    if (service == null) return;
-    setState(() => _busy = true);
-    try {
-      final product = await service.loadProductByQr(payload);
-      if (!mounted) return;
-      _checkRevoked(service);
-      if (_accessRevoked) return;
-      if (product == null) {
-        _snack('Товар не найден по QR', error: true);
-        return;
-      }
-      final status = product['status']?.toString().trim();
-      if (status == 'in_transfer') {
-        _snack('Товар в трансфере и недоступен для продажи', error: true);
-        return;
-      }
-      setState(() {
-        _posProduct = product;
-        _discountPercent = 0;
-      });
-    } catch (error) {
-      _snack('Загрузка: $error', error: true);
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -306,50 +324,6 @@ class _SellerTerminalScreenState extends State<SellerTerminalScreen> {
     }
   }
 
-  SellerPosPricing get _quote {
-    final product = _posProduct;
-    if (product == null) {
-      return SellerPosPricing.quote(basePriceKrw: 0, discountPercent: 0);
-    }
-    return SellerPosPricing.quote(
-      basePriceKrw: SellerTerminalService.readBasePriceKrw(product),
-      discountPercent: _discountPercent,
-    );
-  }
-
-  Future<void> _confirmSale() async {
-    final service = _service;
-    final product = _posProduct;
-    if (service == null || product == null) {
-      _snack('Сначала отсканируйте товар', error: true);
-      return;
-    }
-    final qr = product['qr_code_payload']?.toString() ?? '';
-    if (qr.isEmpty) {
-      _snack('Нет qr_code_payload', error: true);
-      return;
-    }
-    setState(() => _busy = true);
-    try {
-      final result = await service.confirmSale(
-        qrPayload: qr,
-        basePriceKrw: SellerTerminalService.readBasePriceKrw(product),
-        discountPercent: _discountPercent,
-      );
-      if (!mounted) return;
-      _checkRevoked(service);
-      if (_accessRevoked) return;
-      if (result['ok'] != true) {
-        _snack('Продажа: ${result['error'] ?? result}', error: true);
-        return;
-      }
-      _snack('Продажа · ${formatWon(_quote.totalKrw)}');
-      setState(() => _posProduct = null);
-    } finally {
-      if (mounted) setState(() => _busy = false);
-    }
-  }
-
   Future<void> _confirmTransferOutBatch() async {
     final service = _service;
     if (service == null || _scannedOutItems.isEmpty) return;
@@ -357,10 +331,12 @@ class _SellerTerminalScreenState extends State<SellerTerminalScreen> {
     var okCount = 0;
     try {
       for (final item in _scannedOutItems) {
-        final qr = item['qr_code_payload']?.toString() ?? '';
-        if (qr.isEmpty) continue;
+        final qr = item['qr_code_payload']?.toString().trim() ?? '';
+        final id = item['id']?.toString().trim() ?? '';
+        final payload = qr.isNotEmpty ? qr : id;
+        if (payload.isEmpty) continue;
         final result = await service.sendTransfer(
-          qrPayload: qr,
+          qrPayload: payload,
           toLocation: _transferTo,
         );
         if (!mounted) return;
@@ -498,13 +474,10 @@ class _SellerTerminalScreenState extends State<SellerTerminalScreen> {
           SellerSubMode.pos => _PosScreen(
               sellerCode: service.sellerCode!,
               busy: _busy,
-              product: _posProduct,
-              quote: _quote,
-              discountPercent: _discountPercent,
+              cart: _posCart,
               onBack: _goHub,
-              onQr: _onPosQr,
-              onDiscountChanged: (v) => setState(() => _discountPercent = v),
-              onConfirmSale: _confirmSale,
+              onOpenScanner: _openTerminalPosScanner,
+              onOpenCart: _openTerminalPosCart,
               onOpenReturn: () => ProductReturnDialog.show(
                 context,
                 database: service.database,
@@ -516,7 +489,10 @@ class _SellerTerminalScreenState extends State<SellerTerminalScreen> {
               items: _scannedOutItems,
               onBack: _goHub,
               onDestinationChanged: (v) => setState(() => _transferTo = v),
-              onQr: _onTransferOutQr,
+              onOpenScanner: () => _openHidScannerSheet(
+                title: 'Отправка · сканирование',
+                onScan: _onTransferOutQr,
+              ),
               onRemoveAt: (index) =>
                   setState(() => _scannedOutItems.removeAt(index)),
               onConfirmBatch: _confirmTransferOutBatch,
@@ -532,7 +508,10 @@ class _SellerTerminalScreenState extends State<SellerTerminalScreen> {
                 setState(() => _receiveStore = store);
                 await _enterTransferIn();
               },
-              onQr: _onTransferInQr,
+              onOpenScanner: () => _openHidScannerSheet(
+                title: 'Приёмка · сканирование',
+                onScan: _onTransferInQr,
+              ),
               onConfirmBatch: _confirmTransferInBatch,
             ),
         },
@@ -833,25 +812,19 @@ class _PosScreen extends StatelessWidget {
   const _PosScreen({
     required this.sellerCode,
     required this.busy,
-    required this.product,
-    required this.quote,
-    required this.discountPercent,
+    required this.cart,
     required this.onBack,
-    required this.onQr,
-    required this.onDiscountChanged,
-    required this.onConfirmSale,
+    required this.onOpenScanner,
+    required this.onOpenCart,
     required this.onOpenReturn,
   });
 
   final String sellerCode;
   final bool busy;
-  final Map<String, dynamic>? product;
-  final SellerPosPricing quote;
-  final int discountPercent;
+  final PosCartController cart;
   final VoidCallback onBack;
-  final ValueChanged<String> onQr;
-  final ValueChanged<int> onDiscountChanged;
-  final VoidCallback onConfirmSale;
+  final VoidCallback onOpenScanner;
+  final VoidCallback onOpenCart;
   final VoidCallback onOpenReturn;
 
   @override
@@ -871,50 +844,73 @@ class _PosScreen extends StatelessWidget {
           ),
         ],
       ),
-      body: Stack(
-        children: [
-          SingleChildScrollView(
-            padding: const EdgeInsets.all(12),
-            child: Column(
+      body: Padding(
+        padding: const EdgeInsets.all(16),
+        child: ListenableBuilder(
+          listenable: cart,
+          builder: (context, _) {
+            final lines = cart.items;
+            return Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                SellerQrScanner(onDetected: onQr),
-                const SizedBox(height: 12),
-                if (product != null)
-                  _ProductCard(
-                    product: product!,
-                    discountPercent: discountPercent,
-                    onDiscountChanged: onDiscountChanged,
-                    quote: quote,
+                FilledButton.icon(
+                  onPressed: busy ? null : onOpenScanner,
+                  style: FilledButton.styleFrom(
+                    backgroundColor: const Color(0xFF1B5E20),
+                    foregroundColor: Colors.white,
+                    padding: const EdgeInsets.symmetric(vertical: 16),
                   ),
-                const SizedBox(height: 80),
-              ],
-            ),
-          ),
-          if (product != null)
-            Align(
-              alignment: Alignment.bottomCenter,
-              child: SafeArea(
-                child: Padding(
-                  padding: const EdgeInsets.all(12),
-                  child: SizedBox(
-                    width: double.infinity,
-                    child: FilledButton(
-                      onPressed: busy ? null : onConfirmSale,
-                      style: FilledButton.styleFrom(
-                        backgroundColor: AppColors.accent,
-                        padding: const EdgeInsets.symmetric(vertical: 16),
-                      ),
-                      child: Text(
-                        'Подтвердить продажу · ${formatWon(quote.totalKrw)}',
-                        style: const TextStyle(fontWeight: FontWeight.w700),
-                      ),
+                  icon: const Icon(Icons.qr_code_scanner, size: 28),
+                  label: const Text(
+                    'Сканер POS — пикнуть бирку',
+                    style: TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w700,
                     ),
                   ),
                 ),
-              ),
-            ),
-        ],
+                const SizedBox(height: 12),
+                OutlinedButton.icon(
+                  onPressed: busy || lines.isEmpty ? null : onOpenCart,
+                  icon: const Icon(Icons.shopping_cart_checkout_outlined),
+                  label: Text(
+                    lines.isEmpty
+                        ? 'POS-корзина пуста'
+                        : 'Оформить продажу (${lines.length})',
+                  ),
+                ),
+                const SizedBox(height: 16),
+                Text(
+                  'В корзине',
+                  style: AppTypography.heading(fontSize: 15),
+                ),
+                const SizedBox(height: 8),
+                Expanded(
+                  child: lines.isEmpty
+                      ? Text(
+                          'Откройте сканер и пикайте бирки подряд.',
+                          style: AppTypography.productMeta(),
+                        )
+                      : ListView.separated(
+                          itemCount: lines.length,
+                          separatorBuilder: (_, __) =>
+                              const Divider(height: 12),
+                          itemBuilder: (context, index) {
+                            final line = lines[index];
+                            return ListTile(
+                              contentPadding: EdgeInsets.zero,
+                              title: Text(line.product.sku),
+                              subtitle: Text(
+                                formatWon(line.finalPriceKrw),
+                              ),
+                            );
+                          },
+                        ),
+                ),
+              ],
+            );
+          },
+        ),
       ),
     );
   }
@@ -927,7 +923,7 @@ class _TransferOutScreen extends StatelessWidget {
     required this.items,
     required this.onBack,
     required this.onDestinationChanged,
-    required this.onQr,
+    required this.onOpenScanner,
     required this.onRemoveAt,
     required this.onConfirmBatch,
   });
@@ -937,7 +933,7 @@ class _TransferOutScreen extends StatelessWidget {
   final List<Map<String, dynamic>> items;
   final VoidCallback onBack;
   final ValueChanged<String> onDestinationChanged;
-  final ValueChanged<String> onQr;
+  final VoidCallback onOpenScanner;
   final ValueChanged<int> onRemoveAt;
   final VoidCallback onConfirmBatch;
 
@@ -968,10 +964,20 @@ class _TransferOutScreen extends StatelessWidget {
               onChanged: busy ? null : (v) => onDestinationChanged(v ?? transferTo),
             ),
           ),
-          SizedBox(
-            height: 160,
-            child: SellerQrScanner(onDetected: onQr),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12),
+            child: FilledButton.icon(
+              onPressed: busy ? null : onOpenScanner,
+              style: FilledButton.styleFrom(
+                backgroundColor: const Color(0xFF1B5E20),
+                foregroundColor: Colors.white,
+                padding: const EdgeInsets.symmetric(vertical: 14),
+              ),
+              icon: const Icon(Icons.qr_code_scanner),
+              label: const Text('Сканер USB/BT — в накладную'),
+            ),
           ),
+          const SizedBox(height: 8),
           Expanded(
             child: items.isEmpty
                 ? Center(
@@ -1029,7 +1035,7 @@ class _TransferInScreen extends StatelessWidget {
     required this.matchedCount,
     required this.onBack,
     required this.onStoreChanged,
-    required this.onQr,
+    required this.onOpenScanner,
     required this.onConfirmBatch,
   });
 
@@ -1040,7 +1046,7 @@ class _TransferInScreen extends StatelessWidget {
   final int matchedCount;
   final VoidCallback onBack;
   final ValueChanged<String> onStoreChanged;
-  final ValueChanged<String> onQr;
+  final VoidCallback onOpenScanner;
   final VoidCallback onConfirmBatch;
 
   @override
@@ -1078,10 +1084,20 @@ class _TransferInScreen extends StatelessWidget {
               style: AppTypography.heading(fontSize: 16),
             ),
           ),
-          SizedBox(
-            height: 120,
-            child: SellerQrScanner(onDetected: onQr),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12),
+            child: FilledButton.icon(
+              onPressed: busy ? null : onOpenScanner,
+              style: FilledButton.styleFrom(
+                backgroundColor: const Color(0xFF1B5E20),
+                foregroundColor: Colors.white,
+                padding: const EdgeInsets.symmetric(vertical: 14),
+              ),
+              icon: const Icon(Icons.qr_code_scanner),
+              label: const Text('Сканер USB/BT — приёмка'),
+            ),
           ),
+          const SizedBox(height: 8),
           Expanded(
             child: inbound.isEmpty
                 ? Center(
@@ -1122,100 +1138,6 @@ class _TransferInScreen extends StatelessWidget {
             ),
           ),
         ],
-      ),
-    );
-  }
-}
-
-Widget _posPriceLine(String label, int amount, {TextStyle? style}) {
-  final labelStyle = style ?? AppTypography.productMeta();
-  final valueStyle = style ?? AppTypography.productMeta();
-  return Padding(
-    padding: const EdgeInsets.only(bottom: 4),
-    child: Text.rich(
-      TextSpan(
-        style: labelStyle,
-        children: [
-          TextSpan(text: '$label '),
-          ...buildKrwAmountSpans(
-            amount: amount,
-            baseStyle: valueStyle,
-            digitStyle: valueStyle,
-          ),
-        ],
-      ),
-    ),
-  );
-}
-
-class _ProductCard extends StatelessWidget {
-  const _ProductCard({
-    required this.product,
-    required this.discountPercent,
-    required this.onDiscountChanged,
-    required this.quote,
-  });
-
-  final Map<String, dynamic> product;
-  final int discountPercent;
-  final ValueChanged<int> onDiscountChanged;
-  final SellerPosPricing quote;
-
-  @override
-  Widget build(BuildContext context) {
-    final base = SellerTerminalService.readBasePriceKrw(product);
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              product['sku']?.toString() ?? '—',
-              style: AppTypography.heading(fontSize: 20),
-            ),
-            const SizedBox(height: 8),
-            Text('Металл: ${product['metal_type'] ?? '—'}'),
-            Text(
-              'Вес: ${(product['weight_grams'] as num?)?.toStringAsFixed(2) ?? '—'} г',
-            ),
-            Text('Вставки: ${product['gem_inserts'] ?? '—'}'),
-            const SizedBox(height: 12),
-            _posPriceLine('Базовая цена:', base),
-            InputDecorator(
-              decoration: const InputDecoration(
-                labelText: 'Скидка',
-                border: OutlineInputBorder(),
-              ),
-              child: DropdownButtonHideUnderline(
-                child: DropdownButton<int>(
-                  isExpanded: true,
-                  value: discountPercent,
-                  items: SellerPosPricing.discountOptions
-                      .map(
-                        (p) => DropdownMenuItem(value: p, child: Text('$p%')),
-                      )
-                      .toList(),
-                  onChanged: (value) {
-                    if (value != null) onDiscountChanged(value);
-                  },
-                ),
-              ),
-            ),
-            const SizedBox(height: 8),
-            _posPriceLine('После скидки:', quote.discountedPriceKrw),
-            _posPriceLine(
-              'Доставка:',
-              quote.deliveryFeeKrw,
-              style: AppTypography.productMeta(),
-            ),
-            _posPriceLine(
-              'Итого:',
-              quote.totalKrw,
-              style: AppTypography.heading(fontSize: 18),
-            ),
-          ],
-        ),
       ),
     );
   }

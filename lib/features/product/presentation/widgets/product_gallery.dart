@@ -1,3 +1,4 @@
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 
 import '../../../../core/theme/app_colors.dart';
@@ -34,11 +35,53 @@ class ProductGallery extends StatefulWidget {
 class _ProductGalleryState extends State<ProductGallery> {
   final PageController _pageController = PageController();
   int _currentPage = 0;
+  List<String> _photoUrls = const [];
+
+  static const int _galleryMemCacheSize = 1080;
+
+  @override
+  void initState() {
+    super.initState();
+    _photoUrls = _galleryPhotoUrls(widget.product);
+  }
+
+  @override
+  void didUpdateWidget(ProductGallery oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.product.id != widget.product.id ||
+        !_samePhotoUrls(oldWidget.product, widget.product)) {
+      _photoUrls = _galleryPhotoUrls(widget.product);
+      if (oldWidget.product.id != widget.product.id) {
+        _currentPage = 0;
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (!mounted || !_pageController.hasClients) return;
+          _pageController.jumpToPage(0);
+        });
+      }
+      _precacheAroundIndex(_currentPage);
+    }
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _precacheAroundIndex(_currentPage);
+  }
 
   @override
   void dispose() {
     _pageController.dispose();
     super.dispose();
+  }
+
+  bool _samePhotoUrls(ProductItem a, ProductItem b) {
+    final left = _galleryPhotoUrls(a);
+    final right = _galleryPhotoUrls(b);
+    if (left.length != right.length) return false;
+    for (var i = 0; i < left.length; i++) {
+      if (left[i] != right[i]) return false;
+    }
+    return true;
   }
 
   List<String> _galleryPhotoUrls(ProductItem product) {
@@ -49,12 +92,28 @@ class _ProductGalleryState extends State<ProductGallery> {
         .toList();
   }
 
+  void _precacheAroundIndex(int index) {
+    if (_photoUrls.isEmpty || !context.mounted) return;
+    for (final i in <int>[index - 1, index, index + 1]) {
+      if (i < 0 || i >= _photoUrls.length) continue;
+      final url = _photoUrls[i];
+      precacheImage(
+        CachedNetworkImageProvider(url, cacheKey: url),
+        context,
+      ).catchError((_) {});
+    }
+  }
+
+  void _onPageChanged(int index) {
+    setState(() => _currentPage = index);
+    _precacheAroundIndex(index);
+  }
+
   @override
   Widget build(BuildContext context) {
-    final photoUrls = _galleryPhotoUrls(widget.product);
-    final hasPhotos = photoUrls.isNotEmpty;
+    final hasPhotos = _photoUrls.isNotEmpty;
     const placeholderPageCount = ProductItem.maxGalleryImages;
-    final pageCount = hasPhotos ? photoUrls.length : placeholderPageCount;
+    final pageCount = hasPhotos ? _photoUrls.length : placeholderPageCount;
 
     return SizedBox(
       height: 360,
@@ -62,8 +121,9 @@ class _ProductGalleryState extends State<ProductGallery> {
         children: [
           PageView.builder(
             controller: _pageController,
+            allowImplicitScrolling: true,
             itemCount: pageCount,
-            onPageChanged: (index) => setState(() => _currentPage = index),
+            onPageChanged: _onPageChanged,
             itemBuilder: (context, index) {
               return Container(
                 margin: const EdgeInsets.symmetric(horizontal: 16),
@@ -76,8 +136,11 @@ class _ProductGalleryState extends State<ProductGallery> {
                 child: hasPhotos
                     ? ProductImage(
                         product: widget.product,
-                        imageUrlOverride: photoUrls[index],
+                        imageUrlOverride: _photoUrls[index],
                         placeholderIconSize: 120,
+                        memCacheWidth: _galleryMemCacheSize,
+                        memCacheHeight: _galleryMemCacheSize,
+                        showLoadingSpinner: false,
                       )
                     : Center(
                         child: Icon(

@@ -12,7 +12,13 @@ List<String> categoryToIlikePatterns(Set<String> categories) {
   for (final category in categories) {
     switch (category) {
       case CatalogCategories.rings:
-        patterns.addAll(['%Кольц%', '%Обручальное%']);
+        patterns.addAll([
+          '%Кольц%',
+          '%Обручальное%',
+          '%Спаси и сохрани%',
+          '%Печатк%',
+          '%Перстен%',
+        ]);
       case CatalogCategories.earrings:
         patterns.addAll([
           '%Серьг%',
@@ -42,6 +48,32 @@ List<String> categoryToIlikePatterns(Set<String> categories) {
     }
   }
   return patterns.toList();
+}
+
+/// ILIKE по `products.category`, если выбран чип «Кольца»: не показывать явные серьги/цепи и т.п.
+const List<String> catalogRingsExclusionCategoryIlikePatterns = [
+  '%Серьг%',
+  '%Подвес%',
+  '%Браслет%',
+  '%Цеп%',
+  '%Гайтан%',
+  '%Час%',
+  '%Кафф%',
+  '%Пуссет%',
+  '%пусет%',
+];
+
+/// `%Кольц%` → `Кольц%` для поиска типа изделия в начале `name->>ru` / `name->>ko`.
+String? categoryIlikePatternToNamePrefix(String pattern) {
+  var core = pattern.trim();
+  if (core.startsWith('%')) {
+    core = core.substring(1);
+  }
+  if (core.endsWith('%')) {
+    core = core.substring(0, core.length - 1);
+  }
+  if (core.isEmpty) return null;
+  return '$core%';
 }
 
 /// ILIKE по `products.metal` — семейство (чип «Золото» / «Серебро» / «Платина»).

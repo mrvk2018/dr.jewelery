@@ -348,12 +348,6 @@ class _AdminPosCartSheetState extends State<AdminPosCartSheet> {
                                 )
                               : const Icon(Icons.refresh, size: 22),
                         ),
-                      if (widget.onOpenQrScanner != null)
-                        IconButton(
-                          tooltip: 'QR POS-сканер',
-                          onPressed: widget.onOpenQrScanner,
-                          icon: const Icon(Icons.qr_code_scanner),
-                        ),
                       IconButton(
                         tooltip: 'Закрыть',
                         onPressed: () => Navigator.pop(context),
@@ -365,6 +359,28 @@ class _AdminPosCartSheetState extends State<AdminPosCartSheet> {
                     const SizedBox(height: 4),
                     _PosCartSyncBadge(
                       label: widget.posLiveCartSync!.syncAccountBadgeLabel,
+                    ),
+                  ],
+                  if (widget.onOpenQrScanner != null) ...[
+                    const SizedBox(height: 12),
+                    SizedBox(
+                      width: double.infinity,
+                      child: FilledButton.icon(
+                        onPressed: widget.onOpenQrScanner,
+                        style: FilledButton.styleFrom(
+                          backgroundColor: const Color(0xFF1B5E20),
+                          foregroundColor: Colors.white,
+                          padding: const EdgeInsets.symmetric(vertical: 14),
+                        ),
+                        icon: const Icon(Icons.qr_code_scanner, size: 26),
+                        label: const Text(
+                          'Сканер POS — пикнуть бирку',
+                          style: TextStyle(
+                            fontSize: 15,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
                     ),
                   ],
                 ],

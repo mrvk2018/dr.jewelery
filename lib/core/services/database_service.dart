@@ -7,6 +7,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../features/catalog/domain/models/catalog_constants.dart';
+import '../../features/catalog/domain/utils/catalog_server_filter_utils.dart';
 import '../../features/admin/domain/admin_pos_archive_result.dart';
 import '../../features/admin/domain/draft_delete_result.dart';
 import '../../features/admin/domain/draft_store_location_result.dart';
@@ -1268,14 +1269,31 @@ class CloudDatabaseService implements DatabaseService {
     }
 
     if (categoryIlikePatterns.isNotEmpty) {
+      final ringsStrictFilter = categories != null &&
+          categories.any((c) => c.trim() == CatalogCategories.rings);
       final orParts = <String>[];
       for (final pattern in categoryIlikePatterns) {
         final escaped = pattern.replaceAll(',', r'\,');
         orParts.add('category.ilike.$escaped');
-        orParts.add('name->>ru.ilike.$escaped');
-        orParts.add('name->>ko.ilike.$escaped');
+        if (ringsStrictFilter) {
+          final namePrefix = categoryIlikePatternToNamePrefix(pattern);
+          if (namePrefix != null) {
+            final escapedPrefix = namePrefix.replaceAll(',', r'\,');
+            orParts.add('name->>ru.ilike.$escapedPrefix');
+            orParts.add('name->>ko.ilike.$escapedPrefix');
+          }
+        } else {
+          orParts.add('name->>ru.ilike.$escaped');
+          orParts.add('name->>ko.ilike.$escaped');
+        }
       }
       filtered = filtered.or(orParts.join(','));
+      if (ringsStrictFilter) {
+        for (final pattern in catalogRingsExclusionCategoryIlikePatterns) {
+          final escaped = pattern.replaceAll(',', r'\,');
+          filtered = filtered.not('category', 'ilike', escaped);
+        }
+      }
     }
 
     if (metalIlikePatterns.isNotEmpty) {

@@ -427,6 +427,8 @@ class CatalogController extends ChangeNotifier {
         searchQuery:
             _desktopSkuSearch.isNotEmpty ? null : (_searchQuery.isEmpty ? null : _searchQuery),
         skuIlikeQuery: _desktopSkuSearch.isEmpty ? null : _desktopSkuSearch,
+        categories:
+            _selectedCategories.isEmpty ? null : _selectedCategories.toList(),
         sizes: _selectedSizes.isEmpty ? null : _selectedSizes.toList(),
         finenessTokens:
             _serverFineness.isEmpty ? null : _serverFineness.toList(),
@@ -466,6 +468,8 @@ class CatalogController extends ChangeNotifier {
         searchQuery:
             _desktopSkuSearch.isNotEmpty ? null : (_searchQuery.isEmpty ? null : _searchQuery),
         skuIlikeQuery: _desktopSkuSearch.isEmpty ? null : _desktopSkuSearch,
+        categories:
+            _selectedCategories.isEmpty ? null : _selectedCategories.toList(),
         sizes: _selectedSizes.isEmpty ? null : _selectedSizes.toList(),
         finenessTokens:
             _serverFineness.isEmpty ? null : _serverFineness.toList(),

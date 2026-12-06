@@ -54,13 +54,22 @@ class UniversalQrScannerSheet extends StatefulWidget {
 }
 
 class _UniversalQrScannerSheetState extends State<UniversalQrScannerSheet> {
+  static const _debounceMs = 135;
+  static const _burstGapMs = 200;
+  static const _maxBurstMs = 500;
+  static const _minAutoLen = 4;
+
   MobileScannerController? _camera;
   final FocusNode _hidFocus = FocusNode();
-  final TextEditingController _manualController = TextEditingController();
-  String _hidBuffer = '';
+  final TextEditingController _hidController = TextEditingController();
+  Timer? _hidDebounce;
+  DateTime? _burstStart;
+  DateTime? _lastCharAt;
+
   String? _lastPayload;
   DateTime? _lastAt;
   bool _busy = false;
+  String? _lastRawScanDisplay;
 
   @override
   void initState() {
@@ -72,6 +81,7 @@ class _UniversalQrScannerSheetState extends State<UniversalQrScannerSheet> {
       );
     }
     _hidFocus.addListener(_onHidFocusChange);
+    _hidController.addListener(_onHidControllerChanged);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) _requestHidFocus();
     });
@@ -79,20 +89,56 @@ class _UniversalQrScannerSheetState extends State<UniversalQrScannerSheet> {
 
   @override
   void dispose() {
+    _hidDebounce?.cancel();
     _hidFocus.removeListener(_onHidFocusChange);
+    _hidController.removeListener(_onHidControllerChanged);
     _camera?.dispose();
     _hidFocus.dispose();
-    _manualController.dispose();
+    _hidController.dispose();
     super.dispose();
   }
 
   void _onHidFocusChange() {
+    if (!_hidFocus.hasFocus && mounted) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _requestHidFocus();
+      });
+    }
     if (mounted) setState(() {});
   }
 
-  void _requestHidFocus() => _hidFocus.requestFocus();
+  void _requestHidFocus() {
+    if (!mounted) return;
+    FocusScope.of(context).requestFocus(_hidFocus);
+  }
 
   bool get _hidFocused => _hidFocus.hasFocus;
+
+  void _onHidControllerChanged() {
+    final now = DateTime.now();
+    if (_burstStart == null ||
+        _lastCharAt == null ||
+        now.difference(_lastCharAt!) >
+            const Duration(milliseconds: _burstGapMs)) {
+      _burstStart = now;
+    }
+    _lastCharAt = now;
+
+    _hidDebounce?.cancel();
+    _hidDebounce = Timer(const Duration(milliseconds: _debounceMs), () {
+      if (!mounted || _busy) return;
+      final text = _hidController.text.trim();
+      if (text.length < _minAutoLen ||
+          _burstStart == null ||
+          _lastCharAt == null) {
+        return;
+      }
+      final burstMs = _lastCharAt!.difference(_burstStart!).inMilliseconds;
+      if (burstMs <= _maxBurstMs) {
+        _submitHidField();
+      }
+    });
+  }
 
   bool _shouldSkip(String payload) {
     final now = DateTime.now();
@@ -110,9 +156,17 @@ class _UniversalQrScannerSheetState extends State<UniversalQrScannerSheet> {
       HidRussianKeyboardLayout.normalizePayload(payload.trim());
 
   Future<void> _dispatch(String payload) async {
-    final text = _normalizeIncoming(payload);
-    if (text.isEmpty || _busy) return;
+    final raw = payload.trim();
+    if (raw.isEmpty || _busy) return;
+
+    if (mounted) {
+      setState(() => _lastRawScanDisplay = raw);
+    }
+
+    final text = _normalizeIncoming(raw);
+    if (text.isEmpty) return;
     if (_shouldSkip(text)) return;
+
     setState(() => _busy = true);
     unawaited(SystemSound.play(SystemSoundType.click));
     unawaited(HapticFeedback.mediumImpact());
@@ -134,42 +188,25 @@ class _UniversalQrScannerSheetState extends State<UniversalQrScannerSheet> {
     unawaited(_dispatch(raw));
   }
 
-  KeyEventResult _onHidKey(FocusNode node, KeyEvent event) {
-    if (event is! KeyDownEvent) return KeyEventResult.ignored;
-    final label = event.logicalKey.keyLabel;
-    if (event.logicalKey == LogicalKeyboardKey.enter ||
-        event.logicalKey == LogicalKeyboardKey.numpadEnter) {
-      final line = _hidBuffer.trim();
-      _hidBuffer = '';
-      if (line.isNotEmpty) {
-        unawaited(_dispatch(line));
-      }
-      return KeyEventResult.handled;
-    }
-    if (label.length == 1 &&
-        label != 'Shift' &&
-        label != 'Shift Left' &&
-        label != 'Shift Right') {
-      final normalized = HidRussianKeyboardLayout.normalizeChar(label);
-      _hidBuffer += normalized;
-      return KeyEventResult.handled;
-    }
-    return KeyEventResult.ignored;
+  void _resetBurstState() {
+    _burstStart = null;
+    _lastCharAt = null;
+    _hidDebounce?.cancel();
   }
 
-  void _submitManual() {
-    final text = _manualController.text.trim();
-    if (text.isEmpty) return;
-    _manualController.clear();
-    unawaited(_dispatch(text));
-    _requestHidFocus();
+  void _submitHidField() {
+    final raw = _hidController.text.trim();
+    if (raw.isEmpty || _busy) return;
+    _hidController.clear();
+    _resetBurstState();
+    unawaited(_dispatch(raw));
   }
 
   Widget _buildScannerStatusBadge() {
     final ready = _hidFocused && !_busy;
     final bg = ready ? const Color(0xFF1B5E20) : const Color(0xFFF9A825);
     final fg = ready ? Colors.white : Colors.black87;
-  final label = ready
+    final label = ready
         ? 'Физический сканер готов — наведите на QR-код бирки'
         : _busy
             ? 'Обработка скана…'
@@ -218,6 +255,23 @@ class _UniversalQrScannerSheetState extends State<UniversalQrScannerSheet> {
     );
   }
 
+  Widget _buildLastScanLine() {
+    final last = _lastRawScanDisplay;
+    if (last == null || last.isEmpty) {
+      return const SizedBox.shrink();
+    }
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+      child: SelectableText(
+        'Последний скан: $last',
+        style: AppTypography.productMeta().copyWith(
+          fontWeight: FontWeight.w600,
+          fontSize: 15,
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final viewHeight = MediaQuery.sizeOf(context).height;
@@ -252,6 +306,7 @@ class _UniversalQrScannerSheetState extends State<UniversalQrScannerSheet> {
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
             child: _buildScannerStatusBadge(),
           ),
+          _buildLastScanLine(),
           if (widget.cameraEnabled) ...[
             const SizedBox(height: 8),
             Padding(
@@ -293,32 +348,35 @@ class _UniversalQrScannerSheetState extends State<UniversalQrScannerSheet> {
           const SizedBox(height: 10),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16),
-            child: Focus(
-              focusNode: _hidFocus,
-              onKeyEvent: _onHidKey,
-              child: const SizedBox(width: 1, height: 1),
-            ),
-          ),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16),
             child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Expanded(
                   child: TextField(
-                    controller: _manualController,
+                    controller: _hidController,
+                    focusNode: _hidFocus,
+                    autofocus: true,
+                    enableSuggestions: false,
+                    autocorrect: false,
                     textInputAction: TextInputAction.done,
                     decoration: const InputDecoration(
                       isDense: true,
-                      hintText: 'Ручной ввод или вставка кода',
-                      prefixIcon: Icon(Icons.keyboard_outlined, size: 20),
+                      hintText: 'Сканер / ручной ввод кода',
+                      prefixIcon: Icon(Icons.qr_code_scanner_outlined, size: 20),
+                      helperText:
+                          'Быстрый пик сканера — авто; медленный ввод — Enter или OK',
+                      helperMaxLines: 2,
                     ),
-                    onSubmitted: (_) => _submitManual(),
+                    onSubmitted: (_) => _submitHidField(),
                   ),
                 ),
                 const SizedBox(width: 8),
-                FilledButton(
-                  onPressed: _busy ? null : _submitManual,
-                  child: const Text('OK'),
+                Padding(
+                  padding: const EdgeInsets.only(top: 4),
+                  child: FilledButton(
+                    onPressed: _busy ? null : _submitHidField,
+                    child: const Text('OK'),
+                  ),
                 ),
               ],
             ),

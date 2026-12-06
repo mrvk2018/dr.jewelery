@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
@@ -7,6 +8,7 @@ import 'package:mobile_scanner/mobile_scanner.dart';
 import '../core/theme/app_colors.dart';
 import '../core/theme/app_typography.dart';
 import '../utils/hid_russian_keyboard_layout.dart';
+import '../utils/hid_web_keyboard_listener.dart';
 
 /// Потоковый QR-сканер: опционально камера + HID-клавиатура (USB/BT 2D).
 class UniversalQrScannerSheet extends StatefulWidget {
@@ -62,6 +64,7 @@ class _UniversalQrScannerSheetState extends State<UniversalQrScannerSheet> {
   MobileScannerController? _camera;
   final FocusNode _hidFocus = FocusNode();
   final TextEditingController _hidController = TextEditingController();
+  late final HidWebKeyboardListener _hidKeyboardListener;
   Timer? _hidDebounce;
   DateTime? _burstStart;
   DateTime? _lastCharAt;
@@ -80,18 +83,28 @@ class _UniversalQrScannerSheetState extends State<UniversalQrScannerSheet> {
         facing: CameraFacing.back,
       );
     }
+    _hidKeyboardListener = HidWebKeyboardListener(
+      onScan: (raw) => unawaited(_dispatch(raw)),
+      isManualInputActive: () => _hidFocus.hasFocus,
+    );
+    _hidKeyboardListener.start();
     _hidFocus.addListener(_onHidFocusChange);
-    _hidController.addListener(_onHidControllerChanged);
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) _requestHidFocus();
-    });
+    if (!kIsWeb) {
+      _hidController.addListener(_onHidControllerChanged);
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _requestHidFocus();
+      });
+    }
   }
 
   @override
   void dispose() {
     _hidDebounce?.cancel();
+    _hidKeyboardListener.stop();
+    if (!kIsWeb) {
+      _hidController.removeListener(_onHidControllerChanged);
+    }
     _hidFocus.removeListener(_onHidFocusChange);
-    _hidController.removeListener(_onHidControllerChanged);
     _camera?.dispose();
     _hidFocus.dispose();
     _hidController.dispose();
@@ -99,11 +112,6 @@ class _UniversalQrScannerSheetState extends State<UniversalQrScannerSheet> {
   }
 
   void _onHidFocusChange() {
-    if (!_hidFocus.hasFocus && mounted) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) _requestHidFocus();
-      });
-    }
     if (mounted) setState(() {});
   }
 
@@ -115,6 +123,7 @@ class _UniversalQrScannerSheetState extends State<UniversalQrScannerSheet> {
   bool get _hidFocused => _hidFocus.hasFocus;
 
   void _onHidControllerChanged() {
+    if (kIsWeb) return;
     final now = DateTime.now();
     if (_burstStart == null ||
         _lastCharAt == null ||
@@ -135,7 +144,7 @@ class _UniversalQrScannerSheetState extends State<UniversalQrScannerSheet> {
       }
       final burstMs = _lastCharAt!.difference(_burstStart!).inMilliseconds;
       if (burstMs <= _maxBurstMs) {
-        _submitHidField();
+        _submitManualField();
       }
     });
   }
@@ -175,7 +184,9 @@ class _UniversalQrScannerSheetState extends State<UniversalQrScannerSheet> {
     } finally {
       if (mounted) {
         setState(() => _busy = false);
-        _requestHidFocus();
+        if (!kIsWeb) {
+          _requestHidFocus();
+        }
       }
     }
   }
@@ -188,35 +199,41 @@ class _UniversalQrScannerSheetState extends State<UniversalQrScannerSheet> {
     unawaited(_dispatch(raw));
   }
 
-  void _resetBurstState() {
-    _burstStart = null;
-    _lastCharAt = null;
-    _hidDebounce?.cancel();
-  }
-
-  void _submitHidField() {
+  void _submitManualField() {
     final raw = _hidController.text.trim();
     if (raw.isEmpty || _busy) return;
     _hidController.clear();
-    _resetBurstState();
+    _hidDebounce?.cancel();
+    _burstStart = null;
+    _lastCharAt = null;
     unawaited(_dispatch(raw));
   }
 
   Widget _buildScannerStatusBadge() {
-    final ready = _hidFocused && !_busy;
+    final bool ready;
+    final String label;
+    if (kIsWeb) {
+      ready = !_busy;
+      label = ready
+          ? '🟢 USB/BT сканер активен — можно сканировать бирку'
+          : 'Обработка скана…';
+    } else {
+      ready = _hidFocused && !_busy;
+      label = ready
+          ? 'Физический сканер готов — наведите на QR-код бирки'
+          : _busy
+              ? 'Обработка скана…'
+              : 'Нажмите для активации сканера';
+    }
+
     final bg = ready ? const Color(0xFF1B5E20) : const Color(0xFFF9A825);
     final fg = ready ? Colors.white : Colors.black87;
-    final label = ready
-        ? 'Физический сканер готов — наведите на QR-код бирки'
-        : _busy
-            ? 'Обработка скана…'
-            : 'Нажмите для активации сканера';
 
     return Material(
       color: bg,
       borderRadius: BorderRadius.circular(12),
       child: InkWell(
-        onTap: _requestHidFocus,
+        onTap: kIsWeb ? null : _requestHidFocus,
         borderRadius: BorderRadius.circular(12),
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
@@ -279,7 +296,7 @@ class _UniversalQrScannerSheetState extends State<UniversalQrScannerSheet> {
 
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
-      onTap: _requestHidFocus,
+      onTap: kIsWeb ? null : _requestHidFocus,
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -339,8 +356,11 @@ class _UniversalQrScannerSheetState extends State<UniversalQrScannerSheet> {
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 16),
               child: Text(
-                'Повтор того же кода — не чаще ${widget.cooldown.inSeconds} с. '
-                'USB/BT-сканер пикает в активный режим выше.',
+                kIsWeb
+                    ? 'Повтор того же кода — не чаще ${widget.cooldown.inSeconds} с. '
+                        'Сканер работает глобально, поле ниже — только для ручного ввода.'
+                    : 'Повтор того же кода — не чаще ${widget.cooldown.inSeconds} с. '
+                        'USB/BT-сканер пикает в активный режим выше.',
                 style: AppTypography.productMeta(),
               ),
             ),
@@ -355,26 +375,30 @@ class _UniversalQrScannerSheetState extends State<UniversalQrScannerSheet> {
                   child: TextField(
                     controller: _hidController,
                     focusNode: _hidFocus,
-                    autofocus: true,
+                    autofocus: !kIsWeb,
                     enableSuggestions: false,
                     autocorrect: false,
                     textInputAction: TextInputAction.done,
-                    decoration: const InputDecoration(
+                    onTap: _requestHidFocus,
+                    decoration: InputDecoration(
                       isDense: true,
-                      hintText: 'Сканер / ручной ввод кода',
-                      prefixIcon: Icon(Icons.qr_code_scanner_outlined, size: 20),
-                      helperText:
-                          'Быстрый пик сканера — авто; медленный ввод — Enter или OK',
+                      hintText: kIsWeb
+                          ? 'Ручной ввод кода (Enter / OK)'
+                          : 'Сканер / ручной ввод кода',
+                      prefixIcon: const Icon(Icons.keyboard_outlined, size: 20),
+                      helperText: kIsWeb
+                          ? 'При фокусе в поле USB-сканер не дублируется сюда'
+                          : 'Быстрый пик сканера — авто; медленный ввод — Enter или OK',
                       helperMaxLines: 2,
                     ),
-                    onSubmitted: (_) => _submitHidField(),
+                    onSubmitted: (_) => _submitManualField(),
                   ),
                 ),
                 const SizedBox(width: 8),
                 Padding(
                   padding: const EdgeInsets.only(top: 4),
                   child: FilledButton(
-                    onPressed: _busy ? null : _submitHidField,
+                    onPressed: _busy ? null : _submitManualField,
                     child: const Text('OK'),
                   ),
                 ),

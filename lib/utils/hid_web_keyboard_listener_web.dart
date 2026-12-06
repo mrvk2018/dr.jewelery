@@ -29,13 +29,13 @@ class HidWebKeyboardListener {
   void start() {
     if (_listener != null) return;
     _listener = _onKeyDown;
-    html.window.addEventListener('keydown', _listener!, capture: true);
+    html.window.addEventListener('keydown', _listener!, true);
   }
 
   void stop() {
     final listener = _listener;
     if (listener != null) {
-      html.window.removeEventListener('keydown', listener, capture: true);
+      html.window.removeEventListener('keydown', listener, true);
       _listener = null;
     }
     _buffer.dispose();

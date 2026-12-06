@@ -76,6 +76,7 @@ migration/.migration_checkpoint.json
 migration/*.log
 *.jks
 *.keystore
+android/app/upload-keystore.jks
 **/google-services.json
 **/GoogleService-Info.plist
 key.properties

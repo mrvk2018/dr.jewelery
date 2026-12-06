@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -14,6 +16,13 @@ Future<void> main() async {
     authOptions: const FlutterAuthClientOptions(
       authFlowType: AuthFlowType.pkce,
     ),
+  ).timeout(
+    const Duration(seconds: 10),
+    onTimeout: () {
+      throw TimeoutException(
+        'Supabase: превышено время ожидания инициализации (10 с).',
+      );
+    },
   );
 
   PaymentService.configure();

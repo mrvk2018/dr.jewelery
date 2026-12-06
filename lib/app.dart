@@ -75,7 +75,15 @@ class _JewelrySunlightAppState extends State<JewelrySunlightApp> {
       final favoritesController = FavoritesController(database);
       final profileController = ProfileController(database);
 
-      await profileController.load();
+      await profileController.load().timeout(
+        const Duration(seconds: 10),
+        onTimeout: () {
+          throw TimeoutException(
+            'Сессия и профиль: превышено время ожидания (10 с). '
+            'Проверьте подключение к интернету.',
+          );
+        },
+      );
       await Future.wait<void>([
         catalogController.load(),
         feedbackController.load(),

@@ -57,7 +57,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
       if (!mounted) return;
       await CartScope.of(context).syncBonusBalanceFromProfile();
       _showAdminSnack(profileTr(ProfileStringKeys.linkSuccess, langCode));
-    } catch (_) {
+    } catch (error, stackTrace) {
+      debugPrint('ProfileScreen._linkGoogleAccount failed: $error');
+      debugPrint('$stackTrace');
       if (!mounted) return;
       _showAdminSnack(profileTr(ProfileStringKeys.linkFailed, langCode));
     }
@@ -72,7 +74,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
       if (!mounted) return;
       await CartScope.of(context).syncBonusBalanceFromProfile();
       _showAdminSnack(profileTr(ProfileStringKeys.linkSuccess, langCode));
-    } catch (_) {
+    } catch (error, stackTrace) {
+      debugPrint('ProfileScreen._linkAppleAccount failed: $error');
+      debugPrint('$stackTrace');
       if (!mounted) return;
       _showAdminSnack(profileTr(ProfileStringKeys.linkFailed, langCode));
     }

@@ -2141,6 +2141,115 @@ class CloudDatabaseService implements DatabaseService {
     return isAnonymousAuthUser(_supabaseClient.auth.currentUser);
   }
 
+  static String _oauthRedirectTo() {
+    if (kIsWeb) {
+      final returnUri = Uri.base.replace(
+        queryParameters: const {},
+        fragment: '',
+      );
+      var returnUrl = returnUri.toString();
+      if (!returnUrl.endsWith('/')) {
+        returnUrl = '$returnUrl/';
+      }
+      return returnUrl;
+    }
+    return SupabaseConfig.oauthRedirectUrl;
+  }
+
+  static LaunchMode _oauthLaunchMode() {
+    return kIsWeb ? LaunchMode.platformDefault : LaunchMode.externalApplication;
+  }
+
+  static bool _isIdentityAlreadyLinkedAuthError(AuthException error) {
+    final lower = '${error.message} ${error.statusCode ?? ''}'.toLowerCase();
+    return lower.contains('identity_already_exists') ||
+        lower.contains('already exists') ||
+        lower.contains('already registered') ||
+        lower.contains('manual linking');
+  }
+
+  static void _logLinkOAuthError(Object error, StackTrace stackTrace) {
+    if (error is AuthException) {
+      debugPrint(
+        'linkOAuthProvider failed: ${error.message} '
+        'status=${error.statusCode}',
+      );
+    } else if (error is StateError) {
+      debugPrint('linkOAuthProvider failed: $error');
+    } else if (error is TimeoutException) {
+      debugPrint('linkOAuthProvider failed: $error');
+    } else {
+      debugPrint('linkOAuthProvider failed: $error');
+    }
+    debugPrint('$stackTrace');
+  }
+
+  Future<void> _launchOAuthAndWaitForSession({
+    required Completer<void> sessionCompleter,
+    required Future<bool> Function() launch,
+  }) async {
+    try {
+      final launched = await launch();
+      if (!launched) {
+        throw StateError('linkOAuthProvider: не удалось открыть OAuth');
+      }
+
+      if (kIsWeb) {
+        await Future<void>.delayed(const Duration(seconds: 2));
+        if (!isAnonymousAuthUser(_supabaseClient.auth.currentUser)) {
+          if (!sessionCompleter.isCompleted) {
+            sessionCompleter.complete();
+          }
+          return;
+        }
+        debugPrint(
+          'linkOAuthProvider: Web OAuth launched — redirect/session pending',
+        );
+        return;
+      }
+
+      await sessionCompleter.future.timeout(
+        const Duration(minutes: 5),
+        onTimeout: () {
+          throw TimeoutException(
+            'linkOAuthProvider: истекло время ожидания OAuth',
+          );
+        },
+      );
+    } on AuthException catch (error, stackTrace) {
+      _logLinkOAuthError(error, stackTrace);
+      rethrow;
+    } on StateError catch (error, stackTrace) {
+      _logLinkOAuthError(error, stackTrace);
+      rethrow;
+    } on TimeoutException catch (error, stackTrace) {
+      _logLinkOAuthError(error, stackTrace);
+      rethrow;
+    } catch (error, stackTrace) {
+      _logLinkOAuthError(error, stackTrace);
+      rethrow;
+    }
+  }
+
+  Future<void> _signInWithOAuthFallback({
+    required OAuthProvider oauthProvider,
+    required String redirectTo,
+    required LaunchMode launchMode,
+    required Completer<void> sessionCompleter,
+  }) async {
+    debugPrint(
+      'linkOAuthProvider: identity already exists — signInWithOAuth fallback',
+    );
+    await _launchOAuthAndWaitForSession(
+      sessionCompleter: sessionCompleter,
+      launch: () => _supabaseClient.auth.signInWithOAuth(
+        oauthProvider,
+        redirectTo: redirectTo,
+        authScreenLaunchMode: launchMode,
+      ),
+    );
+  }
+
   @override
   Future<UserProfile> linkOAuthProvider(OAuthLinkProvider provider) async {
     final current = _supabaseClient.auth.currentUser;
@@ -2156,6 +2265,9 @@ class CloudDatabaseService implements DatabaseService {
       OAuthLinkProvider.apple => OAuthProvider.apple,
     };
 
+    final redirectTo = _oauthRedirectTo();
+    final launchMode = _oauthLaunchMode();
+
     final completer = Completer<void>();
     late final StreamSubscription<AuthState> subscription;
     subscription = _supabaseClient.auth.onAuthStateChange.listen((data) {
@@ -2167,31 +2279,37 @@ class CloudDatabaseService implements DatabaseService {
     });
 
     try {
-      final launched = await _supabaseClient.auth.linkIdentity(
-        oauthProvider,
-        redirectTo: SupabaseConfig.oauthRedirectUrl,
-        authScreenLaunchMode: LaunchMode.externalApplication,
-      );
-      if (!launched) {
-        throw StateError('linkOAuthProvider: не удалось открыть OAuth');
-      }
-
-      await completer.future.timeout(
-        const Duration(minutes: 5),
-        onTimeout: () {
-          throw TimeoutException(
-            'linkOAuthProvider: истекло время ожидания OAuth',
+      try {
+        await _launchOAuthAndWaitForSession(
+          sessionCompleter: completer,
+          launch: () => _supabaseClient.auth.linkIdentity(
+            oauthProvider,
+            redirectTo: redirectTo,
+            authScreenLaunchMode: launchMode,
+          ),
+        );
+      } on AuthException catch (error, stackTrace) {
+        if (_isIdentityAlreadyLinkedAuthError(error)) {
+          await _signInWithOAuthFallback(
+            oauthProvider: oauthProvider,
+            redirectTo: redirectTo,
+            launchMode: launchMode,
+            sessionCompleter: completer,
           );
-        },
-      );
-    } on AuthException catch (error, stackTrace) {
-      debugPrint(
-        'linkOAuthProvider failed: ${error.message} status=${error.statusCode}',
-      );
-      debugPrint('$stackTrace');
-      rethrow;
+        } else {
+          _logLinkOAuthError(error, stackTrace);
+          rethrow;
+        }
+      }
     } finally {
       await subscription.cancel();
+    }
+
+    if (kIsWeb &&
+        isAnonymousAuthUser(_supabaseClient.auth.currentUser)) {
+      throw StateError(
+        'linkOAuthProvider: OAuth на Web не завершён (ожидается redirect)',
+      );
     }
 
     final refreshed = await refreshCustomerProfileFromCloud();

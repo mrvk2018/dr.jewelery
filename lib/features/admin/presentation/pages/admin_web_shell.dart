@@ -23,6 +23,8 @@ import '../widgets/admin_nav_count_badge.dart';
 import '../../../../screens/inventory_revision_screen.dart';
 import 'admin_online_orders_screen.dart';
 import '../widgets/batch_label_print_dialog.dart';
+import '../../../seller/data/seller_shift_store_session.dart';
+import '../../../seller/presentation/widgets/seller_shift_store_dialog.dart';
 import 'jewelry_admin_dashboard.dart';
 
 /// Web-админка: супер-админ или режим продавца (смена после пасхалки).
@@ -262,6 +264,9 @@ class _AdminWebShellState extends State<AdminWebShell> {
           sellerStaffMode: true,
           presetSellerPromoCode: session.promoCode,
           presetSellerName: session.name,
+          onSellerShiftStoreChanged: () {
+            if (mounted) setState(() {});
+          },
           onPosSaleArchived: _scheduleSalesHistoryReload,
           onProductTransfersChanged: _refreshTransfersBadge,
         ),
@@ -298,6 +303,10 @@ class _AdminWebShellState extends State<AdminWebShell> {
       ];
 
   Future<void> _endSellerShift() async {
+    final promo = _staffSession?.promoCode;
+    if (promo != null && promo.trim().isNotEmpty) {
+      await SellerShiftStoreSession.clearForStaff(promo);
+    }
     await AdminStaffSessionStore.clearActiveSession();
     if (!mounted) return;
     Navigator.of(context).pop();
@@ -723,6 +732,26 @@ class _AdminWebShellState extends State<AdminWebShell> {
                   ),
                 ),
               ),
+            Builder(
+              builder: (context) {
+                final store = _dashboardKey.currentState?.sellerShiftStoreCode;
+                if (store == null) return const SizedBox.shrink();
+                return Padding(
+                  padding: const EdgeInsets.only(right: 6),
+                  child: Center(
+                    child: SellerShiftStoreBadge(
+                      storeCode: store,
+                      labelPrefix: 'Магазин смены',
+                      onTap: () {
+                        unawaited(
+                          _dashboardKey.currentState?.changeSellerShiftStore(),
+                        );
+                      },
+                    ),
+                  ),
+                );
+              },
+            ),
             if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android)
               IconButton(
                 tooltip: 'QR-терминал',

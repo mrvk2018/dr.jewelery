@@ -84,14 +84,19 @@ class SellerShiftStoreBadge extends StatelessWidget {
     super.key,
     required this.storeCode,
     required this.onTap,
+    this.labelPrefix,
   });
 
   final String storeCode;
   final VoidCallback onTap;
+  final String? labelPrefix;
 
   @override
   Widget build(BuildContext context) {
-    final label = storeLocationDisplayLabel(storeCode);
+    final branch = storeLocationDisplayLabel(storeCode);
+    final label = labelPrefix != null && labelPrefix!.isNotEmpty
+        ? '$labelPrefix: $branch'
+        : branch;
     return Material(
       color: AppColors.cardBackground,
       borderRadius: BorderRadius.circular(20),

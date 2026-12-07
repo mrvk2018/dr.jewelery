@@ -33,6 +33,8 @@ import '../../../printing/presentation/widgets/product_return_dialog.dart';
 import '../../../../core/utils/product_gallery_urls.dart';
 import '../../../../core/utils/product_size_utils.dart';
 import '../../../../core/utils/store_location_utils.dart';
+import '../../../seller/data/seller_shift_store_session.dart';
+import '../../../seller/presentation/widgets/seller_shift_store_dialog.dart';
 import '../../data/admin_manual_product_storage.dart';
 import '../screens/draft_intake_screen.dart';
 import '../../data/scrap_metal_storage.dart';
@@ -95,6 +97,7 @@ class JewelryAdminDashboard extends StatefulWidget {
     this.sellerStaffMode = false,
     this.presetSellerPromoCode,
     this.presetSellerName,
+    this.onSellerShiftStoreChanged,
   }) : database = database ?? DatabaseService.create();
 
   final DatabaseService database;
@@ -103,6 +106,7 @@ class JewelryAdminDashboard extends StatefulWidget {
   final bool sellerStaffMode;
   final String? presetSellerPromoCode;
   final String? presetSellerName;
+  final VoidCallback? onSellerShiftStoreChanged;
 
   @override
   State<JewelryAdminDashboard> createState() => JewelryAdminDashboardState();
@@ -111,7 +115,14 @@ class JewelryAdminDashboard extends StatefulWidget {
 class JewelryAdminDashboardState extends State<JewelryAdminDashboard> {
   /// Обновить каталог после возврата с другой вкладки (История продаж).
   Future<void> refreshCatalog() => _refreshCatalog();
+
+  String? get sellerShiftStoreCode =>
+      _isActiveSellerShift ? _shiftStoreCode : null;
+
+  Future<void> changeSellerShiftStore() => _changeShiftStore();
+
   final PosCartController _posCart = PosCartController();
+  String? _shiftStoreCode;
   PosLiveCartSync? _posLiveCartSync;
 
   List<Map<String, dynamic>> _products = const [];
@@ -133,6 +144,102 @@ class JewelryAdminDashboardState extends State<JewelryAdminDashboard> {
     );
     unawaited(_posLiveCartSync!.start());
     _refreshCatalog();
+    if (_isActiveSellerShift) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        unawaited(_bootstrapSellerShiftStore());
+      });
+    }
+  }
+
+  @override
+  void didUpdateWidget(covariant JewelryAdminDashboard oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final oldCode = oldWidget.presetSellerPromoCode?.trim().toUpperCase();
+    final newCode = _staffPromoCode;
+    if (oldCode != newCode && _isActiveSellerShift) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        unawaited(_bootstrapSellerShiftStore());
+      });
+    }
+  }
+
+  bool get _isActiveSellerShift =>
+      widget.sellerStaffMode && (_staffPromoCode?.isNotEmpty ?? false);
+
+  String? get _staffPromoCode =>
+      widget.presetSellerPromoCode?.trim().toUpperCase();
+
+  String get _posStaffStoreCode {
+    if (_isActiveSellerShift && _shiftStoreCode != null) {
+      return _shiftStoreCode!;
+    }
+    return StoreLocationCode.icn;
+  }
+
+  void _notifyShiftStoreChanged() {
+    widget.onSellerShiftStoreChanged?.call();
+  }
+
+  Future<void> _hydrateShiftStoreFromPrefs() async {
+    final code = _staffPromoCode;
+    if (code == null) return;
+    final saved = await SellerShiftStoreSession.loadConfirmedStoreForToday(code);
+    if (!mounted || saved == null) return;
+    setState(() => _shiftStoreCode = saved);
+    _notifyShiftStoreChanged();
+  }
+
+  Future<void> _bootstrapSellerShiftStore() async {
+    await _hydrateShiftStoreFromPrefs();
+    if (!mounted) return;
+    await _ensureShiftStoreConfirmed(interactive: true);
+  }
+
+  Future<bool> _ensureShiftStoreConfirmed({bool interactive = true}) async {
+    if (!_isActiveSellerShift) return true;
+    final staffCode = _staffPromoCode;
+    if (staffCode == null) return false;
+
+    final saved = await SellerShiftStoreSession.loadConfirmedStoreForToday(
+      staffCode,
+    );
+    if (saved != null) {
+      if (_shiftStoreCode != saved) {
+        setState(() => _shiftStoreCode = saved);
+        _notifyShiftStoreChanged();
+      }
+      return true;
+    }
+
+    if (!interactive || !mounted) return false;
+    final suggested =
+        await widget.database.resolveSellerHomeShiftStore(staffCode);
+    final picked = await showSellerShiftStoreDialog(
+      context,
+      suggestedStoreCode: suggested,
+    );
+    if (picked == null || !mounted) return false;
+    await SellerShiftStoreSession.saveConfirmedStore(staffCode, picked);
+    setState(() => _shiftStoreCode = picked);
+    _notifyShiftStoreChanged();
+    return true;
+  }
+
+  Future<void> _changeShiftStore() async {
+    if (!_isActiveSellerShift || !mounted) return;
+    final staffCode = _staffPromoCode;
+    if (staffCode == null) return;
+    final suggested = _shiftStoreCode ??
+        await widget.database.resolveSellerHomeShiftStore(staffCode);
+    final picked = await showSellerShiftStoreDialog(
+      context,
+      suggestedStoreCode: suggested,
+    );
+    if (picked == null || !mounted) return;
+    await SellerShiftStoreSession.saveConfirmedStore(staffCode, picked);
+    setState(() => _shiftStoreCode = picked);
+    _notifyShiftStoreChanged();
+    _snack('Магазин смены: ${storeLocationDisplayLabel(picked)}');
   }
 
   @override
@@ -153,12 +260,15 @@ class JewelryAdminDashboardState extends State<JewelryAdminDashboard> {
   }
 
   Future<void> _openPosQrScanner() async {
+    if (_isActiveSellerShift && !await _ensureShiftStoreConfirmed()) {
+      return;
+    }
     await PosQrScannerSheet.open(
       context: context,
       cart: _posCart,
       database: widget.database,
-      staffStoreCode: StoreLocationCode.icn,
-      allowCrossBranchScan: true,
+      staffStoreCode: _posStaffStoreCode,
+      allowCrossBranchScan: !_isActiveSellerShift,
     );
   }
 
@@ -638,6 +748,9 @@ class JewelryAdminDashboardState extends State<JewelryAdminDashboard> {
   }
 
   Future<void> _openPosCartSheet() async {
+    if (_isActiveSellerShift && !await _ensureShiftStoreConfirmed()) {
+      return;
+    }
     await showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
@@ -646,7 +759,7 @@ class JewelryAdminDashboardState extends State<JewelryAdminDashboard> {
         cart: _posCart,
         database: widget.database,
         posLiveCartSync: _posLiveCartSync,
-        initialStoreLocation: StoreLocationCode.icn,
+        initialStoreLocation: _posStaffStoreCode,
         lockSellerSelection: widget.sellerStaffMode,
         presetSellerPromoCode: widget.presetSellerPromoCode,
         presetSellerName: widget.presetSellerName,

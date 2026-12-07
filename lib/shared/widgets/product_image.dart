@@ -1,4 +1,5 @@
 import 'package:cached_network_image/cached_network_image.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import '../../core/theme/app_colors.dart';
@@ -86,6 +87,25 @@ class ProductImage extends StatelessWidget {
     final url = _url;
     if (url == null) {
       return _placeholder();
+    }
+
+    if (kIsWeb) {
+      return ColoredBox(
+        color: imageBackground,
+        child: Image.network(
+          url,
+          fit: fit,
+          width: double.infinity,
+          height: double.infinity,
+          gaplessPlayback: true,
+          filterQuality: FilterQuality.medium,
+          loadingBuilder: (context, child, loadingProgress) {
+            if (loadingProgress == null) return child;
+            return _loadingPlaceholder();
+          },
+          errorBuilder: (context, error, stackTrace) => _placeholder(),
+        ),
+      );
     }
 
     final cacheWidth = memCacheWidth;

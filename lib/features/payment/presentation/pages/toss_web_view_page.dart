@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:app_links/app_links.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -94,6 +95,8 @@ class _TossWebViewMobilePage extends StatefulWidget {
 
 class _TossWebViewMobilePageState extends State<_TossWebViewMobilePage> {
   late final WebViewController _controller;
+  final AppLinks _appLinks = AppLinks();
+  StreamSubscription<Uri>? _deepLinkSubscription;
   var _isLoading = true;
   var _isCompleting = false;
   var _tossWidgetsReady = false;
@@ -101,6 +104,7 @@ class _TossWebViewMobilePageState extends State<_TossWebViewMobilePage> {
   @override
   void initState() {
     super.initState();
+    unawaited(_subscribePaymentDeepLinks());
     final html = TossPaymentWidgetHtml.build(
       clientKey: widget.clientKey,
       customerKey: widget.orderId,
@@ -175,6 +179,28 @@ class _TossWebViewMobilePageState extends State<_TossWebViewMobilePage> {
       ..loadHtmlString(html, baseUrl: TossPaymentWidgetHtml.documentBaseUrl);
 
     unawaited(_configurePlatformWebView(_controller));
+  }
+
+  Future<void> _subscribePaymentDeepLinks() async {
+    if (kIsWeb) return;
+    try {
+      final initial = await _appLinks.getInitialLink();
+      if (initial != null) {
+        _handleRedirectUrl(initial.toString());
+      }
+      _deepLinkSubscription = _appLinks.uriLinkStream.listen((uri) {
+        _handleRedirectUrl(uri.toString());
+      });
+    } catch (error, stackTrace) {
+      debugPrint('[TossWebView] app_links subscribe failed: $error');
+      debugPrint('$stackTrace');
+    }
+  }
+
+  @override
+  void dispose() {
+    _deepLinkSubscription?.cancel();
+    super.dispose();
   }
 
   Future<void> _configurePlatformWebView(WebViewController controller) async {

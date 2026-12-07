@@ -4,7 +4,6 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import '../../../shared/providers/cart_scope.dart';
-import '../../../shared/providers/catalog_scope.dart';
 import '../../../shared/providers/profile_scope.dart';
 import '../data/toss_payment_confirmation_service.dart';
 import '../domain/models/payment_models.dart';
@@ -26,12 +25,10 @@ class TossWebPaymentReturnHandler {
     final snapshot = readTossRedirectFromBrowser();
     if (snapshot == null) return;
 
-    _handledThisSession = true;
-    stripTossQueryFromBrowserUrl();
-
     if (!context.mounted) return;
 
     if (!snapshot.isSuccess) {
+      _markHandledAndStripUrl();
       final message = snapshot.failMessage?.trim();
       await Navigator.of(context).push<void>(
         MaterialPageRoute<void>(
@@ -52,6 +49,16 @@ class TossWebPaymentReturnHandler {
       debugPrint(
         '[TossWebReturn] incomplete query paymentKey=$paymentKey orderId=$orderId amount=$amount',
       );
+      if (!context.mounted) return;
+      await Navigator.of(context).push<void>(
+        MaterialPageRoute<void>(
+          builder: (_) => const PaymentFailureScreen(
+            message:
+                'Неполные данные возврата от Toss. Обновите страницу или проверьте заказ в профиле.',
+          ),
+        ),
+      );
+      _markHandledAndStripUrl();
       return;
     }
 
@@ -82,24 +89,19 @@ class TossWebPaymentReturnHandler {
             ),
           ),
         );
+        _markHandledAndStripUrl();
         return;
       }
 
-      final database = CatalogScope.of(context).database;
+      _markHandledAndStripUrl();
+
       final cart = CartScope.of(context);
-      for (final item in cart.items) {
-        final productId = item.loadedProduct.id;
-        if (productId.trim().isEmpty) continue;
-        await database.confirmProductPaid(productId);
-      }
+      cart.clearCart();
 
       if (!context.mounted) return;
       await ProfileScope.of(context).load();
       if (!context.mounted) return;
 
-      cart.clearCart();
-
-      if (!context.mounted) return;
       await Navigator.of(context).push<void>(
         MaterialPageRoute<void>(
           builder: (_) => PaymentSuccessScreen(
@@ -115,11 +117,13 @@ class TossWebPaymentReturnHandler {
         await Navigator.of(context).push<void>(
           MaterialPageRoute<void>(
             builder: (_) => const PaymentFailureScreen(
-              message: 'Таймаут подтверждения оплаты. Проверьте заказы в профиле.',
+              message:
+                  'Таймаут подтверждения оплаты. Проверьте заказы в профиле.',
             ),
           ),
         );
       }
+      _markHandledAndStripUrl();
     } catch (error, stackTrace) {
       debugPrint('[TossWebReturn] confirm failed: $error');
       debugPrint('$stackTrace');
@@ -135,6 +139,12 @@ class TossWebPaymentReturnHandler {
           ),
         );
       }
+      _markHandledAndStripUrl();
     }
+  }
+
+  static void _markHandledAndStripUrl() {
+    _handledThisSession = true;
+    stripTossQueryFromBrowserUrl();
   }
 }

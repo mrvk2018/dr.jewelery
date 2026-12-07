@@ -20,6 +20,7 @@ import '../../../../shared/providers/profile_scope.dart';
 import '../../domain/checkout_seller_referral_discount.dart';
 import '../../domain/models/delivery_method.dart';
 import '../../domain/models/shipping_address.dart';
+import '../../../../shared/widgets/merchant_legal_widgets.dart';
 import 'daum_postcode_picker.dart';
 
 /// Экран оформления заказа с корейской логистикой (PIPA / Daum Postcode).
@@ -748,6 +749,8 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                 ],
               ),
             ),
+            const SizedBox(height: 16),
+            const MerchantLegalCompactFooter(),
             const SizedBox(height: 100),
           ],
         ),

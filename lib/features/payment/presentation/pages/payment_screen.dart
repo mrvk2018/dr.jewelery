@@ -5,6 +5,8 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../../checkout/domain/models/shipping_address.dart';
 import '../../../../core/constants/merchant_legal_info.dart';
+import '../../../../core/constants/toss_payments_config.dart';
+import '../../../../shared/widgets/merchant_legal_widgets.dart';
 import '../../../../core/extensions/context_extensions.dart';
 import '../../../../core/services/payment_service.dart';
 import '../../../../core/l10n/payment_localizations.dart';
@@ -233,6 +235,12 @@ class _PaymentScreenState extends State<PaymentScreen> {
         throw StateError('checkout: tossPaymentRequest is required');
       }
 
+      if (TossPaymentsConfig.tossClientKey.trim().isEmpty) {
+        throw StateError(
+          'Toss Payments: не настроен client key (TossPaymentsConfig.tossClientKey).',
+        );
+      }
+
       final userId = Supabase.instance.client.auth.currentUser?.id;
       if (userId == null) {
         throw StateError('checkout: auth session required for order_drafts');
@@ -370,12 +378,6 @@ class _PaymentScreenState extends State<PaymentScreen> {
           return;
         }
 
-        final database = CatalogScope.of(context).database;
-        for (final item in _checkoutLineItems) {
-          await database.confirmProductPaid(item.loadedProduct.id);
-        }
-        if (!mounted) return;
-
         await ProfileScope.of(context).load();
         if (!mounted) return;
 
@@ -405,15 +407,24 @@ class _PaymentScreenState extends State<PaymentScreen> {
           overlayPhase = false;
         }
       }
-    } catch (_) {
+    } catch (error, stackTrace) {
+      debugPrint('PaymentScreen._confirmPayment failed: $error');
+      debugPrint('$stackTrace');
       if (!mounted) return;
+      final detail = error is StateError
+          ? error.message
+          : error is TimeoutException
+              ? error.message
+              : error.toString();
+      final userMessage =
+          detail != null && detail.trim().isNotEmpty
+              ? detail.trim()
+              : tr(PaymentStringKeys.paymentFailed);
       if (cartReserved) {
-        await _returnToCartAfterPaymentFailure(
-          tr(PaymentStringKeys.paymentFailed),
-        );
+        await _returnToCartAfterPaymentFailure(userMessage);
       } else if (mounted) {
         setState(() {
-          _validationMessage = tr(PaymentStringKeys.paymentFailed);
+          _validationMessage = userMessage;
         });
       }
     } finally {
@@ -488,7 +499,7 @@ class _PaymentScreenState extends State<PaymentScreen> {
             ),
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-              child: _MerchantLegalDisclosure(
+              child: MerchantLegalPaymentDisclosure(
                 maxHeight: MediaQuery.sizeOf(context).height * 0.38,
               ),
             ),
@@ -504,73 +515,6 @@ class _PaymentScreenState extends State<PaymentScreen> {
               },
             ),
           ],
-        ),
-      ),
-    );
-  }
-}
-
-/// Корейский юридический блок (Toss) — над кнопкой оплаты.
-class _MerchantLegalDisclosure extends StatelessWidget {
-  const _MerchantLegalDisclosure({required this.maxHeight});
-
-  final double maxHeight;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final bodyStyle = theme.textTheme.bodySmall?.copyWith(
-          color: AppColors.textSecondary,
-          height: 1.45,
-        ) ??
-        AppTypography.productMeta().copyWith(fontSize: 12, height: 1.45);
-    final titleStyle = theme.textTheme.titleSmall?.copyWith(
-          fontWeight: FontWeight.w600,
-        ) ??
-        AppTypography.caption(fontWeight: FontWeight.w700).copyWith(fontSize: 14);
-
-    return Material(
-      color: AppColors.cardBackground,
-      borderRadius: BorderRadius.circular(12),
-      clipBehavior: Clip.antiAlias,
-      child: ConstrainedBox(
-        constraints: BoxConstraints(maxHeight: maxHeight),
-        child: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              ExpansionTile(
-                initiallyExpanded: true,
-                tilePadding: const EdgeInsets.symmetric(horizontal: 12),
-                childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
-                title: Text(
-                  MerchantLegalInfo.businessInfoExpansionTitleKo,
-                  style: titleStyle,
-                ),
-                children: [
-                  Text(
-                    MerchantLegalInfo.businessInfoBodyKo,
-                    style: bodyStyle,
-                  ),
-                ],
-              ),
-              const Divider(height: 1, color: AppColors.border),
-              ExpansionTile(
-                tilePadding: const EdgeInsets.symmetric(horizontal: 12),
-                childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
-                title: Text(
-                  MerchantLegalInfo.refundPolicyExpansionTitleKo,
-                  style: titleStyle,
-                ),
-                children: [
-                  Text(
-                    MerchantLegalInfo.refundPolicyKo,
-                    style: bodyStyle,
-                  ),
-                ],
-              ),
-            ],
-          ),
         ),
       ),
     );

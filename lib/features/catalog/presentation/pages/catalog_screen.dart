@@ -11,6 +11,7 @@ import '../widgets/catalog_category_chips.dart';
 import '../widgets/catalog_desktop_filter_sidebar.dart';
 import '../widgets/catalog_filter_drawer.dart';
 import '../widgets/catalog_product_grid.dart';
+import '../../../../shared/widgets/merchant_legal_widgets.dart';
 import '../widgets/catalog_search_bar.dart';
 
 /// Экран каталога: server-side faceted search + infinite scroll.
@@ -220,6 +221,7 @@ class _CatalogScreenState extends State<CatalogScreen> {
               child: Center(child: CircularProgressIndicator()),
             ),
           ),
+        const SliverToBoxAdapter(child: MerchantLegalCompactFooter()),
         const SliverToBoxAdapter(child: SizedBox(height: 24)),
       ],
     );

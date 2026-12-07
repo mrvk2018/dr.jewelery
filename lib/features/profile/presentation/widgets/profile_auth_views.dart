@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import '../../../../core/extensions/context_extensions.dart';
+import '../../../../shared/widgets/merchant_legal_widgets.dart';
 import '../../../../core/l10n/app_language.dart';
 import '../../../../core/l10n/profile_localizations.dart';
 import '../../../../core/widgets/krw_text.dart';
@@ -209,77 +210,7 @@ class ProfileAuthenticatedView extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 8),
-        Container(
-          width: double.infinity,
-          padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 8),
-          decoration: BoxDecoration(
-            border: Border(
-              top: BorderSide(
-                color: AppColors.textSecondary.withValues(alpha: 0.2),
-                width: 0.5,
-              ),
-            ),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(
-                '상호: 닥터 유벨리르카 | 대표자: PAK ANDREI',
-                style: AppTypography.productMeta().copyWith(
-                  fontSize: 11,
-                  color: AppColors.textSecondary,
-                  height: 1.45,
-                ),
-              ),
-              const SizedBox(height: 6),
-              Text(
-                '사업자등록번호: 727-09-01295',
-                style: AppTypography.productMeta().copyWith(
-                  fontSize: 11,
-                  color: AppColors.textSecondary,
-                  height: 1.45,
-                ),
-              ),
-              const SizedBox(height: 6),
-              Text(
-                '통신판매업신고번호: 제 2026-인천연수구-2463 호',
-                style: AppTypography.productMeta().copyWith(
-                  fontSize: 11,
-                  color: AppColors.textSecondary,
-                  height: 1.45,
-                ),
-              ),
-              const SizedBox(height: 6),
-              Text(
-                '주소: 인천광역시 연수구 함박로 81, 101호(연수동)',
-                style: AppTypography.productMeta().copyWith(
-                  fontSize: 11,
-                  color: AppColors.textSecondary,
-                  height: 1.45,
-                ),
-              ),
-              const SizedBox(height: 6),
-              Text(
-                '고객센터: 010-2303-8257 | 이메일: [고객센터 이메일 입력]',
-                style: AppTypography.productMeta().copyWith(
-                  fontSize: 11,
-                  color: AppColors.textSecondary,
-                  height: 1.45,
-                ),
-              ),
-              const SizedBox(height: 6),
-              Text(
-                '본 상점은 고객님의 안전거래를 위해 토스페이먼츠의 구매안전(에스크로) 서비스를 이용하고 있습니다.',
-                style: AppTypography.productMeta().copyWith(
-                  fontSize: 11,
-                  color: AppColors.textSecondary,
-                  height: 1.45,
-                ),
-              ),
-            ],
-          ),
-        ),
+        const MerchantLegalCompactFooter(),
         ProfileVersionLabel(onSecretTap: onSecretAdminTap),
       ],
     );

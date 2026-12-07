@@ -11,7 +11,16 @@ class TossPaymentRedirect {
 
   static bool matchesRedirect(String url, String configuredRedirect) {
     if (configuredRedirect.isEmpty) return false;
-    return url.startsWith(configuredRedirect);
+    if (url.startsWith(configuredRedirect)) return true;
+
+    final parsed = Uri.tryParse(url);
+    final expected = Uri.tryParse(configuredRedirect);
+    if (parsed == null || expected == null) return false;
+
+    return parsed.scheme == expected.scheme &&
+        parsed.host == expected.host &&
+        (parsed.path == expected.path ||
+            parsed.path.startsWith('${expected.path}/'));
   }
 
   /// `null` — redirect не относится к success/fail или payload ещё неполный.

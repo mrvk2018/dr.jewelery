@@ -86,33 +86,6 @@ async function confirmWithToss(
   return { ok: true, data: body };
 }
 
-function orderRowFromDraft(draft: OrderDraftRow) {
-  const payload = draft.payload ?? {};
-  const pick = (key: string): string | undefined => {
-    const fromPayload = payload[key];
-    if (typeof fromPayload === "string" && fromPayload.trim()) {
-      return fromPayload.trim();
-    }
-    return undefined;
-  };
-
-  return {
-    id: draft.id,
-    user_id: draft.user_id,
-    product_name: pick("product_name") ?? "Заказ",
-    amount: draft.calculated_amount,
-    status: "paid",
-    customer_name: pick("customer_name") ?? "Покупатель",
-    shipping_postal_code: pick("shipping_postal_code") ?? "",
-    shipping_road_address: pick("shipping_road_address") ?? "",
-    shipping_detail_address: pick("shipping_detail_address") ?? "",
-    recipient_name: pick("recipient_name") ?? "",
-    recipient_phone: pick("recipient_phone") ?? "",
-    ...(pick("seller_code") ? { seller_code: pick("seller_code") } : {}),
-    ...(pick("seller_name") ? { seller_name: pick("seller_name") } : {}),
-  };
-}
-
 async function markDraftFailed(
   supabase: ReturnType<typeof createClient>,
   draftId: string,
@@ -233,47 +206,43 @@ Deno.serve(async (req: Request): Promise<Response> => {
       );
     }
 
-    const { error: confirmDraftError } = await supabase
-      .from("order_drafts")
-      .update({ status: "confirmed" })
-      .eq("id", orderId);
-
-    if (confirmDraftError) {
-      return jsonResponse(
-        { success: false, error: confirmDraftError.message },
-        500,
-      );
-    }
-
-    const { error: orderError } = await supabase.from("orders").insert(
-      orderRowFromDraft(draft),
+    const { data: saleData, error: saleError } = await supabase.rpc(
+      "confirm_toss_order_sale",
+      {
+        p_order_draft_id: orderId,
+        p_payment_key: paymentKey,
+        p_toss_order_id: orderId,
+        p_amount: paidAmount,
+      },
     );
 
-    if (orderError) {
+    if (saleError) {
+      console.error("confirm_toss_order_sale failed:", saleError.message);
+      await markDraftFailed(supabase, orderId);
       return jsonResponse(
         {
           success: false,
-          error: "Payment confirmed but order persist failed",
-          details: orderError.message,
+          error: "Payment confirmed but sale persist failed",
+          details: saleError.message,
         },
         500,
       );
     }
 
-    // TODO(prod): в одной транзакции Supabase пометить купленные SKU как `sold`:
-    // const productIds = (draft.payload?.line_item_ids as string[]) ?? [draft.product_id];
-    // await supabase.rpc("mark_products_sold_after_payment", {
-    //   p_draft_id: orderId,
-    //   p_product_ids: productIds,
-    // });
-    // -- SQL внутри RPC:
-    // -- BEGIN;
-    // -- UPDATE public.products SET status = 'sold', updated_at = now()
-    // --   WHERE id = ANY(p_product_ids) AND status IN ('active', 'reserved');
-    // -- UPDATE public.order_drafts SET status = 'fulfilled' WHERE id = p_draft_id;
-    // -- COMMIT;
+    const saleResult = saleData as { ok?: boolean; error?: string } | null;
+    if (!saleResult || saleResult.ok !== true) {
+      await markDraftFailed(supabase, orderId);
+      return jsonResponse(
+        {
+          success: false,
+          error: saleResult?.error ?? "confirm_toss_order_sale returned not ok",
+          details: saleData,
+        },
+        500,
+      );
+    }
 
-    return jsonResponse({ success: true, toss: tossResult.data });
+    return jsonResponse({ success: true, toss: tossResult.data, sale: saleData });
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
     await markDraftFailed(supabase, orderId).catch(() => undefined);

@@ -7,6 +7,8 @@ import 'dart:ui_web' as ui_web;
 
 import 'package:flutter/material.dart';
 
+import '../../../../core/extensions/context_extensions.dart';
+import '../../../../core/l10n/checkout_localizations.dart';
 import '../../../../core/services/korean_address_service.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_typography.dart';
@@ -108,7 +110,10 @@ class _DaumPostcodeWebHostState extends State<DaumPostcodeWebHost> {
 
     if (map['error'] != null) {
       setState(() {
-        _loadError = 'Сервис Daum недоступен. Введите адрес вручную.';
+        _loadError = checkoutTr(
+          CheckoutStringKeys.daumServiceUnavailable,
+          context.langCode,
+        );
         _isReady = true;
       });
       return;

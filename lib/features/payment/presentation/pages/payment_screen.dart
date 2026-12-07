@@ -237,7 +237,7 @@ class _PaymentScreenState extends State<PaymentScreen> {
 
       if (TossPaymentsConfig.tossClientKey.trim().isEmpty) {
         throw StateError(
-          'Toss Payments: не настроен client key (TossPaymentsConfig.tossClientKey).',
+          tr(PaymentStringKeys.tossClientKeyMissing),
         );
       }
 
@@ -486,7 +486,7 @@ class _PaymentScreenState extends State<PaymentScreen> {
                     ),
                     const SizedBox(height: 24),
                     Text(
-                      'Способ оплаты выбирается на следующем шаге в защищённом окне Toss Payments (карта, KakaoPay, перевод и др.).',
+                      tr(PaymentStringKeys.tossMethodHint),
                       textAlign: TextAlign.center,
                       style: AppTypography.productMeta().copyWith(
                         fontSize: 14,
@@ -507,7 +507,7 @@ class _PaymentScreenState extends State<PaymentScreen> {
               validationMessage: _validationMessage,
               onConfirm: _confirmPayment,
               bottomInset: bottomInset,
-              label: 'Оплатить через Toss Payments',
+              label: tr(PaymentStringKeys.payViaToss),
               isBusy: _isConfirmingPayment,
               isTermsAccepted: _isTermsAccepted,
               onTermsAcceptedChanged: (value) {

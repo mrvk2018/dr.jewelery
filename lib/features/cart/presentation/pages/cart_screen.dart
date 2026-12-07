@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../../../../core/extensions/context_extensions.dart';
+import '../../../../core/l10n/cart_localizations.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_typography.dart';
 import '../../../checkout/presentation/pages/checkout_screen.dart';
@@ -74,16 +76,21 @@ class _CartScreenState extends State<CartScreen> {
         );
         final selectedDiscount = selectedSubtotal - selectedSaleSubtotal;
 
+        final lang = context.langCode;
+
         return Scaffold(
           backgroundColor: AppColors.background,
           appBar: AppBar(
-            title: Text('Корзина', style: AppTypography.heading(fontSize: 24)),
+            title: Text(
+              context.l10n.cart,
+              style: AppTypography.heading(fontSize: 24),
+            ),
             actions: [
               if (cart.items.isNotEmpty)
                 TextButton(
                   onPressed: cart.clear,
                   child: Text(
-                    'Очистить',
+                    cartTr(CartStringKeys.clear, lang),
                     style: AppTypography.caption(color: AppColors.textSecondary),
                   ),
                 ),
@@ -114,7 +121,11 @@ class _CartScreenState extends State<CartScreen> {
                   padding: const EdgeInsets.all(16),
                   children: [
                     Text(
-                      'Товары (${cart.itemCount})',
+                      cartTrFormat(
+                        CartStringKeys.itemsHeading,
+                        lang,
+                        {'count': cart.itemCount},
+                      ),
                       style: AppTypography.heading(fontSize: 18),
                     ),
                     const SizedBox(height: 12),
@@ -168,6 +179,7 @@ class _CartScreenState extends State<CartScreen> {
 class _EmptyCartView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
+    final lang = context.langCode;
     return Center(
       child: Padding(
         padding: const EdgeInsets.all(16),
@@ -181,12 +193,12 @@ class _EmptyCartView extends StatelessWidget {
             ),
             const SizedBox(height: 16),
             Text(
-              'Корзина пуста',
+              cartTr(CartStringKeys.emptyTitle, lang),
               style: AppTypography.heading(fontSize: 22),
             ),
             const SizedBox(height: 8),
             Text(
-              'Добавьте украшения из каталога или главной страницы',
+              cartTr(CartStringKeys.emptySubtitle, lang),
               textAlign: TextAlign.center,
               style: AppTypography.productMeta().copyWith(fontSize: 14),
             ),

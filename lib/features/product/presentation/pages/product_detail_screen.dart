@@ -5,6 +5,7 @@ import '../../../../core/extensions/context_extensions.dart';
 import '../../../../core/utils/product_size_utils.dart';
 import '../../../../shared/providers/cart_controller.dart';
 import '../../../../core/l10n/localized_text.dart';
+import '../../../../core/l10n/profile_localizations.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_typography.dart';
 import '../../../../core/widgets/krw_text.dart';
@@ -48,8 +49,13 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
   bool _ensureCanPurchase() {
     if (product.isOutOfStock) return false;
     if (_requiresSize && _selectedSize == null) {
+      final lang = context.langCode;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Выберите размер изделия')),
+        SnackBar(
+          content: Text(
+            LocalizedText.productDetail('selectSize', languageCode: lang),
+          ),
+        ),
       );
       return false;
     }
@@ -64,13 +70,14 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
       selectedSize: _selectedSize,
     );
 
+    final lang = context.langCode;
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: const Text('Товар добавлен в корзину'),
+        content: Text(context.l10n.productAddedToCart),
         behavior: SnackBarBehavior.floating,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
         action: SnackBarAction(
-          label: 'OK',
+          label: profileTr(ProfileStringKeys.ok, lang),
           onPressed: () {},
         ),
       ),
@@ -112,7 +119,8 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
           style: AppTypography.heading(fontSize: 18),
         ),
       ),
-      bottomNavigationBar: Center(
+      bottomNavigationBar: Align(
+        alignment: Alignment.bottomCenter,
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 960),
           child: _ProductActionBar(
@@ -122,28 +130,27 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
           ),
         ),
       ),
-      body: SingleChildScrollView(
-        child: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 960),
+      body: Align(
+        alignment: Alignment.topCenter,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 960),
+          child: SingleChildScrollView(
             child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-            const SizedBox(height: 8),
-            ProductGallery(
-              product: product,
-              isFavorite: favorites.isFavorite(product),
-              onFavoriteToggle: () => favorites.toggleFavorite(product),
-            ),
-            Padding(
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
+                const SizedBox(height: 8),
+                ProductGallery(
+                  product: product,
+                  isFavorite: favorites.isFavorite(product),
+                  onFavoriteToggle: () => favorites.toggleFavorite(product),
+                ),
+                Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
                   Text(
-                    product.nameTranslations[languageCode] ??
-                        product.nameTranslations['ru'] ??
-                        '',
+                    product.localizedName(languageCode),
                     style: AppTypography.heading(fontSize: 24),
                   ),
                   const SizedBox(height: 8),
@@ -161,7 +168,11 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                   if (sizeLabel.isNotEmpty) ...[
                     const SizedBox(height: 12),
                     Text(
-                      'Размер: $sizeLabel',
+                      LocalizedText.productDetailFormat(
+                        'sizeLabel',
+                        languageCode: languageCode,
+                        params: {'size': sizeLabel},
+                      ),
                       style: AppTypography.productMeta().copyWith(
                         fontSize: 14,
                         color: AppColors.textPrimary,
@@ -177,8 +188,13 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                     },
                     onSizeGuideTap: () {
                       ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(
-                          content: Text('Гид по размерам будет доступен позже'),
+                        SnackBar(
+                          content: Text(
+                            LocalizedText.productDetail(
+                              'sizeGuideSoon',
+                              languageCode: languageCode,
+                            ),
+                          ),
                         ),
                       );
                     },
@@ -193,9 +209,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                   ),
                   const SizedBox(height: 8),
                   Text(
-                    product.descriptionTranslations[languageCode] ??
-                        product.descriptionTranslations['ru'] ??
-                        '',
+                    product.localizedDescription(languageCode),
                     style: AppTypography.productMeta().copyWith(
                       fontSize: 14,
                       height: 1.5,
@@ -257,10 +271,10 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                         ? '0'
                         : '${product.stockQuantity}',
                   ),
-                  const SizedBox(height: 80),
-                ],
-              ),
-            ),
+                      const SizedBox(height: 80),
+                    ],
+                  ),
+                ),
               ],
             ),
           ),

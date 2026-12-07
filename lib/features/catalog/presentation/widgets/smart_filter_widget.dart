@@ -3,6 +3,9 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../../../../core/extensions/context_extensions.dart';
+import '../../../../core/l10n/catalog_ui_localizations.dart';
+import '../../../../core/l10n/localized_text.dart';
 import '../../../../core/constants/jewelry_category_subtypes.dart';
 import '../../../../core/constants/jewelry_gem_inserts.dart';
 import '../../../../core/services/database_service.dart';
@@ -229,6 +232,7 @@ class _SmartFilterWidgetState extends State<SmartFilterWidget> {
       (_selectedStoreLocation != null ? 1 : 0);
 
   Widget _buildActionButtons() {
+    final lang = context.langCode;
     return Wrap(
       spacing: 8,
       runSpacing: 6,
@@ -237,20 +241,26 @@ class _SmartFilterWidgetState extends State<SmartFilterWidget> {
         _CompactActionButton(
           icon: Icons.tune_rounded,
           label: _selectedSlangTags.isEmpty
-              ? 'Дополнительно'
-              : 'Доп. (${_selectedSlangTags.length})',
+              ? catalogUiTr(CatalogUiStringKeys.additional, lang)
+              : catalogUiTrFormat(
+                  CatalogUiStringKeys.additionalCount,
+                  lang,
+                  {'count': _selectedSlangTags.length},
+                ),
           onPressed: _isApplying ? null : _openAdditionalFilterDialog,
           outlined: true,
         ),
         _CompactActionButton(
           icon: Icons.refresh_rounded,
-          label: 'Сбросить',
+          label: catalogUiTr(CatalogUiStringKeys.reset, lang),
           onPressed: _isApplying ? null : _resetFilter,
           outlined: true,
         ),
         _CompactActionButton(
           icon: Icons.search_rounded,
-          label: _isApplying ? 'Загрузка…' : 'Показать',
+          label: _isApplying
+              ? catalogUiTr(CatalogUiStringKeys.loading, lang)
+              : catalogUiTr(CatalogUiStringKeys.show, lang),
           onPressed: _isApplying ? null : _applyFilter,
           loading: _isApplying,
           filled: true,
@@ -260,6 +270,7 @@ class _SmartFilterWidgetState extends State<SmartFilterWidget> {
   }
 
   Widget _buildCompactFilterBody(double maxWidth) {
+    final lang = context.langCode;
     final fiveInRow = maxWidth >= 680;
     final twoInRow = maxWidth >= 360 && !fiveInRow;
     final categoryRowWithActions = maxWidth >= 840;
@@ -293,7 +304,7 @@ class _SmartFilterWidgetState extends State<SmartFilterWidget> {
 
     final minField = _FilterTextField(
       controller: _minPriceController,
-      label: 'От (₩)',
+      label: catalogUiTr(CatalogUiStringKeys.priceFrom, lang),
       compact: true,
       keyboardType: TextInputType.number,
       inputFormatters: [FilteringTextInputFormatter.digitsOnly],
@@ -301,7 +312,7 @@ class _SmartFilterWidgetState extends State<SmartFilterWidget> {
     );
     final maxField = _FilterTextField(
       controller: _maxPriceController,
-      label: 'До (₩)',
+      label: catalogUiTr(CatalogUiStringKeys.priceTo, lang),
       compact: true,
       keyboardType: TextInputType.number,
       inputFormatters: [FilteringTextInputFormatter.digitsOnly],
@@ -309,7 +320,7 @@ class _SmartFilterWidgetState extends State<SmartFilterWidget> {
     );
     final sizeField = _FilterTextField(
       controller: _sizeController,
-      label: 'Размер',
+      label: catalogUiTr(CatalogUiStringKeys.size, lang),
       compact: true,
       keyboardType: const TextInputType.numberWithOptions(decimal: true),
       inputFormatters: [
@@ -319,13 +330,13 @@ class _SmartFilterWidgetState extends State<SmartFilterWidget> {
     );
     final skuField = _FilterTextField(
       controller: _skuController,
-      label: 'Артикул (SKU)',
+      label: catalogUiTr(CatalogUiStringKeys.sku, lang),
       compact: true,
       onSubmitted: _submitFilterField,
     );
     final weightField = _FilterTextField(
       controller: _weightController,
-      label: 'Вес, г',
+      label: catalogUiTr(CatalogUiStringKeys.weight, lang),
       compact: true,
       keyboardType: const TextInputType.numberWithOptions(decimal: true),
       inputFormatters: [
@@ -366,7 +377,7 @@ class _SmartFilterWidgetState extends State<SmartFilterWidget> {
       runSpacing: 4,
       children: [
         Text(
-          'Категория',
+          catalogUiTr(CatalogUiStringKeys.category, lang),
           style: AppTypography.productMeta().copyWith(
             fontSize: 11,
             fontWeight: FontWeight.w700,
@@ -375,6 +386,7 @@ class _SmartFilterWidgetState extends State<SmartFilterWidget> {
         ...SmartFilterWidget.categoryFilterLabels.map(
           (label) => _CompactFilterChip(
             label: label,
+            displayLabel: LocalizedText.attribute(label, languageCode: lang),
             selected: _selectedCategoryTags.contains(label),
             onTap: _isApplying ? null : () => _toggleCategoryTag(label),
           ),
@@ -397,7 +409,7 @@ class _SmartFilterWidgetState extends State<SmartFilterWidget> {
                 runSpacing: 4,
                 children: [
                   Text(
-                    'Магазин',
+                    catalogUiTr(CatalogUiStringKeys.store, lang),
                     style: AppTypography.productMeta().copyWith(
                       fontSize: 11,
                       fontWeight: FontWeight.w700,
@@ -405,11 +417,14 @@ class _SmartFilterWidgetState extends State<SmartFilterWidget> {
                   ),
                   _CompactFilterChip(
                     label: 'Все',
+                    displayLabel: catalogUiTr(CatalogUiStringKeys.storeAll, lang),
                     selected: _selectedStoreLocation == null,
                     onTap: _isApplying ? null : () => _selectStoreFilter(null),
                   ),
                   _CompactFilterChip(
                     label: 'Инчхон',
+                    displayLabel:
+                        catalogUiTr(CatalogUiStringKeys.storeIncheon, lang),
                     selected: _selectedStoreLocation == StoreLocationCode.icn,
                     onTap: _isApplying
                         ? null
@@ -418,6 +433,8 @@ class _SmartFilterWidgetState extends State<SmartFilterWidget> {
                   ),
                   _CompactFilterChip(
                     label: 'Ансан',
+                    displayLabel:
+                        catalogUiTr(CatalogUiStringKeys.storeAnsan, lang),
                     selected: _selectedStoreLocation == StoreLocationCode.ans,
                     onTap: _isApplying
                         ? null
@@ -431,7 +448,7 @@ class _SmartFilterWidgetState extends State<SmartFilterWidget> {
                     color: AppColors.border,
                   ),
                   Text(
-                    'Металл',
+                    catalogUiTr(CatalogUiStringKeys.metal, lang),
                     style: AppTypography.productMeta().copyWith(
                       fontSize: 11,
                       fontWeight: FontWeight.w700,
@@ -447,6 +464,8 @@ class _SmartFilterWidgetState extends State<SmartFilterWidget> {
                       };
                       return _CompactFilterChip(
                         label: label,
+                        displayLabel:
+                            LocalizedText.attribute(label, languageCode: lang),
                         selected: _selectedMetalTags.contains(label),
                         onTap: _isApplying ? null : () => _toggleMetalTag(label),
                         tone: tone,
@@ -479,7 +498,11 @@ class _SmartFilterWidgetState extends State<SmartFilterWidget> {
         if (_selectedSlangTags.isNotEmpty) ...[
           const SizedBox(height: 4),
           Text(
-            'Сленг: ${_selectedSlangTags.join(', ')}',
+            catalogUiTrFormat(
+              CatalogUiStringKeys.slangPrefix,
+              lang,
+              {'tags': _selectedSlangTags.join(', ')},
+            ),
             style: AppTypography.productMeta().copyWith(fontSize: 11),
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
@@ -493,6 +516,7 @@ class _SmartFilterWidgetState extends State<SmartFilterWidget> {
 
   @override
   Widget build(BuildContext context) {
+    final lang = context.langCode;
     final compact = widget.compactAdminLayout;
 
     final content = Material(
@@ -519,7 +543,7 @@ class _SmartFilterWidgetState extends State<SmartFilterWidget> {
                   children: [
                     Expanded(
                       child: Text(
-                        'Фильтр витрины',
+                        catalogUiTr(CatalogUiStringKeys.showroomFilter, lang),
                         style: AppTypography.heading(
                           fontSize: compact ? 14 : 18,
                         ),
@@ -529,7 +553,11 @@ class _SmartFilterWidgetState extends State<SmartFilterWidget> {
                       Padding(
                         padding: const EdgeInsets.only(right: 6),
                         child: Text(
-                          'активно: $_activeFacetCount',
+                          catalogUiTrFormat(
+                            CatalogUiStringKeys.activeCount,
+                            lang,
+                            {'count': _activeFacetCount},
+                          ),
                           style: AppTypography.productMeta().copyWith(
                             fontSize: 11,
                             color: AppColors.textSecondary,
@@ -556,7 +584,9 @@ class _SmartFilterWidgetState extends State<SmartFilterWidget> {
                           visualDensity: VisualDensity.compact,
                         ),
                         label: Text(
-                          _filterCollapsed ? 'Развернуть' : 'Свернуть',
+                          _filterCollapsed
+                              ? catalogUiTr(CatalogUiStringKeys.expand, lang)
+                              : catalogUiTr(CatalogUiStringKeys.collapse, lang),
                           style: const TextStyle(fontSize: 12),
                         ),
                       ),
@@ -681,10 +711,12 @@ class _CompactFilterChip extends StatelessWidget {
     required this.label,
     required this.selected,
     required this.onTap,
+    this.displayLabel,
     this.tone = _ShowroomFilterChipTone.neutral,
   });
 
   final String label;
+  final String? displayLabel;
   final bool selected;
   final VoidCallback? onTap;
   final _ShowroomFilterChipTone tone;
@@ -697,7 +729,7 @@ class _CompactFilterChip extends StatelessWidget {
 
     return FilterChip(
       label: Text(
-        label,
+        displayLabel ?? label,
         style: TextStyle(
           fontSize: 11,
           color: labelColor,

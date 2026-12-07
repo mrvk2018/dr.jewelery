@@ -74,28 +74,9 @@ class _PaymentSuccessScreenState extends State<PaymentSuccessScreen>
     final profile = ProfileScope.of(context);
     final languageCode = context.langCode;
     final names = cart.items
-        .map(
-          (item) =>
-              item.loadedProduct.nameTranslations[languageCode] ??
-              item.loadedProduct.nameTranslations['ru'] ??
-              '',
-        )
+        .map((item) => item.loadedProduct.localizedName(languageCode))
         .join(', ');
     final now = DateTime.now();
-    const months = [
-      'янв',
-      'фев',
-      'мар',
-      'апр',
-      'май',
-      'июн',
-      'июл',
-      'авг',
-      'сен',
-      'окт',
-      'ноя',
-      'дек',
-    ];
 
     profile.addOrder(
       OrderItem(
@@ -105,8 +86,10 @@ class _PaymentSuccessScreenState extends State<PaymentSuccessScreen>
         status: widget.status == OrderPaymentStatus.paid
             ? OrderStatus.paid
             : OrderStatus.newOrder,
-        dateLabel: '${now.day} ${months[now.month - 1]} ${now.year}',
-        customerName: profile.user.name.isEmpty ? 'Гость' : profile.user.name,
+        dateLabel: paymentFormatOrderDate(now, languageCode),
+        customerName: profile.user.name.isEmpty
+            ? paymentTr(PaymentStringKeys.guestCustomer, languageCode)
+            : profile.user.name,
       ),
     );
     cart.clear();

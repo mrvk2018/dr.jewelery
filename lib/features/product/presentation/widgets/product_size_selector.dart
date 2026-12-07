@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../../../../core/extensions/context_extensions.dart';
+import '../../../../core/l10n/localized_text.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_typography.dart';
 import '../../../../shared/models/product_item.dart';
@@ -44,12 +46,13 @@ class ProductSizeSelector extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (sizes.isEmpty) return const SizedBox.shrink();
+    final lang = context.langCode;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          'Размер',
+          LocalizedText.productDetail('sizeHeading', languageCode: lang),
           style: AppTypography.heading(fontSize: 18),
         ),
         const SizedBox(height: 12),
@@ -101,7 +104,7 @@ class ProductSizeSelector extends StatelessWidget {
         GestureDetector(
           onTap: onSizeGuideTap,
           child: Text(
-            'Как узнать свой размер?',
+            LocalizedText.productDetail('sizeGuideLink', languageCode: lang),
             style: AppTypography.caption(color: AppColors.accent).copyWith(
               fontSize: 12,
               decoration: TextDecoration.underline,

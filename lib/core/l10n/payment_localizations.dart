@@ -1,3 +1,5 @@
+import 'l10n_format.dart';
+
 export 'app_language.dart';
 
 /// Ключи строк экрана оплаты.
@@ -39,6 +41,21 @@ abstract final class PaymentStringKeys {
   static const soldOutMessage = 'sold_out_message';
   static const soldOutOk = 'sold_out_ok';
   static const loadingBankConfirm = 'loading_bank_confirm';
+  static const tossMethodHint = 'toss_method_hint';
+  static const payViaToss = 'pay_via_toss';
+  static const tossPayButton = 'toss_pay_button';
+  static const tossLoadingWidgets = 'toss_loading_widgets';
+  static const tossInitFailedWeb = 'toss_init_failed_web';
+  static const tossStartFailed = 'toss_start_failed';
+  static const tossWidgetLoadFailed = 'toss_widget_load_failed';
+  static const tossCancelledOrDeclined = 'toss_cancelled_or_declined';
+  static const tossIncompleteReturn = 'toss_incomplete_return';
+  static const tossConfirming = 'toss_confirming';
+  static const tossConfirmFailed = 'toss_confirm_failed';
+  static const tossConfirmTimeout = 'toss_confirm_timeout';
+  static const tossConfirmError = 'toss_confirm_error_prefix';
+  static const tossClientKeyMissing = 'toss_client_key_missing';
+  static const guestCustomer = 'guest_customer';
 }
 
 const paymentLocalizations = <String, Map<String, String>>{
@@ -305,6 +322,123 @@ const paymentLocalizations = <String, Map<String, String>>{
     'en': 'Processing payment with the bank…',
     'uz': 'Bank to\'lovini qayta ishlash…',
   },
+  PaymentStringKeys.tossMethodHint: {
+    'ru':
+        'Способ оплаты выбирается на следующем шаге в защищённом окне Toss Payments (карта, KakaoPay, перевод и др.).',
+    'kk':
+        'Төлем тәсілі Toss Payments қорғалған терезесінде таңдалады (карта, KakaoPay және т.б.).',
+    'ko':
+        '다음 단계의 Toss Payments 보안 창에서 결제 수단(카드, 카카오페이, 계좌이체 등)을 선택합니다.',
+    'en':
+        'On the next step, choose your payment method in the secure Toss Payments window (card, KakaoPay, transfer, etc.).',
+    'uz':
+        'To\'lov usuli keyingi bosqichda Toss Payments xavfsiz oynasida tanlanadi (karta, KakaoPay va boshqalar).',
+  },
+  PaymentStringKeys.payViaToss: {
+    'ru': 'Оплатить через Toss Payments',
+    'kk': 'Toss Payments арқылы төлеу',
+    'ko': 'Toss Payments로 결제',
+    'en': 'Pay with Toss Payments',
+    'uz': 'Toss Payments orqali to\'lash',
+  },
+  PaymentStringKeys.tossPayButton: {
+    'ru': 'Оплатить',
+    'kk': 'Төлеу',
+    'ko': '결제하기',
+    'en': 'Pay',
+    'uz': 'To\'lash',
+  },
+  PaymentStringKeys.tossLoadingWidgets: {
+    'ru': 'Загрузка Toss…',
+    'kk': 'Toss жүктелуде…',
+    'ko': 'Toss 불러오는 중…',
+    'en': 'Loading Toss…',
+    'uz': 'Toss yuklanmoqda…',
+  },
+  PaymentStringKeys.tossInitFailedWeb: {
+    'ru': 'Не удалось инициализировать Toss на Web.',
+    'kk': 'Web-те Toss іске қосылмады.',
+    'ko': '웹에서 Toss를 시작하지 못했습니다.',
+    'en': 'Could not initialize Toss on the web.',
+    'uz': 'Webda Toss ishga tushmadi.',
+  },
+  PaymentStringKeys.tossStartFailed: {
+    'ru': 'Не удалось начать оплату',
+    'kk': 'Төлемді бастау сәтсіз аяқталды',
+    'ko': '결제를 시작하지 못했습니다',
+    'en': 'Could not start payment',
+    'uz': 'To\'lovni boshlab bo\'lmadi',
+  },
+  PaymentStringKeys.tossWidgetLoadFailed: {
+    'ru':
+        'Не удалось загрузить виджет Toss. Обновите страницу и попробуйте снова.',
+    'kk': 'Toss виджеті жүктелмеді. Бетті жаңартып, қайталаңыз.',
+    'ko': 'Toss 위젯을 불러오지 못했습니다. 페이지를 새로고침한 뒤 다시 시도해 주세요.',
+    'en': 'Failed to load the Toss widget. Refresh the page and try again.',
+    'uz':
+        'Toss vidjeti yuklanmadi. Sahifani yangilab, qayta urinib ko\'ring.',
+  },
+  PaymentStringKeys.tossCancelledOrDeclined: {
+    'ru': 'Оплата отменена или отклонена банком.',
+    'kk': 'Төлем тоқтатылды немесе банк қабылдамады.',
+    'ko': '결제가 취소되었거나 은행에서 거절되었습니다.',
+    'en': 'Payment was cancelled or declined by the bank.',
+    'uz': 'To\'lov bekor qilindi yoki bank rad etdi.',
+  },
+  PaymentStringKeys.tossIncompleteReturn: {
+    'ru':
+        'Неполные данные возврата от Toss. Обновите страницу или проверьте заказ в профиле.',
+    'kk':
+        'Toss қайтару деректері толық емес. Бетті жаңартып, профильде тапсырысты тексеріңіз.',
+    'ko':
+        'Toss 결제 결과가 불완전합니다. 페이지를 새로고침하거나 프로필에서 주문을 확인해 주세요.',
+    'en':
+        'Incomplete return data from Toss. Refresh the page or check orders in your profile.',
+    'uz':
+        'Tossdan to\'liq bo\'lmagan ma\'lumot. Sahifani yangilang yoki profilda buyurtmani tekshiring.',
+  },
+  PaymentStringKeys.tossConfirming: {
+    'ru': 'Подтверждение оплаты…',
+    'kk': 'Төлемді растау…',
+    'ko': '결제 확인 중…',
+    'en': 'Confirming payment…',
+    'uz': 'To\'lov tasdiqlanmoqda…',
+  },
+  PaymentStringKeys.tossConfirmFailed: {
+    'ru': 'Не удалось подтвердить оплату.',
+    'kk': 'Төлемді растау сәтсіз аяқталды.',
+    'ko': '결제를 확인하지 못했습니다.',
+    'en': 'Could not confirm payment.',
+    'uz': 'To\'lovni tasdiqlab bo\'lmadi.',
+  },
+  PaymentStringKeys.tossConfirmTimeout: {
+    'ru': 'Таймаут подтверждения оплаты. Проверьте заказы в профиле.',
+    'kk': 'Төлемді растаудан уақыт асып кетті. Профильде тапсырысты тексеріңіз.',
+    'ko': '결제 확인 시간이 초과되었습니다. 프로필에서 주문을 확인해 주세요.',
+    'en': 'Payment confirmation timed out. Check orders in your profile.',
+    'uz': 'To\'lov tasdiqlash vaqti tugadi. Profilda buyurtmalarni tekshiring.',
+  },
+  PaymentStringKeys.tossConfirmError: {
+    'ru': 'Ошибка подтверждения: {error}',
+    'kk': 'Растау қатесі: {error}',
+    'ko': '확인 오류: {error}',
+    'en': 'Confirmation error: {error}',
+    'uz': 'Tasdiqlash xatosi: {error}',
+  },
+  PaymentStringKeys.tossClientKeyMissing: {
+    'ru': 'Toss Payments: не настроен client key (TossPaymentsConfig.tossClientKey).',
+    'kk': 'Toss Payments: client key бапталмаған.',
+    'ko': 'Toss Payments: client key가 설정되지 않았습니다.',
+    'en': 'Toss Payments: client key is not configured.',
+    'uz': 'Toss Payments: client key sozlanmagan.',
+  },
+  PaymentStringKeys.guestCustomer: {
+    'ru': 'Гость',
+    'kk': 'Қонақ',
+    'ko': '게스트',
+    'en': 'Guest',
+    'uz': 'Mehmon',
+  },
 };
 
 String paymentTr(String key, String languageCode) {
@@ -313,5 +447,92 @@ String paymentTr(String key, String languageCode) {
       key;
 }
 
+String paymentTrFormat(
+  String key,
+  String languageCode,
+  Map<String, Object?> params,
+) {
+  return formatL10n(paymentTr(key, languageCode), params);
+}
+
 /// Номер счёта Hana Bank для безналичного перевода.
 const hanaBankAccountNumber = '123-456789-01234';
+
+const _paymentMonthShort = <String, List<String>>{
+  'ru': [
+    'янв',
+    'фев',
+    'мар',
+    'апр',
+    'май',
+    'июн',
+    'июл',
+    'авг',
+    'сен',
+    'окт',
+    'ноя',
+    'дек',
+  ],
+  'kk': [
+    'қаң',
+    'ақп',
+    'нау',
+    'сәу',
+    'мам',
+    'мау',
+    'шіл',
+    'там',
+    'қыр',
+    'қаз',
+    'қар',
+    'жел',
+  ],
+  'ko': [
+    '1월',
+    '2월',
+    '3월',
+    '4월',
+    '5월',
+    '6월',
+    '7월',
+    '8월',
+    '9월',
+    '10월',
+    '11월',
+    '12월',
+  ],
+  'en': [
+    'Jan',
+    'Feb',
+    'Mar',
+    'Apr',
+    'May',
+    'Jun',
+    'Jul',
+    'Aug',
+    'Sep',
+    'Oct',
+    'Nov',
+    'Dec',
+  ],
+  'uz': [
+    'yan',
+    'fev',
+    'mar',
+    'apr',
+    'may',
+    'iyn',
+    'iyl',
+    'avg',
+    'sen',
+    'okt',
+    'noy',
+    'dek',
+  ],
+};
+
+String paymentFormatOrderDate(DateTime date, String languageCode) {
+  final months = _paymentMonthShort[languageCode] ?? _paymentMonthShort['en']!;
+  final month = months[(date.month - 1).clamp(0, 11)];
+  return '${date.day} $month ${date.year}';
+}

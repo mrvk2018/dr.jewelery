@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../../../../core/extensions/context_extensions.dart';
+import '../../../../core/l10n/catalog_ui_localizations.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_typography.dart';
 
@@ -22,6 +24,7 @@ class CatalogSearchBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final lang = context.langCode;
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
       child: Container(
@@ -50,7 +53,7 @@ class CatalogSearchBar extends StatelessWidget {
                   fontWeight: FontWeight.w500,
                 ).copyWith(fontSize: 14),
                 decoration: InputDecoration(
-                  hintText: 'Поиск украшений',
+                  hintText: catalogUiTr(CatalogUiStringKeys.searchHint, lang),
                   hintStyle: AppTypography.caption(
                     color: AppColors.textSecondary,
                   ).copyWith(fontSize: 14),
@@ -84,7 +87,7 @@ class CatalogSearchBar extends StatelessWidget {
                       ),
                       const SizedBox(width: 6),
                       Text(
-                        'Фильтры',
+                        catalogUiTr(CatalogUiStringKeys.filters, lang),
                         style: AppTypography.caption(
                           fontWeight: FontWeight.w600,
                         ).copyWith(fontSize: 13),

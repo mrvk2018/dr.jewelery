@@ -7,6 +7,8 @@ import 'dart:ui_web' as ui_web;
 
 import 'package:flutter/material.dart';
 
+import '../../../../core/extensions/context_extensions.dart';
+import '../../../../core/l10n/payment_localizations.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_typography.dart';
 import 'toss_payment_web_view_types.dart';
@@ -134,7 +136,10 @@ class _TossPaymentWebHostState extends State<TossPaymentWebHost> {
         root.append(script);
       } catch (error, stackTrace) {
         debugPrint('[TossWebHost] DOM mount error: $error\n$stackTrace');
-        root.text = 'Не удалось инициализировать Toss на Web.';
+        root.text = paymentTr(
+          PaymentStringKeys.tossInitFailedWeb,
+          context.langCode,
+        );
         Future.microtask(() {
           if (mounted) setState(() => _mountFailed = true);
         });
@@ -168,7 +173,8 @@ class _TossPaymentWebHostState extends State<TossPaymentWebHost> {
       return;
     }
     if (type == 'request-error') {
-      final msg = data['message']?.toString() ?? 'Не удалось начать оплату';
+      final msg = data['message']?.toString() ??
+          paymentTr(PaymentStringKeys.tossStartFailed, context.langCode);
       setState(() => _requestError = msg);
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
@@ -223,6 +229,7 @@ class _TossPaymentWebHostState extends State<TossPaymentWebHost> {
 
   @override
   Widget build(BuildContext context) {
+    final lang = context.langCode;
     return PopScope(
       canPop: false,
       onPopInvokedWithResult: (didPop, _) {
@@ -284,7 +291,7 @@ class _TossPaymentWebHostState extends State<TossPaymentWebHost> {
                       child: Padding(
                         padding: const EdgeInsets.all(24),
                         child: Text(
-                          'Не удалось загрузить виджет Toss. Обновите страницу и попробуйте снова.',
+                          paymentTr(PaymentStringKeys.tossWidgetLoadFailed, lang),
                           textAlign: TextAlign.center,
                           style: AppTypography.productMeta(),
                         ),
@@ -313,7 +320,12 @@ class _TossPaymentWebHostState extends State<TossPaymentWebHost> {
                       ),
                     ),
                     child: Text(
-                      _tossWidgetsReady ? 'Оплатить' : 'Загрузка Toss…',
+                      _tossWidgetsReady
+                          ? paymentTr(PaymentStringKeys.tossPayButton, lang)
+                          : paymentTr(
+                              PaymentStringKeys.tossLoadingWidgets,
+                              lang,
+                            ),
                       style: AppTypography.caption(
                         fontWeight: FontWeight.w700,
                         color: AppColors.textOnAccent,

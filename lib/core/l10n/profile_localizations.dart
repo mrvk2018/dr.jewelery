@@ -12,6 +12,21 @@ abstract final class ProfileStringKeys {
   static const deleteAccountConfirm = 'profile_delete_account_confirm';
   static const deleteAccountFailed = 'profile_delete_account_failed';
   static const deleteAccountSuccess = 'profile_delete_account_success';
+  static const myOrders = 'profile_my_orders';
+  static const noOrdersYet = 'profile_no_orders';
+  static const bonusBalance = 'profile_bonus_balance';
+  static const logout = 'profile_logout';
+  static const logoutAdmin = 'profile_logout_admin';
+  static const adminPanel = 'profile_admin_panel';
+  static const sellerPos = 'profile_seller_pos';
+  static const adminDeleteTitle = 'profile_admin_delete_title';
+  static const adminDeleteMessage = 'profile_admin_delete_message';
+  static const ok = 'profile_ok';
+  static const orderStatusNew = 'order_status_new';
+  static const orderStatusPaid = 'order_status_paid';
+  static const orderStatusInTransit = 'order_status_in_transit';
+  static const orderStatusDelivered = 'order_status_delivered';
+  static const loyaltyCard = 'profile_loyalty_card';
 }
 
 const _profileStrings = <String, Map<String, String>>{
@@ -113,6 +128,122 @@ const _profileStrings = <String, Map<String, String>>{
     'ko': '회원 탈퇴가 완료되었습니다.',
     'en': 'Your account was deleted. A new guest session was started.',
     'uz': 'Hisob o\'chirildi. Yangi mehmon sessiyasi boshlandi.',
+  },
+  ProfileStringKeys.myOrders: {
+    'ru': 'Мои заказы',
+    'kk': 'Менің тапсырыстарым',
+    'ko': '주문 내역',
+    'en': 'My orders',
+    'uz': 'Buyurtmalarim',
+  },
+  ProfileStringKeys.noOrdersYet: {
+    'ru': 'У вас пока нет заказов',
+    'kk': 'Әзірге тапсырыстар жоқ',
+    'ko': '주문 내역이 없습니다',
+    'en': 'You have no orders yet',
+    'uz': 'Hozircha buyurtmalar yo\'q',
+  },
+  ProfileStringKeys.bonusBalance: {
+    'ru': 'Бонусный баланс',
+    'kk': 'Бонус балансы',
+    'ko': '보너스 잔액',
+    'en': 'Bonus balance',
+    'uz': 'Bonus balansi',
+  },
+  ProfileStringKeys.logout: {
+    'ru': 'Выйти',
+    'kk': 'Шығу',
+    'ko': '로그아웃',
+    'en': 'Sign out',
+    'uz': 'Chiqish',
+  },
+  ProfileStringKeys.logoutAdmin: {
+    'ru': 'Выйти из админки',
+    'kk': 'Админнен шығу',
+    'ko': '관리자 모드 종료',
+    'en': 'Exit admin',
+    'uz': 'Admindan chiqish',
+  },
+  ProfileStringKeys.adminPanel: {
+    'ru': 'Панель управления',
+    'kk': 'Басқару панелі',
+    'ko': '관리자 패널',
+    'en': 'Admin panel',
+    'uz': 'Boshqaruv paneli',
+  },
+  ProfileStringKeys.sellerPos: {
+    'ru': 'Касса продавца (POS)',
+    'kk': 'Сатушы кассасы (POS)',
+    'ko': '판매자 POS',
+    'en': 'Seller POS',
+    'uz': 'Sotuvchi kassasi (POS)',
+  },
+  ProfileStringKeys.adminDeleteTitle: {
+    'ru': 'Ограничение профиля',
+    'kk': 'Профиль шектеуі',
+    'ko': '프로필 제한',
+    'en': 'Profile restriction',
+    'uz': 'Profil cheklovi',
+  },
+  ProfileStringKeys.adminDeleteMessage: {
+    'ru':
+        'Аккаунт администратора не может быть удален напрямую из приложения. '
+        'Пожалуйста, свяжитесь с главным офисом или поддержкой для передачи '
+        'прав управления.',
+    'kk':
+        'Әкімші тіркелгісін қосымшадан тікелей жоюға болмайды. Бас кеңсе '
+        'немесе қолдау қызметіне хабарласыңыз.',
+    'ko':
+        '관리자 계정은 앱에서 직접 삭제할 수 없습니다. 본사 또는 고객센터에 '
+        '문의해 권한 이전을 진행해 주세요.',
+    'en':
+        'Admin accounts cannot be deleted in the app. Contact headquarters or '
+        'support to transfer admin rights.',
+    'uz':
+        'Admin hisobini ilovadan to\'g\'ridan-to\'g\'ri o\'chirib bo\'lmaydi. '
+        'Bosh ofis yoki qo\'llab-quvvatlash bilan bog\'laning.',
+  },
+  ProfileStringKeys.ok: {
+    'ru': 'ОК',
+    'kk': 'ОК',
+    'ko': '확인',
+    'en': 'OK',
+    'uz': 'OK',
+  },
+  ProfileStringKeys.orderStatusNew: {
+    'ru': 'Новый',
+    'kk': 'Жаңа',
+    'ko': '신규',
+    'en': 'New',
+    'uz': 'Yangi',
+  },
+  ProfileStringKeys.orderStatusPaid: {
+    'ru': 'Оплачен',
+    'kk': 'Төленген',
+    'ko': '결제 완료',
+    'en': 'Paid',
+    'uz': 'To\'langan',
+  },
+  ProfileStringKeys.orderStatusInTransit: {
+    'ru': 'В пути',
+    'kk': 'Жолда',
+    'ko': '배송 중',
+    'en': 'In transit',
+    'uz': 'Yo\'lda',
+  },
+  ProfileStringKeys.orderStatusDelivered: {
+    'ru': 'Доставлен',
+    'kk': 'Жеткізілді',
+    'ko': '배송 완료',
+    'en': 'Delivered',
+    'uz': 'Yetkazildi',
+  },
+  ProfileStringKeys.loyaltyCard: {
+    'ru': 'Карта лояльности',
+    'kk': 'Адалдық картасы',
+    'ko': '멤버십 카드',
+    'en': 'Loyalty card',
+    'uz': 'Sodiqlik kartasi',
   },
 };
 

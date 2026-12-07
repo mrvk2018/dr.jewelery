@@ -1,19 +1,86 @@
 import 'app_locale_codes.dart';
 import 'catalog_copy.dart';
+import 'l10n_format.dart';
 
 export 'catalog_copy.dart';
 
 /// Утилиты для работы с Map локализованных текстов.
 abstract final class LocalizedText {
+  static final RegExp _cyrillic = RegExp(r'[\u0400-\u04FF]');
+
+  static bool containsCyrillic(String text) => _cyrillic.hasMatch(text);
+
   static String resolve(
     Map<String, String> values, {
     required String languageCode,
     String fallback = AppLocaleCodes.ru,
+    String category = '',
+    String metal = '',
+    String sku = '',
   }) {
-    if (values.isEmpty) return '';
+    if (values.isEmpty) {
+      return _maybeComposeTitle(
+        languageCode: languageCode,
+        category: category,
+        metal: metal,
+        sku: sku,
+      );
+    }
+
+    if (languageCode != AppLocaleCodes.ru) {
+      final localeValue = values[languageCode]?.trim() ?? '';
+      if (localeValue.isEmpty || containsCyrillic(localeValue)) {
+        final composed = _maybeComposeTitle(
+          languageCode: languageCode,
+          category: category,
+          metal: metal,
+          sku: sku,
+        );
+        if (composed.isNotEmpty) return composed;
+      } else {
+        return localeValue;
+      }
+    }
+
     return values[languageCode] ??
         values[fallback] ??
         values.values.firstWhere((value) => value.isNotEmpty, orElse: () => '');
+  }
+
+  static String resolveProductName({
+    required Map<String, String> values,
+    required String languageCode,
+    required String category,
+    required String metal,
+    required String sku,
+  }) {
+    return resolve(
+      values,
+      languageCode: languageCode,
+      category: category,
+      metal: metal,
+      sku: sku,
+    );
+  }
+
+  static String _maybeComposeTitle({
+    required String languageCode,
+    required String category,
+    required String metal,
+    required String sku,
+  }) {
+    final skuPart = sku.trim();
+    if (category.trim().isEmpty && metal.trim().isEmpty && skuPart.isEmpty) {
+      return '';
+    }
+    final metalPart = attribute(metal, languageCode: languageCode);
+    final categoryPart = attribute(category, languageCode: languageCode);
+    final template = productDetail('composedTitle', languageCode: languageCode);
+    return formatL10n(template, {
+      'metal': metalPart,
+      'category': categoryPart,
+      'sku': skuPart,
+    }).replaceAll(RegExp(r'\s+'), ' ').trim();
   }
 
   static Map<String, String> single(String languageCode, String text) {
@@ -58,6 +125,17 @@ abstract final class LocalizedText {
     final map = productDetailCopy[key];
     if (map == null) return key;
     return resolve(map, languageCode: languageCode);
+  }
+
+  static String productDetailFormat(
+    String key, {
+    required String languageCode,
+    required Map<String, Object?> params,
+  }) {
+    return formatL10n(
+      productDetail(key, languageCode: languageCode),
+      params,
+    );
   }
 
   static bool containsQuery(Map<String, String> values, String query) {

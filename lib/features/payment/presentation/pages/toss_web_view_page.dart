@@ -7,6 +7,8 @@ import 'package:url_launcher/url_launcher.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 import 'package:webview_flutter_android/webview_flutter_android.dart';
 
+import '../../../../core/extensions/context_extensions.dart';
+import '../../../../core/l10n/payment_localizations.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_typography.dart';
 import 'toss_payment_redirect.dart';
@@ -438,7 +440,15 @@ class _TossWebViewMobilePageState extends State<_TossWebViewMobilePage> {
                       ),
                     ),
                     child: Text(
-                      _tossWidgetsReady ? 'Оплатить' : 'Загрузка Toss…',
+                      _tossWidgetsReady
+                          ? paymentTr(
+                              PaymentStringKeys.tossPayButton,
+                              context.langCode,
+                            )
+                          : paymentTr(
+                              PaymentStringKeys.tossLoadingWidgets,
+                              context.langCode,
+                            ),
                       style: AppTypography.caption(
                         fontWeight: FontWeight.w700,
                         color: AppColors.textOnAccent,

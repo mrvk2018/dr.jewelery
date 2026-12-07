@@ -162,11 +162,12 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
   }
 
   Future<void> _applySellerPromo() async {
+    final lang = context.langCode;
     final profile = ProfileScope.of(context);
     if (!profile.isAuthenticated) {
       setState(() {
         _sellerPromoInfoMessage =
-            'Войдите в профиль, чтобы применить промокод продавца.';
+            checkoutTr(CheckoutStringKeys.sellerPromoSignIn, lang);
         _referralGoldDiscountPercent = 0;
         _referralSilverDiscountPercent = 0;
         _appliedSellerCode = '';
@@ -178,7 +179,8 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     final code = _sellerPromoController.text.trim();
     if (code.isEmpty) {
       setState(() {
-        _sellerPromoInfoMessage = 'Введите промокод продавца.';
+        _sellerPromoInfoMessage =
+            checkoutTr(CheckoutStringKeys.sellerPromoEmpty, lang);
         _referralGoldDiscountPercent = 0;
         _referralSilverDiscountPercent = 0;
         _appliedSellerCode = '';
@@ -204,9 +206,11 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
           _appliedSellerCode = '';
           _appliedSellerName = '';
           _sellerPromoInfoMessage = switch (result.errorCode) {
-            'not_authenticated' => 'Войдите в профиль для применения промокода.',
-            'invalid_code' => 'Промокод не найден или неактивен.',
-            _ => 'Не удалось применить промокод. Попробуйте позже.',
+            'not_authenticated' =>
+              checkoutTr(CheckoutStringKeys.sellerPromoAuthRequired, lang),
+            'invalid_code' =>
+              checkoutTr(CheckoutStringKeys.sellerPromoInvalid, lang),
+            _ => checkoutTr(CheckoutStringKeys.sellerPromoFailed, lang),
           };
         });
         return;
@@ -221,7 +225,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
           _appliedSellerCode = '';
           _appliedSellerName = '';
           _sellerPromoInfoMessage = result.message ??
-              'У вас уже привязан другой промокод продавца';
+              checkoutTr(CheckoutStringKeys.sellerPromoAlreadyLinked, lang);
         });
         await profile.refreshWalletFromCloud();
         if (!mounted) return;
@@ -236,10 +240,11 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
             result.sellerCode ?? SellerItem.normalizePromoCode(code);
         _appliedSellerName = result.sellerName?.trim() ?? '';
         _sellerPromoInfoMessage = _sellerPromoHasDiscount(result)
-            ? 'Промокод продавца применён. '
-                'Скидка: золото ${result.goldDiscountPercent}%, '
-                'серебро ${result.silverDiscountPercent}%.'
-            : 'Промокод продавца привязан к профилю.';
+            ? checkoutTrFormat(CheckoutStringKeys.sellerPromoApplied, lang, {
+                'gold': result.goldDiscountPercent,
+                'silver': result.silverDiscountPercent,
+              })
+            : checkoutTr(CheckoutStringKeys.sellerPromoLinked, lang);
       });
       await profile.refreshWalletFromCloud();
       if (!mounted) return;
@@ -354,7 +359,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     if (_checkoutBonusDeduction > maxAllowedBonus) {
       setState(
         () => _validationMessage =
-            'Ошибка: Превышен лимит списания бонусов (макс. 15%)',
+            checkoutTr(CheckoutStringKeys.bonusLimitError, context.langCode),
       );
       return;
     }
@@ -558,7 +563,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                     ),
                     const SizedBox(height: 8),
                     Text(
-                      'Если Daum недоступен — введите индекс и адрес вручную.',
+                      tr(CheckoutStringKeys.daumFallbackHint),
                       style: AppTypography.productMeta().copyWith(fontSize: 12),
                     ),
                     const SizedBox(height: 16),
@@ -614,7 +619,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
             ),
             const SizedBox(height: 16),
             _CheckoutSection(
-              title: 'Промокод продавца',
+              title: tr(CheckoutStringKeys.sellerPromoTitle),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
@@ -624,7 +629,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                       Expanded(
                         child: _CheckoutTextField(
                           controller: _sellerPromoController,
-                          hint: 'Код продавца / блогера',
+                          hint: tr(CheckoutStringKeys.sellerPromoHint),
                         ),
                       ),
                       const SizedBox(width: 8),
@@ -649,7 +654,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                                     color: AppColors.textOnPrimary,
                                   ),
                                 )
-                              : const Text('Применить'),
+                              : Text(tr(CheckoutStringKeys.apply)),
                         ),
                       ),
                     ],
@@ -677,9 +682,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                   ..._resolvedCheckoutItems().map(
                     (item) {
                       final lang = context.langCode;
-                      final name = item.loadedProduct.nameTranslations[lang] ??
-                          item.loadedProduct.nameTranslations['ru'] ??
-                          item.loadedProduct.sku;
+                      final name = item.loadedProduct.localizedName(lang);
                       final qtyLabel =
                           item.quantity > 1 ? ' ×${item.quantity}' : '';
                       return Padding(
@@ -687,7 +690,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                         child: Text(
                           item.isUnavailable
                               ? '• $name$qtyLabel · ${formatWon(item.lineTotal)} — '
-                                  '${context.langCode == 'ko' ? '주문 불가' : 'Unavailable'}'
+                                  '${tr(CheckoutStringKeys.checkoutItemUnavailable)}'
                               : '• $name$qtyLabel · ${formatWon(item.lineTotal)}',
                           style: AppTypography.productMeta().copyWith(
                             fontSize: 13,
@@ -707,7 +710,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                   if (_checkoutPromoDiscount > 0) ...[
                     const SizedBox(height: 8),
                     _SummaryRow(
-                      label: 'Промокод',
+                      label: tr(CheckoutStringKeys.promoLabel),
                       value: '- ${formatWon(_checkoutPromoDiscount)}',
                       valueColor: AppColors.accent,
                     ),
@@ -715,7 +718,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                   if (_checkoutBonusDeduction > 0) ...[
                     const SizedBox(height: 8),
                     _SummaryRow(
-                      label: 'Списание бонусов (до 15%)',
+                      label: tr(CheckoutStringKeys.bonusSpendLabel),
                       value: '- ${formatWon(_checkoutBonusDeduction)}',
                       valueColor: AppColors.accent,
                     ),
@@ -723,16 +726,21 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                   if (_hasReferralDiscount) ...[
                     const SizedBox(height: 8),
                     _SummaryRow(
-                      label:
-                          'Скидка по промокоду: золото $_referralGoldDiscountPercent%, '
-                          'серебро $_referralSilverDiscountPercent%',
+                      label: checkoutTrFormat(
+                        CheckoutStringKeys.referralDiscountLabel,
+                        context.langCode,
+                        {
+                          'gold': _referralGoldDiscountPercent,
+                          'silver': _referralSilverDiscountPercent,
+                        },
+                      ),
                       value: '- ${formatWon(_referralDiscountAmountKrw)}',
                       valueColor: AppColors.accent,
                     ),
                   ],
                   const SizedBox(height: 8),
                   _SummaryRow(
-                    label: 'К оплате (товары)',
+                    label: tr(CheckoutStringKeys.payableProducts),
                     value: formatWon(_payableProductsTotal),
                     valueColor: AppColors.textPrimary,
                   ),

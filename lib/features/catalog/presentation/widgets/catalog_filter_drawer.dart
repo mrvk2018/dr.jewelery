@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../../core/extensions/context_extensions.dart';
+import '../../../../core/l10n/catalog_ui_localizations.dart';
 import '../../../../core/l10n/localized_text.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_typography.dart';
@@ -26,6 +27,7 @@ class CatalogFilterDrawer extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final lang = context.langCode;
     return Drawer(
       width: MediaQuery.sizeOf(context).width * 0.88,
       backgroundColor: AppColors.background,
@@ -39,7 +41,7 @@ class CatalogFilterDrawer extends StatelessWidget {
                 padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
                 children: [
                   _FilterExpansionSection(
-                    title: 'Цена (₩)',
+                    title: catalogUiTr(CatalogUiStringKeys.price, lang),
                     initiallyExpanded: true,
                     child: _PriceRangeFields(
                       minKrw: draftFilters.priceMinKrw,
@@ -56,7 +58,7 @@ class CatalogFilterDrawer extends StatelessWidget {
                   ),
                   const SizedBox(height: 8),
                   _FilterExpansionSection(
-                    title: 'Размер',
+                    title: catalogUiTr(CatalogUiStringKeys.size, lang),
                     child: _SizeSelector(
                       selectedSizes: draftFilters.selectedSizes,
                       onToggle: (size) {
@@ -76,7 +78,7 @@ class CatalogFilterDrawer extends StatelessWidget {
                   ),
                   const SizedBox(height: 8),
                   _FilterExpansionSection(
-                    title: 'Металл',
+                    title: catalogUiTr(CatalogUiStringKeys.metal, lang),
                     initiallyExpanded: true,
                     child: _OptionWrap(
                       options: CatalogMetals.items,
@@ -94,7 +96,7 @@ class CatalogFilterDrawer extends StatelessWidget {
                   ),
                   const SizedBox(height: 8),
                   _FilterExpansionSection(
-                    title: 'Вставка',
+                    title: catalogUiTr(CatalogUiStringKeys.insert, lang),
                     initiallyExpanded: true,
                     child: _OptionWrap(
                       options: CatalogInserts.items,
@@ -141,14 +143,14 @@ class _DrawerHeader extends StatelessWidget {
         children: [
           Expanded(
             child: Text(
-              'Фильтры',
+              catalogUiTr(CatalogUiStringKeys.filters, context.langCode),
               style: AppTypography.heading(fontSize: 22),
             ),
           ),
           TextButton(
             onPressed: onReset,
             child: Text(
-              'Сбросить',
+              catalogUiTr(CatalogUiStringKeys.reset, context.langCode),
               style: AppTypography.caption(
                 color: AppColors.accent,
                 fontWeight: FontWeight.w600,
@@ -411,7 +413,10 @@ class _PriceRangeFieldsState extends State<_PriceRangeFields> {
             keyboardType: TextInputType.number,
             onChanged: (_) => _emit(),
             decoration: InputDecoration(
-              labelText: 'От',
+              labelText: catalogUiTr(
+                CatalogUiStringKeys.priceFrom,
+                context.langCode,
+              ),
               hintText: '0',
               border: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(10),
@@ -427,8 +432,14 @@ class _PriceRangeFieldsState extends State<_PriceRangeFields> {
             keyboardType: TextInputType.number,
             onChanged: (_) => _emit(),
             decoration: InputDecoration(
-              labelText: 'До',
-              hintText: 'Любая',
+              labelText: catalogUiTr(
+                CatalogUiStringKeys.priceTo,
+                context.langCode,
+              ),
+              hintText: catalogUiTr(
+                CatalogUiStringKeys.anyPrice,
+                context.langCode,
+              ),
               border: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(10),
               ),
@@ -477,8 +488,15 @@ class _ApplyButtonBar extends StatelessWidget {
           ),
           child: Text(
             resultCount > 0
-                ? 'Показать результаты ($resultCount)'
-                : 'Показать результаты',
+                ? catalogUiTrFormat(
+                    CatalogUiStringKeys.showResultsCount,
+                    context.langCode,
+                    {'count': resultCount},
+                  )
+                : catalogUiTr(
+                    CatalogUiStringKeys.showResults,
+                    context.langCode,
+                  ),
           ),
         ),
       ),

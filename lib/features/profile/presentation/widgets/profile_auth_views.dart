@@ -76,7 +76,7 @@ class ProfileAuthenticatedView extends StatelessWidget {
         ],
         const SizedBox(height: 16),
         Text(
-          'Мои заказы',
+          profileTr(ProfileStringKeys.myOrders, context.langCode),
           style: AppTypography.heading(fontSize: 20),
         ),
         const SizedBox(height: 12),
@@ -89,7 +89,7 @@ class ProfileAuthenticatedView extends StatelessWidget {
               border: Border.all(color: AppColors.border),
             ),
             child: Text(
-              'У вас пока нет заказов',
+              profileTr(ProfileStringKeys.noOrdersYet, context.langCode),
               style: AppTypography.productMeta().copyWith(fontSize: 14),
             ),
           )
@@ -110,7 +110,9 @@ class ProfileAuthenticatedView extends StatelessWidget {
             child: OutlinedButton.icon(
               onPressed: onOpenAdminPanel,
               icon: const Icon(Icons.admin_panel_settings_outlined),
-              label: const Text('Панель управления'),
+              label: Text(
+                profileTr(ProfileStringKeys.adminPanel, context.langCode),
+              ),
               style: OutlinedButton.styleFrom(
                 foregroundColor: AppColors.accent,
                 side: const BorderSide(color: AppColors.accent),
@@ -129,7 +131,9 @@ class ProfileAuthenticatedView extends StatelessWidget {
             child: OutlinedButton.icon(
               onPressed: onOpenSellerTerminal,
               icon: const Icon(Icons.point_of_sale_outlined),
-              label: const Text('Касса продавца (POS)'),
+              label: Text(
+                profileTr(ProfileStringKeys.sellerPos, context.langCode),
+              ),
               style: OutlinedButton.styleFrom(
                 foregroundColor: AppColors.primary,
                 side: const BorderSide(color: AppColors.border),
@@ -177,7 +181,11 @@ class ProfileAuthenticatedView extends StatelessWidget {
                 borderRadius: BorderRadius.circular(12),
               ),
             ),
-            child: Text(user.isAdmin ? 'Выйти из админки' : 'Выйти'),
+            child: Text(
+              user.isAdmin
+                  ? profileTr(ProfileStringKeys.logoutAdmin, context.langCode)
+                  : profileTr(ProfileStringKeys.logout, context.langCode),
+            ),
           ),
         ),
         const SizedBox(height: 8),
@@ -223,19 +231,25 @@ Future<void> _showAdminDeleteWarning(BuildContext context) {
     builder: (dialogContext) {
       return AlertDialog(
         title: Text(
-          'Ограничение профиля',
+          profileTr(
+            ProfileStringKeys.adminDeleteTitle,
+            dialogContext.langCode,
+          ),
           style: AppTypography.heading(fontSize: 18),
         ),
         content: Text(
-          'Аккаунт администратора не может быть удален напрямую из приложения. '
-          'Пожалуйста, свяжитесь с главным офисом или поддержкой для передачи '
-          'прав управления.',
+          profileTr(
+            ProfileStringKeys.adminDeleteMessage,
+            dialogContext.langCode,
+          ),
           style: AppTypography.productMeta().copyWith(height: 1.45),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(dialogContext).pop(),
-            child: const Text('ОК'),
+            child: Text(
+              profileTr(ProfileStringKeys.ok, dialogContext.langCode),
+            ),
           ),
         ],
       );
@@ -448,7 +462,10 @@ class _BonusBalanceCard extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'Бонусный баланс',
+                  profileTr(
+                    ProfileStringKeys.bonusBalance,
+                    context.langCode,
+                  ),
                   style: AppTypography.caption(
                     color: AppColors.textOnPrimary.withValues(alpha: 0.75),
                   ).copyWith(fontSize: 12),
@@ -501,7 +518,9 @@ class _OrderHistoryTile extends StatelessWidget {
                   style: AppTypography.productName(),
                 ),
               ),
-              _StatusChip(label: order.status.label),
+              _StatusChip(
+                label: order.status.localizedLabel(context.langCode),
+              ),
             ],
           ),
           const SizedBox(height: 8),

@@ -6,6 +6,8 @@ import 'package:flutter/material.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 import 'package:webview_flutter_android/webview_flutter_android.dart';
 
+import '../../../../core/extensions/context_extensions.dart';
+import '../../../../core/l10n/checkout_localizations.dart';
 import '../../../../core/services/korean_address_service.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_typography.dart';
@@ -64,9 +66,13 @@ class _DaumPostcodeWebViewPageState extends State<DaumPostcodeWebViewPage> {
               'code=${error.errorCode} description=${error.description}',
             );
             if (error.isForMainFrame == true && mounted) {
+              final lang = context.langCode;
               setState(
-                () => _loadError =
-                    'Не удалось загрузить Daum Postcode (${error.description})',
+                () => _loadError = checkoutTrFormat(
+                  CheckoutStringKeys.daumLoadFailed,
+                  lang,
+                  {'detail': error.description},
+                ),
               );
             }
           },
@@ -93,7 +99,10 @@ class _DaumPostcodeWebViewPageState extends State<DaumPostcodeWebViewPage> {
 
       if (decoded['error'] != null) {
         setState(
-          () => _loadError = 'Сервис Daum недоступен. Введите адрес вручную.',
+          () => _loadError = checkoutTr(
+            CheckoutStringKeys.daumServiceUnavailable,
+            context.langCode,
+          ),
         );
         return;
       }

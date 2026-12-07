@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
 
+import '../../../../core/extensions/context_extensions.dart';
+import '../../../../core/l10n/catalog_ui_localizations.dart';
+import '../../../../core/l10n/localized_text.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_typography.dart';
 import '../../../../core/utils/won_format.dart';
@@ -64,6 +67,7 @@ class _CatalogDesktopFilterSidebarState extends State<CatalogDesktopFilterSideba
 
   @override
   Widget build(BuildContext context) {
+    final lang = context.langCode;
     final draftFilters = widget.draftFilters;
     return Material(
       color: AppColors.cardBackground,
@@ -82,13 +86,13 @@ class _CatalogDesktopFilterSidebarState extends State<CatalogDesktopFilterSideba
                   children: [
                     Expanded(
                       child: Text(
-                        'Фильтры',
+                        catalogUiTr(CatalogUiStringKeys.filtersTitle, lang),
                         style: AppTypography.heading(fontSize: 20),
                       ),
                     ),
                     TextButton(
                       onPressed: widget.onReset,
-                      child: const Text('Сбросить'),
+                      child: Text(catalogUiTr(CatalogUiStringKeys.reset, lang)),
                     ),
                   ],
                 ),
@@ -98,7 +102,7 @@ class _CatalogDesktopFilterSidebarState extends State<CatalogDesktopFilterSideba
                   padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
                   children: [
                     Text(
-                      'Поиск',
+                      catalogUiTr(CatalogUiStringKeys.search, lang),
                       style: AppTypography.caption(
                         fontWeight: FontWeight.w600,
                       ).copyWith(fontSize: 13),
@@ -108,7 +112,10 @@ class _CatalogDesktopFilterSidebarState extends State<CatalogDesktopFilterSideba
                       controller: _searchController,
                       textInputAction: TextInputAction.search,
                       decoration: InputDecoration(
-                        hintText: 'SKU (поиск на сервере)',
+                        hintText: catalogUiTr(
+                          CatalogUiStringKeys.skuServerHint,
+                          lang,
+                        ),
                         filled: true,
                         fillColor: AppColors.background,
                         border: OutlineInputBorder(
@@ -129,7 +136,7 @@ class _CatalogDesktopFilterSidebarState extends State<CatalogDesktopFilterSideba
                     ),
                     const SizedBox(height: 20),
                     Text(
-                      'Категория',
+                      catalogUiTr(CatalogUiStringKeys.category, lang),
                       style: AppTypography.caption(
                         fontWeight: FontWeight.w600,
                       ).copyWith(fontSize: 13),
@@ -152,7 +159,7 @@ class _CatalogDesktopFilterSidebarState extends State<CatalogDesktopFilterSideba
                     ),
                     const SizedBox(height: 20),
                     Text(
-                      'Металл',
+                      catalogUiTr(CatalogUiStringKeys.metal, lang),
                       style: AppTypography.caption(
                         fontWeight: FontWeight.w600,
                       ).copyWith(fontSize: 13),
@@ -189,7 +196,7 @@ class _CatalogDesktopFilterSidebarState extends State<CatalogDesktopFilterSideba
                     ),
                     const SizedBox(height: 12),
                     Text(
-                      'Проба',
+                      catalogUiTr(CatalogUiStringKeys.assay, lang),
                       style: AppTypography.caption(
                         fontWeight: FontWeight.w600,
                       ).copyWith(fontSize: 13),
@@ -214,7 +221,7 @@ class _CatalogDesktopFilterSidebarState extends State<CatalogDesktopFilterSideba
                     ),
                     const SizedBox(height: 20),
                     Text(
-                      'Цена (₩)',
+                      catalogUiTr(CatalogUiStringKeys.price, lang),
                       style: AppTypography.caption(
                         fontWeight: FontWeight.w600,
                       ).copyWith(fontSize: 13),
@@ -249,7 +256,7 @@ class _CatalogDesktopFilterSidebarState extends State<CatalogDesktopFilterSideba
                     ),
                     const SizedBox(height: 12),
                     Text(
-                      'Вес (г)',
+                      catalogUiTr(CatalogUiStringKeys.weight, lang),
                       style: AppTypography.caption(
                         fontWeight: FontWeight.w600,
                       ).copyWith(fontSize: 13),
@@ -257,7 +264,7 @@ class _CatalogDesktopFilterSidebarState extends State<CatalogDesktopFilterSideba
                     const SizedBox(height: 4),
                     Text(
                       '${draftFilters.weightMinGrams.toStringAsFixed(1)} — '
-                      '${draftFilters.weightMaxGrams.toStringAsFixed(1)} г',
+                      '${draftFilters.weightMaxGrams.toStringAsFixed(1)}',
                       style: AppTypography.caption(
                         color: AppColors.textSecondary,
                       ).copyWith(fontSize: 12),
@@ -301,8 +308,12 @@ class _CatalogDesktopFilterSidebarState extends State<CatalogDesktopFilterSideba
                     ),
                     child: Text(
                       widget.resultCount > 0
-                          ? 'Применить (${widget.resultCount})'
-                          : 'Применить',
+                          ? catalogUiTrFormat(
+                              CatalogUiStringKeys.applyWithCount,
+                              lang,
+                              {'count': widget.resultCount},
+                            )
+                          : catalogUiTr(CatalogUiStringKeys.apply, lang),
                       style: AppTypography.caption(
                         color: AppColors.textOnPrimary,
                         fontWeight: FontWeight.w700,
@@ -338,7 +349,12 @@ class _ChipWrap extends StatelessWidget {
       children: [
         for (final option in options)
           FilterChip(
-            label: Text(option),
+            label: Text(
+              LocalizedText.attribute(
+                option,
+                languageCode: context.langCode,
+              ),
+            ),
             selected: selected.contains(option),
             onSelected: (_) => onToggle(option),
             selectedColor: AppColors.accent.withValues(alpha: 0.2),

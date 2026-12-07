@@ -1,3 +1,5 @@
+import '../../../../core/l10n/profile_localizations.dart';
+
 /// Статус заказа в системе.
 enum OrderStatus {
   newOrder('Новый'),
@@ -16,6 +18,16 @@ enum OrderStatus {
       'paid' => OrderStatus.paid,
       _ => OrderStatus.newOrder,
     };
+  }
+
+  String localizedLabel(String languageCode) {
+    final key = switch (this) {
+      OrderStatus.newOrder => ProfileStringKeys.orderStatusNew,
+      OrderStatus.paid => ProfileStringKeys.orderStatusPaid,
+      OrderStatus.inTransit => ProfileStringKeys.orderStatusInTransit,
+      OrderStatus.delivered => ProfileStringKeys.orderStatusDelivered,
+    };
+    return profileTr(key, languageCode);
   }
 }
 

@@ -1,4 +1,5 @@
 import '../utils/won_format.dart';
+import 'l10n_format.dart';
 
 export '../utils/won_format.dart';
 
@@ -36,6 +37,26 @@ abstract final class CheckoutStringKeys {
   static const errorRecipientName = 'error_recipient_name';
   static const errorPhone = 'error_phone';
   static const orderPlaced = 'order_placed';
+  static const sellerPromoTitle = 'seller_promo_title';
+  static const sellerPromoHint = 'seller_promo_hint';
+  static const apply = 'checkout_apply';
+  static const promoLabel = 'checkout_promo_label';
+  static const bonusSpendLabel = 'checkout_bonus_spend_label';
+  static const referralDiscountLabel = 'checkout_referral_discount_label';
+  static const payableProducts = 'checkout_payable_products';
+  static const daumFallbackHint = 'checkout_daum_fallback_hint';
+  static const bonusLimitError = 'checkout_bonus_limit_error';
+  static const sellerPromoSignIn = 'seller_promo_sign_in';
+  static const sellerPromoEmpty = 'seller_promo_empty';
+  static const sellerPromoAuthRequired = 'seller_promo_auth_required';
+  static const sellerPromoInvalid = 'seller_promo_invalid';
+  static const sellerPromoFailed = 'seller_promo_failed';
+  static const sellerPromoAlreadyLinked = 'seller_promo_already_linked';
+  static const sellerPromoApplied = 'seller_promo_applied';
+  static const sellerPromoLinked = 'seller_promo_linked';
+  static const checkoutItemUnavailable = 'checkout_item_unavailable';
+  static const daumLoadFailed = 'daum_load_failed';
+  static const daumServiceUnavailable = 'daum_service_unavailable';
 }
 
 const checkoutLocalizations = <String, Map<String, String>>{
@@ -249,12 +270,161 @@ const checkoutLocalizations = <String, Map<String, String>>{
     'en': 'Order placed successfully!',
     'uz': 'Buyurtma muvaffaqiyatli rasmiylashtirildi!',
   },
+  CheckoutStringKeys.sellerPromoTitle: {
+    'ru': 'Промокод продавца',
+    'kk': 'Сатушы промокоды',
+    'ko': '판매자 추천 코드',
+    'en': 'Seller referral code',
+    'uz': 'Sotuvchi promokodi',
+  },
+  CheckoutStringKeys.sellerPromoHint: {
+    'ru': 'Код продавца / блогера',
+    'kk': 'Сатушы / блогер коды',
+    'ko': '판매자·인플루언서 코드',
+    'en': 'Seller / blogger code',
+    'uz': 'Sotuvchi / bloger kodi',
+  },
+  CheckoutStringKeys.apply: {
+    'ru': 'Применить',
+    'kk': 'Қолдану',
+    'ko': '적용',
+    'en': 'Apply',
+    'uz': 'Qo\'llash',
+  },
+  CheckoutStringKeys.promoLabel: {
+    'ru': 'Промокод',
+    'kk': 'Промокод',
+    'ko': '프로모션 코드',
+    'en': 'Promo code',
+    'uz': 'Promokod',
+  },
+  CheckoutStringKeys.bonusSpendLabel: {
+    'ru': 'Списание бонусов (до 15%)',
+    'kk': 'Бонусты есептен шығару (15% дейін)',
+    'ko': '보너스 사용 (최대 15%)',
+    'en': 'Bonus deduction (up to 15%)',
+    'uz': 'Bonus yozish (15% gacha)',
+  },
+  CheckoutStringKeys.referralDiscountLabel: {
+    'ru':
+        'Скидка по промокоду: золото {gold}%, серебро {silver}%',
+    'kk': 'Промо жеңілдігі: алтын {gold}%, күміс {silver}%',
+    'ko': '추천 할인: 골드 {gold}%, 실버 {silver}%',
+    'en': 'Referral discount: gold {gold}%, silver {silver}%',
+    'uz': 'Promo chegirma: oltin {gold}%, kumush {silver}%',
+  },
+  CheckoutStringKeys.payableProducts: {
+    'ru': 'К оплате (товары)',
+    'kk': 'Төлемге (тауарлар)',
+    'ko': '결제 금액 (상품)',
+    'en': 'Due (products)',
+    'uz': 'To\'lov (mahsulotlar)',
+  },
+  CheckoutStringKeys.daumFallbackHint: {
+    'ru': 'Если Daum недоступен — введите индекс и адрес вручную.',
+    'kk': 'Daum қосылмаса — индекс пен мекенжайды қолмен енгізіңіз.',
+    'ko': '주소 검색이 되지 않으면 우편번호와 주소를 직접 입력해 주세요.',
+    'en': 'If address search fails, enter postal code and address manually.',
+    'uz': 'Daum ishlamasa, indeks va manzilni qo\'lda kiriting.',
+  },
+  CheckoutStringKeys.bonusLimitError: {
+    'ru': 'Ошибка: Превышен лимит списания бонусов (макс. 15%)',
+    'kk': 'Қате: бонус есептен шығару лимиті асып кетті (макс. 15%)',
+    'ko': '보너스 사용 한도(최대 15%)를 초과했습니다',
+    'en': 'Bonus deduction limit exceeded (max. 15%)',
+    'uz': 'Bonus yozish limiti oshib ketdi (maks. 15%)',
+  },
+  CheckoutStringKeys.sellerPromoSignIn: {
+    'ru': 'Войдите в профиль, чтобы применить промокод продавца.',
+    'kk': 'Сатушы промокодын қолдану үшін профильге кіріңіз.',
+    'ko': '판매자 코드를 적용하려면 프로필에서 로그인해 주세요.',
+    'en': 'Sign in on your profile to apply a seller referral code.',
+    'uz': 'Sotuvchi promokodini qo\'llash uchun profilingizga kiring.',
+  },
+  CheckoutStringKeys.sellerPromoEmpty: {
+    'ru': 'Введите промокод продавца.',
+    'kk': 'Сатушы промокодын енгізіңіз.',
+    'ko': '판매자 코드를 입력해 주세요.',
+    'en': 'Enter a seller referral code.',
+    'uz': 'Sotuvchi promokodini kiriting.',
+  },
+  CheckoutStringKeys.sellerPromoAuthRequired: {
+    'ru': 'Войдите в профиль для применения промокода.',
+    'kk': 'Промокод үшін профильге кіріңіз.',
+    'ko': '코드를 적용하려면 프로필에서 로그인해 주세요.',
+    'en': 'Sign in to your profile to apply the code.',
+    'uz': 'Promokod uchun profilingizga kiring.',
+  },
+  CheckoutStringKeys.sellerPromoInvalid: {
+    'ru': 'Промокод не найден или неактивен.',
+    'kk': 'Промокод табылмады немесе белсенді емес.',
+    'ko': '코드를 찾을 수 없거나 사용할 수 없습니다.',
+    'en': 'Code not found or inactive.',
+    'uz': 'Promokod topilmadi yoki faol emas.',
+  },
+  CheckoutStringKeys.sellerPromoFailed: {
+    'ru': 'Не удалось применить промокод. Попробуйте позже.',
+    'kk': 'Промокод қолданылмады. Кейінірек қайталаңыз.',
+    'ko': '코드를 적용하지 못했습니다. 잠시 후 다시 시도해 주세요.',
+    'en': 'Could not apply the code. Try again later.',
+    'uz': 'Promokod qo\'llanmadi. Keyinroq urinib ko\'ring.',
+  },
+  CheckoutStringKeys.sellerPromoAlreadyLinked: {
+    'ru': 'У вас уже привязан другой промокод продавца',
+    'kk': 'Сізде басқа сатушы промокоды байланған',
+    'ko': '이미 다른 판매자 코드가 연결되어 있습니다',
+    'en': 'Another seller referral code is already linked',
+    'uz': 'Boshqa sotuvchi promokodi allaqachon bog\'langan',
+  },
+  CheckoutStringKeys.sellerPromoApplied: {
+    'ru': 'Промокод продавца применён. Скидка: золото {gold}%, серебро {silver}%.',
+    'kk': 'Сатушы промокоды қолданылды. Жеңілдік: алтын {gold}%, күміс {silver}%.',
+    'ko': '판매자 코드가 적용되었습니다. 할인: 골드 {gold}%, 실버 {silver}%.',
+    'en': 'Seller code applied. Discount: gold {gold}%, silver {silver}%.',
+    'uz': 'Sotuvchi promokodi qo\'llandi. Chegirma: oltin {gold}%, kumush {silver}%.',
+  },
+  CheckoutStringKeys.sellerPromoLinked: {
+    'ru': 'Промокод продавца привязан к профилю.',
+    'kk': 'Сатушы промокоды профильге байланды.',
+    'ko': '판매자 코드가 프로필에 연결되었습니다.',
+    'en': 'Seller code linked to your profile.',
+    'uz': 'Sotuvchi promokodi profilga bog\'landi.',
+  },
+  CheckoutStringKeys.checkoutItemUnavailable: {
+    'ru': 'Недоступен',
+    'kk': 'Қолжетімсіз',
+    'ko': '주문 불가',
+    'en': 'Unavailable',
+    'uz': 'Mavjud emas',
+  },
+  CheckoutStringKeys.daumLoadFailed: {
+    'ru': 'Не удалось загрузить Daum Postcode ({detail})',
+    'kk': 'Daum Postcode жүктелмеді ({detail})',
+    'ko': 'Daum 주소 검색을 불러오지 못했습니다 ({detail})',
+    'en': 'Failed to load Daum Postcode ({detail})',
+    'uz': 'Daum Postcode yuklanmadi ({detail})',
+  },
+  CheckoutStringKeys.daumServiceUnavailable: {
+    'ru': 'Сервис Daum недоступен. Введите адрес вручную.',
+    'kk': 'Daum қызметі қолжетімсіз. Мекенжайды қолмен енгізіңіз.',
+    'ko': 'Daum 주소 검색을 사용할 수 없습니다. 주소를 직접 입력해 주세요.',
+    'en': 'Daum service is unavailable. Enter the address manually.',
+    'uz': 'Daum xizmati mavjud emas. Manzilni qo\'lda kiriting.',
+  },
 };
 
 String checkoutTr(String key, String languageCode) {
   return checkoutLocalizations[key]?[languageCode] ??
       checkoutLocalizations[key]?['en'] ??
       key;
+}
+
+String checkoutTrFormat(
+  String key,
+  String languageCode,
+  Map<String, Object?> params,
+) {
+  return formatL10n(checkoutTr(key, languageCode), params);
 }
 
 /// Форматирует сумму в южнокорейских вонах: `₩3,000`.

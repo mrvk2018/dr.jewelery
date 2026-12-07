@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../../../../core/extensions/context_extensions.dart';
+import '../../../../core/l10n/profile_localizations.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_typography.dart';
 
@@ -27,7 +29,7 @@ class LoyaltyQrCard extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            'Карта лояльности',
+            profileTr(ProfileStringKeys.loyaltyCard, context.langCode),
             style: AppTypography.heading(fontSize: 18),
           ),
           const SizedBox(height: 4),

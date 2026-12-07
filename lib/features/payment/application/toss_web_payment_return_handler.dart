@@ -3,6 +3,8 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
+import '../../../core/extensions/context_extensions.dart';
+import '../../../core/l10n/payment_localizations.dart';
 import '../../../shared/providers/cart_scope.dart';
 import '../../../shared/providers/profile_scope.dart';
 import '../data/toss_payment_confirmation_service.dart';
@@ -27,6 +29,8 @@ class TossWebPaymentReturnHandler {
 
     if (!context.mounted) return;
 
+    final lang = context.langCode;
+
     if (!snapshot.isSuccess) {
       _markHandledAndStripUrl();
       final message = snapshot.failMessage?.trim();
@@ -35,7 +39,7 @@ class TossWebPaymentReturnHandler {
           builder: (_) => PaymentFailureScreen(
             message: message != null && message.isNotEmpty
                 ? message
-                : 'Оплата отменена или отклонена банком.',
+                : paymentTr(PaymentStringKeys.tossCancelledOrDeclined, lang),
           ),
         ),
       );
@@ -52,9 +56,8 @@ class TossWebPaymentReturnHandler {
       if (!context.mounted) return;
       await Navigator.of(context).push<void>(
         MaterialPageRoute<void>(
-          builder: (_) => const PaymentFailureScreen(
-            message:
-                'Неполные данные возврата от Toss. Обновите страницу или проверьте заказ в профиле.',
+          builder: (_) => PaymentFailureScreen(
+            message: paymentTr(PaymentStringKeys.tossIncompleteReturn, lang),
           ),
         ),
       );
@@ -64,7 +67,7 @@ class TossWebPaymentReturnHandler {
 
     PaymentLoadingOverlay.show(
       context,
-      message: 'Подтверждение оплаты…',
+      message: paymentTr(PaymentStringKeys.tossConfirming, lang),
       useRootNavigator: true,
     );
 
@@ -85,7 +88,9 @@ class TossWebPaymentReturnHandler {
         await Navigator.of(context).push<void>(
           MaterialPageRoute<void>(
             builder: (_) => PaymentFailureScreen(
-              message: serverError ?? 'Не удалось подтвердить оплату.',
+              message:
+                  serverError ??
+                  paymentTr(PaymentStringKeys.tossConfirmFailed, lang),
             ),
           ),
         );
@@ -116,9 +121,8 @@ class TossWebPaymentReturnHandler {
         Navigator.of(context, rootNavigator: true).pop();
         await Navigator.of(context).push<void>(
           MaterialPageRoute<void>(
-            builder: (_) => const PaymentFailureScreen(
-              message:
-                  'Таймаут подтверждения оплаты. Проверьте заказы в профиле.',
+            builder: (_) => PaymentFailureScreen(
+              message: paymentTr(PaymentStringKeys.tossConfirmTimeout, lang),
             ),
           ),
         );
@@ -134,7 +138,11 @@ class TossWebPaymentReturnHandler {
         await Navigator.of(context).push<void>(
           MaterialPageRoute<void>(
             builder: (_) => PaymentFailureScreen(
-              message: 'Ошибка подтверждения: $error',
+              message: paymentTrFormat(
+                PaymentStringKeys.tossConfirmError,
+                lang,
+                {'error': error},
+              ),
             ),
           ),
         );

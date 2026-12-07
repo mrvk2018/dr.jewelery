@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
 import '../../../../core/extensions/context_extensions.dart';
+import '../../../../core/l10n/catalog_ui_localizations.dart';
+import '../../../../core/l10n/localized_text.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_typography.dart';
 import '../../../../shared/models/product_item.dart';
@@ -160,7 +162,11 @@ class _CatalogScreenState extends State<CatalogScreen> {
                       border: Border.all(color: AppColors.accent),
                     ),
                     child: Text(
-                      'Активных фильтров: ${catalog.browseFilterActiveCount}',
+                      catalogUiTrFormat(
+                        CatalogUiStringKeys.activeFilters,
+                        context.langCode,
+                        {'count': catalog.browseFilterActiveCount},
+                      ),
                       style: AppTypography.caption(
                         color: AppColors.primary,
                         fontWeight: FontWeight.w600,
@@ -171,7 +177,7 @@ class _CatalogScreenState extends State<CatalogScreen> {
                   TextButton(
                     onPressed: _resetMobileBrowseFilters,
                     child: Text(
-                      'Сбросить',
+                      catalogUiTr(CatalogUiStringKeys.reset, context.langCode),
                       style: AppTypography.caption(
                         color: AppColors.accent,
                         fontWeight: FontWeight.w700,
@@ -199,7 +205,12 @@ class _CatalogScreenState extends State<CatalogScreen> {
               12,
             ),
             child: Text(
-              _buildSummaryLabel(catalog, products.length, isDesktop),
+              _buildSummaryLabel(
+                catalog,
+                products.length,
+                isDesktop,
+                context.langCode,
+              ),
               style: AppTypography.caption(
                 color: AppColors.textSecondary,
                 fontWeight: FontWeight.w500,
@@ -296,23 +307,49 @@ class _CatalogScreenState extends State<CatalogScreen> {
     CatalogController catalog,
     int visibleCount,
     bool isDesktop,
+    String languageCode,
   ) {
     if (catalog.isLoading && visibleCount == 0) {
-      return 'Загрузка каталога…';
+      return catalogUiTr(CatalogUiStringKeys.loadingCatalog, languageCode);
     }
+    final loaded = catalog.hasMore
+        ? catalogUiTr(CatalogUiStringKeys.loadedSuffix, languageCode)
+        : '';
+    final categoryLabels = catalog.selectedCategories
+        .map((c) => LocalizedText.attribute(c, languageCode: languageCode))
+        .join(', ');
     if (isDesktop) {
       if (catalog.selectedCategories.isEmpty) {
-        return 'Все изделия · $visibleCount'
-            '${catalog.hasMore ? ' (загружено)' : ''}';
+        return '${catalogUiTrFormat(CatalogUiStringKeys.allItemsCount, languageCode, {'count': visibleCount})}$loaded';
       }
-      final labels = catalog.selectedCategories.join(', ');
-      return '$labels · $visibleCount'
-          '${catalog.hasMore ? ' (загружено)' : ''}';
+      return '${catalogUiTrFormat(CatalogUiStringKeys.categorySummary, languageCode, {
+        'labels': categoryLabels,
+        'count': visibleCount,
+      })}$loaded';
     }
     if (catalog.selectedCategories.isEmpty) {
-      return 'Все изделия · $visibleCount${catalog.hasMore ? '+' : ''}';
+      return catalog.hasMore
+          ? catalogUiTrFormat(
+              CatalogUiStringKeys.allItemsCountMore,
+              languageCode,
+              {'count': visibleCount},
+            )
+          : catalogUiTrFormat(
+              CatalogUiStringKeys.allItemsCount,
+              languageCode,
+              {'count': visibleCount},
+            );
     }
-    final labels = catalog.selectedCategories.join(', ');
-    return '$labels · $visibleCount${catalog.hasMore ? '+' : ''}';
+    return catalog.hasMore
+        ? catalogUiTrFormat(
+            CatalogUiStringKeys.categorySummaryMore,
+            languageCode,
+            {'labels': categoryLabels, 'count': visibleCount},
+          )
+        : catalogUiTrFormat(
+            CatalogUiStringKeys.categorySummary,
+            languageCode,
+            {'labels': categoryLabels, 'count': visibleCount},
+          );
   }
 }

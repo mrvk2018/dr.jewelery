@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../../core/extensions/context_extensions.dart';
+import '../../../../core/l10n/cart_localizations.dart';
 import '../../../../core/utils/product_size_utils.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/utils/won_format.dart';
@@ -86,9 +87,7 @@ class CartItemTile extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  product.nameTranslations[languageCode] ??
-                      product.nameTranslations['ru'] ??
-                      '',
+                  product.localizedName(languageCode),
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                   style: AppTypography.productName(),
@@ -96,14 +95,18 @@ class CartItemTile extends StatelessWidget {
                 if (_cartItemSizeLabel(item) != null) ...[
                   const SizedBox(height: 4),
                   Text(
-                    'Размер: ${_cartItemSizeLabel(item)!}',
+                    cartTrFormat(
+                      CartStringKeys.sizeLabel,
+                      languageCode,
+                      {'size': _cartItemSizeLabel(item)!},
+                    ),
                     style: AppTypography.productMeta(),
                   ),
                 ],
                 if (item.isUnavailable) ...[
                   const SizedBox(height: 6),
                   Text(
-                    'Недоступен для заказа',
+                    cartTr(CartStringKeys.unavailable, languageCode),
                     style: AppTypography.productMeta().copyWith(
                       color: AppColors.saleRed,
                       fontWeight: FontWeight.w600,
@@ -241,6 +244,7 @@ class CartLoyaltySection extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final lang = context.langCode;
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
@@ -252,7 +256,7 @@ class CartLoyaltySection extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            'Лояльность',
+            cartTr(CartStringKeys.loyalty, lang),
             style: AppTypography.heading(fontSize: 18),
           ),
           const SizedBox(height: 12),
@@ -260,7 +264,7 @@ class CartLoyaltySection extends StatelessWidget {
             controller: promoController,
             onChanged: onPromoChanged,
             decoration: InputDecoration(
-              hintText: 'Промокод',
+              hintText: cartTr(CartStringKeys.promoHint, lang),
               filled: true,
               fillColor: AppColors.background,
               contentPadding: const EdgeInsets.symmetric(
@@ -298,13 +302,17 @@ class CartLoyaltySection extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'Списать бонусы (₩)',
+                      cartTr(CartStringKeys.spendBonuses, lang),
                       style: AppTypography.caption(fontWeight: FontWeight.w600)
                           .copyWith(fontSize: 14),
                     ),
                     const SizedBox(height: 2),
                     Text(
-                      'Доступно: ${formatWon(availableBonuses)}',
+                      cartTrFormat(
+                        CartStringKeys.availableBonuses,
+                        lang,
+                        {'amount': formatWon(availableBonuses)},
+                      ),
                       style: AppTypography.productMeta(),
                     ),
                   ],
@@ -355,6 +363,7 @@ class CartSummarySection extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final lang = context.langCode;
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
@@ -364,17 +373,20 @@ class CartSummarySection extends StatelessWidget {
       ),
       child: Column(
         children: [
-          _SummaryRow(label: 'Стоимость', amount: subtotal),
+          _SummaryRow(
+            label: cartTr(CartStringKeys.subtotal, lang),
+            amount: subtotal,
+          ),
           const SizedBox(height: 8),
           _SummaryRow(
-            label: 'Скидка',
+            label: cartTr(CartStringKeys.discount, lang),
             amount: -discount,
             valueColor: AppColors.saleRed,
           ),
           if (promoDiscount > 0) ...[
             const SizedBox(height: 8),
             _SummaryRow(
-              label: 'Промокод',
+              label: cartTr(CartStringKeys.promoCode, lang),
               amount: -promoDiscount,
               valueColor: AppColors.accent,
             ),
@@ -382,7 +394,7 @@ class CartSummarySection extends StatelessWidget {
           if (bonusDeduction > 0) ...[
             const SizedBox(height: 8),
             _SummaryRow(
-              label: 'Списано бонусов',
+              label: cartTr(CartStringKeys.bonusesSpent, lang),
               amount: -bonusDeduction,
               valueColor: AppColors.accent,
             ),
@@ -392,7 +404,7 @@ class CartSummarySection extends StatelessWidget {
             child: Divider(color: AppColors.border, height: 1),
           ),
           _SummaryRow(
-            label: 'Итого к оплате',
+            label: cartTr(CartStringKeys.totalToPay, lang),
             amount: total,
             isTotal: true,
           ),
@@ -457,6 +469,7 @@ class CartCheckoutBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final lang = context.langCode;
     return Container(
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
       decoration: const BoxDecoration(
@@ -487,7 +500,7 @@ class CartCheckoutBar extends StatelessWidget {
                     fontWeight: FontWeight.w700,
                   ).copyWith(fontSize: 16),
                 ),
-                child: const Text('Перейти к оплате'),
+                child: Text(cartTr(CartStringKeys.proceedCheckout, lang)),
               ),
             ),
           ],

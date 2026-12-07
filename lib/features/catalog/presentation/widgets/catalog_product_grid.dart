@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../../../../core/extensions/context_extensions.dart';
+import '../../../../core/l10n/catalog_ui_localizations.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_typography.dart';
 import '../../../home/presentation/widgets/product_card.dart';
@@ -28,6 +30,7 @@ class CatalogProductGrid extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (products.isEmpty) {
+      final lang = context.langCode;
       return SliverToBoxAdapter(
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 48),
@@ -40,12 +43,12 @@ class CatalogProductGrid extends StatelessWidget {
               ),
               const SizedBox(height: 12),
               Text(
-                'Товары не найдены',
+                catalogUiTr(CatalogUiStringKeys.productsNotFound, lang),
                 style: AppTypography.heading(fontSize: 18),
               ),
               const SizedBox(height: 4),
               Text(
-                'Измените параметры фильтрации или нажмите «Сбросить»',
+                catalogUiTr(CatalogUiStringKeys.productsNotFoundHint, lang),
                 textAlign: TextAlign.center,
                 style: AppTypography.productMetaStyle.copyWith(fontSize: 13),
               ),

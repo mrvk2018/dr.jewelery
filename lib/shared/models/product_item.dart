@@ -70,7 +70,13 @@ class ProductItem {
   Map<String, String> get descriptionTranslations => description;
 
   String localizedName(String languageCode) =>
-      LocalizedText.resolve(name, languageCode: languageCode);
+      LocalizedText.resolveProductName(
+        values: name,
+        languageCode: languageCode,
+        category: category,
+        metal: metal,
+        sku: sku,
+      );
 
   String localizedDescription(String languageCode) =>
       LocalizedText.resolve(description, languageCode: languageCode);

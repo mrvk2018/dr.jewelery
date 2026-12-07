@@ -91,9 +91,7 @@ class _ProductCardState extends State<ProductCard> {
   Widget build(BuildContext context) {
     final product = widget.product;
     final currentLang = context.langCode;
-    final displayName = product.nameTranslations[currentLang] ??
-        product.nameTranslations['ru'] ??
-        '';
+    final displayName = product.localizedName(currentLang);
     final favorites = FavoritesScope.of(context);
     final isFavorite = favorites.isFavorite(product);
 

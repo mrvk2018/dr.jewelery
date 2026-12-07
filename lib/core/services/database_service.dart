@@ -16,6 +16,7 @@ import '../../features/admin/domain/product_delete_result.dart';
 import '../../features/admin/domain/draft_update_result.dart';
 import '../../features/admin/domain/admin_pos_sale_exception.dart';
 
+import '../auth/oauth_redirect_to.dart';
 import '../constants/supabase_config.dart';
 import '../utils/product_gallery_urls.dart';
 import '../utils/storage_sku_safe.dart';
@@ -2042,12 +2043,23 @@ class CloudDatabaseService implements DatabaseService {
     final bonus = (row?['bonus_balance'] as num?)?.toInt() ?? 0;
     final referred = row?['referred_by_seller'] as String?;
     final metadata = authUser.userMetadata;
-    final resolvedName =
+    var resolvedName =
         _nonEmptyProfileName(metadata?['full_name'] as String?) ??
         _nonEmptyProfileName(metadata?['name'] as String?) ??
         _nonEmptyProfileName(metadata?['preferred_username'] as String?) ??
         _nonEmptyProfileName(row?['full_name'] as String?) ??
         '';
+    if (resolvedName.isEmpty &&
+        !isAnonymousAuthUser(authUser) &&
+        authUser.email != null) {
+      final email = authUser.email!.trim();
+      if (email.isNotEmpty) {
+        final at = email.indexOf('@');
+        if (at > 0) {
+          resolvedName = email.substring(0, at);
+        }
+      }
+    }
     final shortId = authUser.id.replaceAll('-', '').substring(0, 8).toUpperCase();
     return UserProfile(
       id: authUser.id,
@@ -2153,20 +2165,7 @@ class CloudDatabaseService implements DatabaseService {
     return isAnonymousAuthUser(_supabaseClient.auth.currentUser);
   }
 
-  static String _oauthRedirectTo() {
-    if (kIsWeb) {
-      final returnUri = Uri.base.replace(
-        queryParameters: const {},
-        fragment: '',
-      );
-      var returnUrl = returnUri.toString();
-      if (!returnUrl.endsWith('/')) {
-        returnUrl = '$returnUrl/';
-      }
-      return returnUrl;
-    }
-    return SupabaseConfig.oauthRedirectUrl;
-  }
+  static String _oauthRedirectTo() => supabaseOAuthRedirectTo();
 
   static LaunchMode _oauthLaunchMode() {
     return kIsWeb ? LaunchMode.platformDefault : LaunchMode.externalApplication;

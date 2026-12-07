@@ -4,6 +4,7 @@ import '../../../checkout/presentation/pages/checkout_screen.dart';
 import '../../../../core/extensions/context_extensions.dart';
 import '../../../../core/utils/product_size_utils.dart';
 import '../../../../shared/providers/cart_controller.dart';
+import '../../../../core/l10n/app_locale_codes.dart';
 import '../../../../core/l10n/localized_text.dart';
 import '../../../../core/l10n/profile_localizations.dart';
 import '../../../../core/theme/app_colors.dart';
@@ -46,9 +47,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
     }
   }
 
-  String _productDescriptionText(String languageCode) {
-    final direct = product.localizedDescription(languageCode).trim();
-    if (direct.isNotEmpty) return direct;
+  String _autoDescription(String languageCode) {
     return LocalizedText.productDetailFormat(
       'autoDescription',
       languageCode: languageCode,
@@ -57,8 +56,28 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
         'insert': LocalizedText.attribute(product.insert, languageCode: languageCode),
         'category':
             LocalizedText.attribute(product.category, languageCode: languageCode),
+        'sku': product.sku,
       },
     );
+  }
+
+  bool _shouldUseAutoDescription(String languageCode, String direct) {
+    if (direct.isEmpty) return true;
+    if (product.name.values.any((name) => name.trim() == direct)) return true;
+    if (direct == product.localizedName(languageCode).trim()) return true;
+    if (languageCode != AppLocaleCodes.ru &&
+        LocalizedText.cyrillicText.hasMatch(direct)) {
+      return true;
+    }
+    return false;
+  }
+
+  String _productDescriptionText(String languageCode) {
+    final direct = product.localizedDescription(languageCode).trim();
+    if (_shouldUseAutoDescription(languageCode, direct)) {
+      return _autoDescription(languageCode);
+    }
+    return direct;
   }
 
   bool _ensureCanPurchase() {

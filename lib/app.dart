@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
+import 'core/auth/oauth_web_session_recovery.dart';
 import 'features/payment/application/toss_web_payment_return_handler.dart';
 
 import 'core/constants/app_constants.dart';
@@ -74,6 +75,10 @@ class _JewelrySunlightAppState extends State<JewelrySunlightApp> {
       final cartController = CartController(database, localCart: localCart);
       final favoritesController = FavoritesController(database);
       final profileController = ProfileController(database);
+
+      if (kIsWeb) {
+        await recoverSupabaseAuthSessionFromBrowserUrl();
+      }
 
       await profileController.load().timeout(
         const Duration(seconds: 10),

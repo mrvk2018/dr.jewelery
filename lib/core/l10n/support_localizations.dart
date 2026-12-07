@@ -12,7 +12,7 @@ const supportLocalizations = <String, Map<String, String>>{
   SupportStringKeys.feedbackButton: {
     'ru': 'Обратная связь',
     'kk': 'Кері байланыс',
-    'ko': '문의하기 / 고객-центр',
+    'ko': '문의하기 / 고객센터',
     'en': 'Feedback',
     'uz': 'Kayta aloqa',
   },

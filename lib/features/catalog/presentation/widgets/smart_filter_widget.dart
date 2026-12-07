@@ -383,7 +383,10 @@ class _SmartFilterWidgetState extends State<SmartFilterWidget> {
             fontWeight: FontWeight.w700,
           ),
         ),
-        ...SmartFilterWidget.categoryFilterLabels.map(
+        ...LocalizedText.dedupeCatalogChipOptions(
+          SmartFilterWidget.categoryFilterLabels,
+          languageCode: lang,
+        ).map(
           (label) => _CompactFilterChip(
             label: label,
             displayLabel: LocalizedText.attribute(label, languageCode: lang),
@@ -454,7 +457,10 @@ class _SmartFilterWidgetState extends State<SmartFilterWidget> {
                       fontWeight: FontWeight.w700,
                     ),
                   ),
-                  ...SmartFilterWidget.metalFilterLabels.map(
+                  ...LocalizedText.dedupeCatalogChipOptions(
+                    SmartFilterWidget.metalFilterLabels,
+                    languageCode: lang,
+                  ).map(
                     (label) {
                       final tone = switch (label) {
                         SmartFilterWidget.goldUmbrella =>

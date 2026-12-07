@@ -27,6 +27,7 @@ abstract final class ProfileStringKeys {
   static const orderStatusInTransit = 'order_status_in_transit';
   static const orderStatusDelivered = 'order_status_delivered';
   static const loyaltyCard = 'profile_loyalty_card';
+  static const guestDisplayName = 'profile_guest_display_name';
 }
 
 const _profileStrings = <String, Map<String, String>>{
@@ -237,6 +238,13 @@ const _profileStrings = <String, Map<String, String>>{
     'ko': '배송 완료',
     'en': 'Delivered',
     'uz': 'Yetkazildi',
+  },
+  ProfileStringKeys.guestDisplayName: {
+    'ru': 'Покупатель',
+    'kk': 'Сатып алушы',
+    'ko': '고객',
+    'en': 'Customer',
+    'uz': 'Xaridor',
   },
   ProfileStringKeys.loyaltyCard: {
     'ru': 'Карта лояльности',

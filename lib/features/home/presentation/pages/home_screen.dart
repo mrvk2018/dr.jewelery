@@ -14,7 +14,9 @@ import '../../../../shared/widgets/merchant_legal_widgets.dart';
 
 /// Главный экран в стиле Dr. Jewelry: истории, баннер, рекомендации.
 class HomeScreen extends StatefulWidget {
-  const HomeScreen({super.key});
+  const HomeScreen({super.key, this.onOpenCatalog});
+
+  final VoidCallback? onOpenCatalog;
 
   @override
   State<HomeScreen> createState() => _HomeScreenState();
@@ -32,7 +34,6 @@ class _HomeScreenState extends State<HomeScreen> {
     super.initState();
     _remaining = _initialCountdown;
     _startCountdown();
-    _scrollController.addListener(_onScroll);
     WidgetsBinding.instance.addPostFrameCallback((_) => _bootstrapCatalog());
   }
 
@@ -41,16 +42,6 @@ class _HomeScreenState extends State<HomeScreen> {
     final catalog = CatalogScope.of(context);
     if (catalog.recommendedProducts.isEmpty && !catalog.homeIsLoading) {
       await catalog.refreshHomeFeed();
-    }
-  }
-
-  void _onScroll() {
-    if (!_scrollController.hasClients) return;
-    final catalog = CatalogScope.of(context);
-    final position = _scrollController.position;
-    if (position.maxScrollExtent <= 0) return;
-    if (position.pixels >= position.maxScrollExtent * 0.8) {
-      catalog.loadNextHomePage();
     }
   }
 
@@ -73,9 +64,7 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   void dispose() {
     _countdownTimer?.cancel();
-    _scrollController
-      ..removeListener(_onScroll)
-      ..dispose();
+    _scrollController.dispose();
     super.dispose();
   }
 
@@ -98,7 +87,8 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
             const SliverToBoxAdapter(child: SizedBox(height: 24)),
             SliverToBoxAdapter(child: HomeRecommendedTitle()),
-            const HomeRecommendedGrid(),
+            HomeRecommendedGrid(onOpenCatalog: widget.onOpenCatalog),
+            const SliverToBoxAdapter(child: SizedBox(height: 8)),
             const SliverToBoxAdapter(child: MerchantLegalCompactFooter()),
             const SliverToBoxAdapter(child: SizedBox(height: 24)),
           ],

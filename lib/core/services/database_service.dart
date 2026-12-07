@@ -2032,14 +2032,26 @@ class CloudDatabaseService implements DatabaseService {
     }
   }
 
+  static String? _nonEmptyProfileName(String? value) {
+    final trimmed = value?.trim();
+    if (trimmed == null || trimmed.isEmpty) return null;
+    return trimmed;
+  }
+
   UserProfile _userProfileFromAuth(User authUser, Map<String, dynamic>? row) {
     final bonus = (row?['bonus_balance'] as num?)?.toInt() ?? 0;
     final referred = row?['referred_by_seller'] as String?;
-    final metaName = authUser.userMetadata?['name'] as String?;
+    final metadata = authUser.userMetadata;
+    final resolvedName =
+        _nonEmptyProfileName(metadata?['full_name'] as String?) ??
+        _nonEmptyProfileName(metadata?['name'] as String?) ??
+        _nonEmptyProfileName(metadata?['preferred_username'] as String?) ??
+        _nonEmptyProfileName(row?['full_name'] as String?) ??
+        '';
     final shortId = authUser.id.replaceAll('-', '').substring(0, 8).toUpperCase();
     return UserProfile(
       id: authUser.id,
-      name: metaName?.trim().isNotEmpty == true ? metaName!.trim() : 'Покупатель',
+      name: resolvedName,
       email: authUser.email ?? '',
       bonusBalance: bonus,
       role: UserRole.customer,
@@ -2051,7 +2063,7 @@ class CloudDatabaseService implements DatabaseService {
   Future<Map<String, dynamic>?> _fetchProfileRow(String userId) async {
     final row = await _supabaseClient
         .from('profiles')
-        .select('bonus_balance, referred_by_seller')
+        .select('bonus_balance, referred_by_seller, full_name')
         .eq('id', userId)
         .maybeSingle();
     if (row == null) {
@@ -2060,7 +2072,7 @@ class CloudDatabaseService implements DatabaseService {
           .upsert({'id': userId}, onConflict: 'id');
       return _supabaseClient
           .from('profiles')
-          .select('bonus_balance, referred_by_seller')
+          .select('bonus_balance, referred_by_seller, full_name')
           .eq('id', userId)
           .maybeSingle();
     }
@@ -2303,13 +2315,6 @@ class CloudDatabaseService implements DatabaseService {
       }
     } finally {
       await subscription.cancel();
-    }
-
-    if (kIsWeb &&
-        isAnonymousAuthUser(_supabaseClient.auth.currentUser)) {
-      throw StateError(
-        'linkOAuthProvider: OAuth на Web не завершён (ожидается redirect)',
-      );
     }
 
     final refreshed = await refreshCustomerProfileFromCloud();

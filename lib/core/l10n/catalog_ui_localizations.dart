@@ -48,6 +48,7 @@ abstract final class CatalogUiStringKeys {
   static const expand = 'cat_expand';
   static const collapse = 'cat_collapse';
   static const sort = 'cat_sort';
+  static const viewAllProducts = 'cat_view_all_products';
 }
 
 const _catalogUiStrings = <String, Map<String, String>>{
@@ -358,6 +359,13 @@ const _catalogUiStrings = <String, Map<String, String>>{
     'ko': '접기',
     'en': 'Collapse',
     'uz': 'Yig\'ish',
+  },
+  CatalogUiStringKeys.viewAllProducts: {
+    'ru': 'Смотреть весь каталог',
+    'kk': 'Толық каталогты көру',
+    'ko': '전체 상품 보기',
+    'en': 'View all products',
+    'uz': 'Barcha mahsulotlar',
   },
 };
 

@@ -76,7 +76,7 @@ class _MainScreenState extends State<MainScreen> {
       l10n.profile,
     ];
     final screens = <Widget>[
-      const HomeScreen(),
+      HomeScreen(onOpenCatalog: () => setState(() => _currentIndex = 1)),
       const CatalogScreen(),
       const CartScreen(),
       const FavoritesScreen(),

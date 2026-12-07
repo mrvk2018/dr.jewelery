@@ -31,6 +31,8 @@ abstract final class CheckoutStringKeys {
   static const productsTotal = 'products_total';
   static const deliveryFee = 'delivery_fee';
   static const placeOrder = 'place_order';
+  static const checkoutTermsCheckbox = 'checkout_terms_checkbox';
+  static const checkoutTermsRequired = 'checkout_terms_required';
   static const errorPostalCode = 'error_postal_code';
   static const errorRoadAddress = 'error_road_address';
   static const errorDetailAddress = 'error_detail_address';
@@ -187,11 +189,11 @@ const checkoutLocalizations = <String, Map<String, String>>{
     'uz': 'Do\'kondan olib ketish',
   },
   CheckoutStringKeys.pickupSubtitle: {
-    'ru': 'Сеул / Инчхон · Dr. Jewelry',
-    'kk': 'Сеул / Инчхон · Dr. Jewelry',
-    'ko': '서울 / 인천 · Dr. Jewelry',
-    'en': 'Seoul / Incheon · Dr. Jewelry',
-    'uz': 'Seul / Inchxon · Dr. Jewelry',
+    'ru': 'Инчхон / Ансан · Dr. Jewelry',
+    'kk': 'Инчхон / Ансан · Dr. Jewelry',
+    'ko': '인천 / 안산 · Dr. Jewelry',
+    'en': 'Incheon / Ansan · Dr. Jewelry',
+    'uz': 'Inchxon / Ansan · Dr. Jewelry',
   },
   CheckoutStringKeys.free: {
     'ru': 'Бесплатно',
@@ -227,6 +229,28 @@ const checkoutLocalizations = <String, Map<String, String>>{
     'ko': '주문하기',
     'en': 'Place Order',
     'uz': 'Buyurtma berish',
+  },
+  CheckoutStringKeys.checkoutTermsCheckbox: {
+    'ru':
+        '[Обязательно] Согласен с заказом, условиями использования и политикой '
+        'конфиденциальности',
+    'kk':
+        '[Міндетті] Тапсырыс, пайдалану шарттары және құпиялылық саясатына '
+        'келісемін',
+    'ko': '[필수] 주문 내용 및 이용약관·개인정보 처리방침에 동의합니다',
+    'en':
+        '[Required] I agree to the order details, terms of use, and privacy '
+        'policy',
+    'uz':
+        '[Majburiy] Buyurtma, foydalanish shartlari va maxfiylik siyosatiga '
+        'roziman',
+  },
+  CheckoutStringKeys.checkoutTermsRequired: {
+    'ru': 'Подтвердите согласие с условиями заказа',
+    'kk': 'Тапсырыс шарттарына келісімді растаңыз',
+    'ko': '주문 및 약관 동의를 확인해 주세요',
+    'en': 'Please accept the order terms to continue',
+    'uz': 'Buyurtma shartlariga rozilikni tasdiqlang',
   },
   CheckoutStringKeys.errorPostalCode: {
     'ru': 'Введите корректный почтовый индекс (5 цифр)',

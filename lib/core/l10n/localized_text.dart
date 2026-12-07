@@ -138,6 +138,45 @@ abstract final class LocalizedText {
     );
   }
 
+  static final RegExp cyrillicText = RegExp(r'[А-Яа-яЁё]');
+
+  /// Фильтр-чипы: один визуальный label — один чип.
+  static List<String> dedupeCatalogChipOptions(
+    List<String> options, {
+    required String languageCode,
+  }) {
+    final seenLabels = <String>{};
+    final deduped = <String>[];
+    for (final option in options) {
+      final label = attribute(option, languageCode: languageCode);
+      if (seenLabels.add(label)) {
+        deduped.add(option);
+      }
+    }
+    return deduped;
+  }
+
+  /// История заказов: подмена кириллических фрагментов на локаль каталога.
+  static String localizeOrderHistoryProductName(
+    String productName, {
+    required String languageCode,
+  }) {
+    if (languageCode == AppLocaleCodes.ru ||
+        !cyrillicText.hasMatch(productName)) {
+      return productName;
+    }
+    final keys = catalogAttributeTranslations.keys.toList()
+      ..sort((a, b) => b.length.compareTo(a.length));
+    var result = productName;
+    for (final key in keys) {
+      if (result.contains(key)) {
+        final translated = attribute(key, languageCode: languageCode);
+        result = result.replaceAll(key, translated);
+      }
+    }
+    return result;
+  }
+
   static bool containsQuery(Map<String, String> values, String query) {
     final normalized = query.trim().toLowerCase();
     if (normalized.isEmpty) return true;

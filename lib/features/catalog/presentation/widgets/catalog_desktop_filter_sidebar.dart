@@ -143,7 +143,10 @@ class _CatalogDesktopFilterSidebarState extends State<CatalogDesktopFilterSideba
                     ),
                     const SizedBox(height: 8),
                     _ChipWrap(
-                      options: CatalogCategories.items,
+                      options: LocalizedText.dedupeCatalogChipOptions(
+                        CatalogCategories.items,
+                        languageCode: lang,
+                      ),
                       selected: draftFilters.selectedCategories,
                       onToggle: (value) {
                         final updated = Set<String>.from(
@@ -166,27 +169,37 @@ class _CatalogDesktopFilterSidebarState extends State<CatalogDesktopFilterSideba
                     ),
                     const SizedBox(height: 8),
                     _ChipWrap(
-                      options: CatalogMetalFamilies.items,
-                      selected: draftFilters.selectedMetalFamilies,
-                      onToggle: (value) {
-                        final updated = Set<String>.from(
-                          draftFilters.selectedMetalFamilies,
-                        );
-                        if (updated.contains(value)) {
-                          updated.remove(value);
-                        } else {
-                          updated.add(value);
-                        }
-                        _emit(
-                          draftFilters.copyWith(selectedMetalFamilies: updated),
-                        );
+                      options: LocalizedText.dedupeCatalogChipOptions(
+                        [
+                          ...CatalogMetalFamilies.items,
+                          ...CatalogMetals.items.where(
+                            (metal) =>
+                                !CatalogMetalFamilies.items.contains(metal),
+                          ),
+                        ],
+                        languageCode: lang,
+                      ),
+                      selected: {
+                        ...draftFilters.selectedMetalFamilies,
+                        ...draftFilters.selectedMetals,
                       },
-                    ),
-                    const SizedBox(height: 8),
-                    _ChipWrap(
-                      options: CatalogMetals.items,
-                      selected: draftFilters.selectedMetals,
                       onToggle: (value) {
+                        if (CatalogMetalFamilies.items.contains(value)) {
+                          final updated = Set<String>.from(
+                            draftFilters.selectedMetalFamilies,
+                          );
+                          if (updated.contains(value)) {
+                            updated.remove(value);
+                          } else {
+                            updated.add(value);
+                          }
+                          _emit(
+                            draftFilters.copyWith(
+                              selectedMetalFamilies: updated,
+                            ),
+                          );
+                          return;
+                        }
                         final updated = toggleCatalogMetalFacet(
                           draftFilters.selectedMetals,
                           value,

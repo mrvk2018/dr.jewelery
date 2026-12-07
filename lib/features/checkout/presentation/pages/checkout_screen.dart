@@ -54,6 +54,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
   bool _isSearchingAddress = false;
   bool _isApplyingSellerPromo = false;
   bool _isValidatingCheckout = false;
+  bool _checkoutTermsAccepted = false;
   String? _validationMessage;
   String? _sellerPromoInfoMessage;
   int _referralGoldDiscountPercent = 0;
@@ -319,9 +320,6 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
   bool get _hasUnavailableCheckoutLines =>
       _resolvedCheckoutItems().any((item) => item.isUnavailable);
 
-  bool get _canSubmitCheckout =>
-      !_isValidatingCheckout && !_hasUnavailableCheckoutLines;
-
   Future<void> _showUnavailableCartFeedback() async {
     if (!mounted) return;
     final languageCode = context.langCode;
@@ -349,6 +347,14 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
   }
 
   Future<void> _placeOrder() async {
+    if (!_checkoutTermsAccepted) {
+      setState(
+        () => _validationMessage =
+            tr(CheckoutStringKeys.checkoutTermsRequired),
+      );
+      return;
+    }
+
     final error = _validateForm();
     if (error != null) {
       setState(() => _validationMessage = error);
@@ -430,11 +436,8 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
 
   String get _orderButtonLabel {
     final base = tr(CheckoutStringKeys.placeOrder);
-    final productsTotal = formatWon(_payableProductsTotal);
-    if (_deliveryFee > 0) {
-      return '$base · $productsTotal + ${formatWon(_deliveryFee)}';
-    }
-    return '$base · $productsTotal';
+    final total = formatWon(_payableProductsTotal + _deliveryFee);
+    return '$base · $total';
   }
 
   @override
@@ -460,9 +463,21 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
       bottomNavigationBar: _CheckoutBottomBar(
         validationMessage: _validationMessage,
         buttonLabel: _orderButtonLabel,
-        onPlaceOrder: _canSubmitCheckout ? _placeOrder : null,
+        onPlaceOrder: !_isValidatingCheckout && !_hasUnavailableCheckoutLines
+            ? _placeOrder
+            : null,
         isLoading: _isValidatingCheckout,
         bottomInset: bottomInset,
+        termsAccepted: _checkoutTermsAccepted,
+        termsLabel: tr(CheckoutStringKeys.checkoutTermsCheckbox),
+        onTermsAcceptedChanged: (value) {
+          setState(() {
+            _checkoutTermsAccepted = value ?? false;
+            if (_checkoutTermsAccepted && _validationMessage != null) {
+              _validationMessage = null;
+            }
+          });
+        },
       ),
       body: SingleChildScrollView(
         padding: EdgeInsets.fromLTRB(16, 16, 16, 16 + bottomInset),
@@ -998,6 +1013,9 @@ class _CheckoutBottomBar extends StatelessWidget {
     required this.onPlaceOrder,
     required this.isLoading,
     required this.bottomInset,
+    required this.termsAccepted,
+    required this.termsLabel,
+    required this.onTermsAcceptedChanged,
   });
 
   final String? validationMessage;
@@ -1005,6 +1023,9 @@ class _CheckoutBottomBar extends StatelessWidget {
   final Future<void> Function()? onPlaceOrder;
   final bool isLoading;
   final double bottomInset;
+  final bool termsAccepted;
+  final String termsLabel;
+  final ValueChanged<bool?> onTermsAcceptedChanged;
 
   @override
   Widget build(BuildContext context) {
@@ -1027,6 +1048,22 @@ class _CheckoutBottomBar extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
+            CheckboxListTile(
+              value: termsAccepted,
+              onChanged: onTermsAcceptedChanged,
+              activeColor: AppColors.primary,
+              checkColor: AppColors.textOnPrimary,
+              contentPadding: EdgeInsets.zero,
+              controlAffinity: ListTileControlAffinity.leading,
+              title: Text(
+                termsLabel,
+                style: AppTypography.productMeta().copyWith(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w500,
+                  height: 1.35,
+                ),
+              ),
+            ),
             if (validationMessage != null) ...[
               Container(
                 padding: const EdgeInsets.symmetric(
@@ -1080,7 +1117,8 @@ class _CheckoutBottomBar extends StatelessWidget {
                   ],
                 ),
                 child: ElevatedButton(
-                  onPressed: onPlaceOrder == null || isLoading
+                  onPressed:
+                      onPlaceOrder == null || isLoading || !termsAccepted
                       ? null
                       : () => unawaited(onPlaceOrder!()),
                   style: ElevatedButton.styleFrom(

@@ -120,11 +120,8 @@ class _PaymentScreenState extends State<PaymentScreen> {
   }
 
   String get _totalLabel {
-    final products = formatWon(widget.productsTotalKrw);
-    if (widget.deliveryFeeKrw > 0) {
-      return '${tr(PaymentStringKeys.totalToPay)}: $products + ${formatWon(widget.deliveryFeeKrw)}';
-    }
-    return '${tr(PaymentStringKeys.totalToPay)}: $products';
+    final total = formatWon(widget.productsTotalKrw + widget.deliveryFeeKrw);
+    return '${tr(PaymentStringKeys.totalToPay)}: $total';
   }
 
   List<CartItem> get _checkoutLineItems {

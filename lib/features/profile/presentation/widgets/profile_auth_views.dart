@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import '../../../../core/extensions/context_extensions.dart';
+import '../../../../core/l10n/localized_text.dart';
 import '../../../../shared/widgets/merchant_legal_widgets.dart';
 import '../../../../core/l10n/app_language.dart';
 import '../../../../core/l10n/profile_localizations.dart';
@@ -394,7 +395,10 @@ class _ProfileHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final initials = user.name
+    final displayName = user.name.trim().isNotEmpty
+        ? user.name
+        : profileTr(ProfileStringKeys.guestDisplayName, context.langCode);
+    final initials = displayName
         .split(' ')
         .where((part) => part.isNotEmpty)
         .take(2)
@@ -423,7 +427,10 @@ class _ProfileHeader extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(user.name, style: AppTypography.heading(fontSize: 22)),
+              Text(
+                displayName,
+                style: AppTypography.heading(fontSize: 22),
+              ),
               const SizedBox(height: 2),
               Text(
                 user.email,
@@ -512,7 +519,10 @@ class _OrderHistoryTile extends StatelessWidget {
             children: [
               Expanded(
                 child: Text(
-                  order.productName,
+                  LocalizedText.localizeOrderHistoryProductName(
+                    order.productName,
+                    languageCode: context.langCode,
+                  ),
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                   style: AppTypography.productName(),

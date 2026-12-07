@@ -392,15 +392,99 @@ const catalogAttributeTranslations = <String, Map<String, String>>{
     AppLocaleCodes.ru: 'Серебро 925',
     AppLocaleCodes.kk: 'Күміс 925',
     AppLocaleCodes.ko: '실버 925',
-    AppLocaleCodes.en: 'Sterling silver 925',
+    AppLocaleCodes.en: 'Silver 925',
     AppLocaleCodes.uz: 'Kumush 925',
+  },
+  'Серебро(925)': {
+    AppLocaleCodes.ru: 'Серебро(925)',
+    AppLocaleCodes.kk: 'Күміс(925)',
+    AppLocaleCodes.ko: '실버 925',
+    AppLocaleCodes.en: 'Silver 925',
+    AppLocaleCodes.uz: 'Kumush(925)',
+  },
+  '925 Родированное': {
+    AppLocaleCodes.ru: '925 Родированное',
+    AppLocaleCodes.kk: '925 родийленген',
+    AppLocaleCodes.ko: '925 로듐 실버',
+    AppLocaleCodes.en: '925 Rhodium Silver',
+    AppLocaleCodes.uz: '925 Rodiylangan',
+  },
+  '925 Позолоченное': {
+    AppLocaleCodes.ru: '925 Позолоченное',
+    AppLocaleCodes.kk: '925 алтындалған',
+    AppLocaleCodes.ko: '925 골드도금 실버',
+    AppLocaleCodes.en: '925 Gold-Plated Silver',
+    AppLocaleCodes.uz: '925 Oltin qoplamali',
+  },
+  '585 белое': {
+    AppLocaleCodes.ru: '585 белое',
+    AppLocaleCodes.kk: '585 ақ',
+    AppLocaleCodes.ko: '14K 화이트골드',
+    AppLocaleCodes.en: '14K White Gold',
+    AppLocaleCodes.uz: '585 oq',
+  },
+  'Белое золото 585': {
+    AppLocaleCodes.ru: 'Белое золото 585',
+    AppLocaleCodes.kk: 'Ақ алтын 585',
+    AppLocaleCodes.ko: '14K 화이트골드',
+    AppLocaleCodes.en: '14K White Gold',
+    AppLocaleCodes.uz: 'Oq oltin 585',
   },
   '585 красное': {
     AppLocaleCodes.ru: '585 красное',
     AppLocaleCodes.kk: '585 қызыл',
     AppLocaleCodes.ko: '14K 로즈골드',
-    AppLocaleCodes.en: '14K rose gold',
+    AppLocaleCodes.en: '14K Rose Gold',
     AppLocaleCodes.uz: '585 qizil',
+  },
+  '585 розовое': {
+    AppLocaleCodes.ru: '585 розовое',
+    AppLocaleCodes.kk: '585 қызғылт',
+    AppLocaleCodes.ko: '14K 로즈골드',
+    AppLocaleCodes.en: '14K Rose Gold',
+    AppLocaleCodes.uz: '585 pushti',
+  },
+  '585 желтое': {
+    AppLocaleCodes.ru: '585 желтое',
+    AppLocaleCodes.kk: '585 сары',
+    AppLocaleCodes.ko: '14K 옐로우골드',
+    AppLocaleCodes.en: '14K Yellow Gold',
+    AppLocaleCodes.uz: '585 sariq',
+  },
+  '585 жёлтое': {
+    AppLocaleCodes.ru: '585 жёлтое',
+    AppLocaleCodes.kk: '585 сары',
+    AppLocaleCodes.ko: '14K 옐로우골드',
+    AppLocaleCodes.en: '14K Yellow Gold',
+    AppLocaleCodes.uz: '585 sariq',
+  },
+  'Цепи': {
+    AppLocaleCodes.ru: 'Цепи',
+    AppLocaleCodes.kk: 'Тізбектер',
+    AppLocaleCodes.ko: '체인 목걸이',
+    AppLocaleCodes.en: 'Chains',
+    AppLocaleCodes.uz: 'Zanjirlar',
+  },
+  'Цепочка': {
+    AppLocaleCodes.ru: 'Цепочка',
+    AppLocaleCodes.kk: 'Тізбек',
+    AppLocaleCodes.ko: '체인 목걸이',
+    AppLocaleCodes.en: 'Chain',
+    AppLocaleCodes.uz: 'Zanjir',
+  },
+  'Подвеска': {
+    AppLocaleCodes.ru: 'Подвеска',
+    AppLocaleCodes.kk: 'Сырға',
+    AppLocaleCodes.ko: '펜던트',
+    AppLocaleCodes.en: 'Pendant',
+    AppLocaleCodes.uz: 'Osma',
+  },
+  'Кулон': {
+    AppLocaleCodes.ru: 'Кулон',
+    AppLocaleCodes.kk: 'Кулон',
+    AppLocaleCodes.ko: '펜던트',
+    AppLocaleCodes.en: 'Pendant',
+    AppLocaleCodes.uz: 'Kulon',
   },
   '—': {
     AppLocaleCodes.ru: '—',
@@ -502,6 +586,18 @@ const productDetailCopy = <String, Map<String, String>>{
     AppLocaleCodes.ko: '{metal} {category} (SKU {sku})',
     AppLocaleCodes.en: '{metal} {category} (SKU {sku})',
     AppLocaleCodes.uz: '{metal} {category} (art. {sku})',
+  },
+  'autoDescription': {
+    AppLocaleCodes.ru:
+        '{metal}. Вставка: {insert}. Категория: {category}. Отгрузка в течение 1–3 рабочих дней после оплаты.',
+    AppLocaleCodes.kk:
+        '{metal}. Тас: {insert}. Санат: {category}. Төлемнен кейін 1–3 жұмыс күні ішінде жіберіледі.',
+    AppLocaleCodes.ko:
+        '{metal} 소재, {insert} 상감의 {category}입니다. 결제 완료 후 1~3영업일 이내 출고됩니다.',
+    AppLocaleCodes.en:
+        '{metal} with {insert}. Category: {category}. Ships within 1–3 business days after payment.',
+    AppLocaleCodes.uz:
+        '{metal}. Qo\'shimcha: {insert}. Kategoriya: {category}. To\'lovdan keyin 1–3 ish kuni ichida yuboriladi.',
   },
 };
 

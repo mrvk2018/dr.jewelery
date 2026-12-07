@@ -2,7 +2,9 @@ import 'package:flutter/material.dart';
 
 import '../../../../core/extensions/context_extensions.dart';
 import '../../../../core/l10n/onboarding_localizations.dart';
+import '../../../../core/constants/merchant_legal_info.dart';
 import '../../../../core/services/onboarding_storage.dart';
+import '../../../../shared/widgets/merchant_legal_widgets.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_typography.dart';
 import '../../../../shared/providers/locale_provider.dart';
@@ -339,12 +341,26 @@ class _ComplianceStep extends StatelessWidget {
                     title: tr(OnboardingStringKeys.eulaTitle),
                     body: tr(OnboardingStringKeys.eulaBody),
                     viewLabel: tr(OnboardingStringKeys.viewDocument),
+                    onViewDocument: () => showMerchantLegalDocumentSheet(
+                      context,
+                      title: MerchantLegalInfo.termsTitleKo,
+                      bodyKo: MerchantLegalInfo.termsBodyKo,
+                      bodyRu: MerchantLegalInfo.termsBodyRu,
+                      bodyEn: MerchantLegalInfo.termsBodyEn,
+                    ),
                   ),
                   const SizedBox(height: 12),
                   _LegalSection(
                     title: tr(OnboardingStringKeys.privacyTitle),
                     body: tr(OnboardingStringKeys.privacyBody),
                     viewLabel: tr(OnboardingStringKeys.viewDocument),
+                    onViewDocument: () => showMerchantLegalDocumentSheet(
+                      context,
+                      title: MerchantLegalInfo.privacyTitleKo,
+                      bodyKo: MerchantLegalInfo.privacyBodyKo,
+                      bodyRu: MerchantLegalInfo.privacyBodyRu,
+                      bodyEn: MerchantLegalInfo.privacyBodyEn,
+                    ),
                   ),
                   const SizedBox(height: 12),
                   _PermissionsSection(
@@ -409,11 +425,13 @@ class _LegalSection extends StatelessWidget {
     required this.title,
     required this.body,
     required this.viewLabel,
+    required this.onViewDocument,
   });
 
   final String title;
   final String body;
   final String viewLabel;
+  final VoidCallback onViewDocument;
 
   @override
   Widget build(BuildContext context) {
@@ -433,18 +451,7 @@ class _LegalSection extends StatelessWidget {
                 child: Text(title, style: AppTypography.heading(fontSize: 16)),
               ),
               TextButton(
-                onPressed: () {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(
-                      content: Text('$viewLabel: $title'),
-                      behavior: SnackBarBehavior.floating,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      margin: const EdgeInsets.all(16),
-                    ),
-                  );
-                },
+                onPressed: onViewDocument,
                 child: Text(
                   viewLabel,
                   style: AppTypography.caption(color: AppColors.accent)

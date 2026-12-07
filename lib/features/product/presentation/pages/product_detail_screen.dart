@@ -46,6 +46,21 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
     }
   }
 
+  String _productDescriptionText(String languageCode) {
+    final direct = product.localizedDescription(languageCode).trim();
+    if (direct.isNotEmpty) return direct;
+    return LocalizedText.productDetailFormat(
+      'autoDescription',
+      languageCode: languageCode,
+      params: {
+        'metal': LocalizedText.attribute(product.metal, languageCode: languageCode),
+        'insert': LocalizedText.attribute(product.insert, languageCode: languageCode),
+        'category':
+            LocalizedText.attribute(product.category, languageCode: languageCode),
+      },
+    );
+  }
+
   bool _ensureCanPurchase() {
     if (product.isOutOfStock) return false;
     if (_requiresSize && _selectedSize == null) {
@@ -215,7 +230,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                   ),
                   const SizedBox(height: 8),
                   Text(
-                    product.localizedDescription(languageCode),
+                    _productDescriptionText(languageCode),
                     style: AppTypography.productMeta().copyWith(
                       fontSize: 14,
                       height: 1.5,

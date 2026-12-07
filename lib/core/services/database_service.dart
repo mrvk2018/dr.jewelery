@@ -892,6 +892,9 @@ abstract class DatabaseService {
   /// Kill-switch: код в `public.sellers.promo_code` и `is_active = true`.
   Future<bool> isSellerStaffActive(String staffCode);
 
+  /// Подсказка домашнего филиала продавца (`home_store_location` или эвристика по имени).
+  Future<String> resolveSellerHomeShiftStore(String staffCode);
+
   /// Входящие трансферы в магазин (`product_transfers`, статус «в пути»).
   Future<List<Map<String, dynamic>>> fetchInboundProductTransfers(String toStore);
 
@@ -4972,6 +4975,60 @@ class CloudDatabaseService implements DatabaseService {
       debugPrint('$stackTrace');
       return false;
     }
+  }
+
+  @override
+  Future<String> resolveSellerHomeShiftStore(String staffCode) async {
+    final code = staffCode.trim().toUpperCase();
+    if (code.isEmpty) return StoreLocationCode.icn;
+    Map<String, dynamic>? row;
+    try {
+      row = await _supabaseClient
+          .from('sellers')
+          .select('name, home_store_location')
+          .eq('promo_code', code)
+          .maybeSingle();
+    } catch (error) {
+      debugPrint(
+        'CloudDatabaseService.resolveSellerHomeShiftStore (home_store_location): $error',
+      );
+      try {
+        row = await _supabaseClient
+            .from('sellers')
+            .select('name')
+            .eq('promo_code', code)
+            .maybeSingle();
+      } catch (fallbackError, stackTrace) {
+        debugPrint(
+          'CloudDatabaseService.resolveSellerHomeShiftStore failed: $fallbackError',
+        );
+        debugPrint('$stackTrace');
+        return StoreLocationCode.icn;
+      }
+    }
+    if (row == null) return StoreLocationCode.icn;
+    final fromColumn = normalizeStoreLocationCode(
+      storeLocation: row['home_store_location']?.toString(),
+    );
+    if (fromColumn == StoreLocationCode.icn ||
+        fromColumn == StoreLocationCode.ans) {
+      return fromColumn;
+    }
+    return _inferSellerHomeStoreFromName(row['name']?.toString() ?? '');
+  }
+
+  static String _inferSellerHomeStoreFromName(String name) {
+    final lower = name.trim().toLowerCase();
+    if (lower.isEmpty) return StoreLocationCode.icn;
+    if (lower.contains('ансан') ||
+        lower.contains('ansan') ||
+        RegExp(r'\bans\b').hasMatch(lower)) {
+      return StoreLocationCode.ans;
+    }
+    if (lower.contains('люд')) {
+      return StoreLocationCode.ans;
+    }
+    return StoreLocationCode.icn;
   }
 
   @override

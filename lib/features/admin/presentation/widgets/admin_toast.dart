@@ -29,7 +29,7 @@ void showAdminToast(
           behavior: SnackBarBehavior.floating,
           backgroundColor: error ? AppColors.saleRed : const Color(0xFF1C1C1C),
           margin: const EdgeInsets.fromLTRB(12, 0, 12, 72),
-          duration: const Duration(milliseconds: 2700),
+          duration: const Duration(milliseconds: 3500),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(12),
             side: BorderSide(color: Colors.white.withValues(alpha: 0.2)),
@@ -91,7 +91,7 @@ class _AdminRailToastState extends State<_AdminRailToast>
       duration: const Duration(milliseconds: 180),
       reverseDuration: const Duration(milliseconds: 160),
     )..forward();
-    _timer = Timer(const Duration(milliseconds: 2700), _close);
+    _timer = Timer(const Duration(milliseconds: 3500), _close);
   }
 
   Future<void> _close() async {

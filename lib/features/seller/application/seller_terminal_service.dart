@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../core/services/database_service.dart';
+import '../../../core/utils/store_location_utils.dart';
 import '../data/seller_token_store.dart';
 import '../domain/seller_pos_pricing.dart';
 
@@ -30,6 +31,12 @@ class SellerTerminalService {
 
   Future<bool> validateStaffCode(String code) {
     return _database.isSellerStaffActive(code.trim().toUpperCase());
+  }
+
+  Future<String> resolveHomeShiftStore() async {
+    final code = sellerCode;
+    if (code == null) return StoreLocationCode.icn;
+    return _database.resolveSellerHomeShiftStore(code);
   }
 
   Future<bool> bindSellerCode(String code) async {

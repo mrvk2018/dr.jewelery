@@ -14,6 +14,7 @@ import '../../application/pos_live_cart_sync.dart';
 import '../../domain/admin_pos_sale_exception.dart';
 import '../../domain/models/pos_cart_item.dart';
 import '../../domain/trade_in_scrap_draft.dart';
+import '../../../../core/utils/store_location_utils.dart';
 import '../screens/scrap_metal_intake_screen.dart';
 import 'admin_pos_trade_in_section.dart';
 import 'admin_product_photo_preview.dart';
@@ -47,6 +48,7 @@ class AdminPosCartSheet extends StatefulWidget {
     this.onOpenQrScanner,
     this.onClearRemoteCart,
     this.posLiveCartSync,
+    this.initialStoreLocation,
   });
 
   final PosCartController cart;
@@ -58,6 +60,7 @@ class AdminPosCartSheet extends StatefulWidget {
   final VoidCallback? onOpenQrScanner;
   final Future<void> Function()? onClearRemoteCart;
   final PosLiveCartSync? posLiveCartSync;
+  final String? initialStoreLocation;
 
   @override
   State<AdminPosCartSheet> createState() => _AdminPosCartSheetState();
@@ -69,13 +72,17 @@ class _AdminPosCartSheetState extends State<AdminPosCartSheet> {
   bool _sellersLoading = true;
   List<SellerItem> _activeSellers = const [];
   String? _selectedPromoCode;
-  String _storeLocation = 'ICN';
+  late String _storeLocation;
   Timer? _syncPollTimer;
   var _syncRefreshing = false;
 
   @override
   void initState() {
     super.initState();
+    final initial = widget.initialStoreLocation?.trim().toUpperCase();
+    _storeLocation = initial == StoreLocationCode.ans
+        ? StoreLocationCode.ans
+        : StoreLocationCode.icn;
     _loadActiveSellers();
     unawaited(_runPosCartSyncNow());
     final sync = widget.posLiveCartSync;

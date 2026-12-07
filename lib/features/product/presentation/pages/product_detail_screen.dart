@@ -112,15 +112,23 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
           style: AppTypography.heading(fontSize: 18),
         ),
       ),
-      bottomNavigationBar: _ProductActionBar(
-        isOutOfStock: product.isOutOfStock,
-        onAddToCart: product.isOutOfStock ? null : _addToCart,
-        onBuyNow: product.isOutOfStock ? null : _buyNow,
+      bottomNavigationBar: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 960),
+          child: _ProductActionBar(
+            isOutOfStock: product.isOutOfStock,
+            onAddToCart: product.isOutOfStock ? null : _addToCart,
+            onBuyNow: product.isOutOfStock ? null : _buyNow,
+          ),
+        ),
       ),
       body: SingleChildScrollView(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 960),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
             const SizedBox(height: 8),
             ProductGallery(
               product: product,
@@ -253,7 +261,9 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                 ],
               ),
             ),
-          ],
+              ],
+            ),
+          ),
         ),
       ),
     );

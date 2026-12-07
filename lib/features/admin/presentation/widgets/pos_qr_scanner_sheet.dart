@@ -20,18 +20,109 @@ class PosQrScannerSheet {
     required PosCartController cart,
     required DatabaseService database,
     String staffStoreCode = StoreLocationCode.icn,
+    bool allowCrossBranchScan = false,
   }) {
-    final session = _PosScanSession(
-      cart: cart,
-      database: database,
-      staffStoreCode: staffStoreCode,
+    return showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      backgroundColor: AppColors.cardBackground,
+      builder: (ctx) => _PosQrScannerHost(
+        cart: cart,
+        database: database,
+        staffStoreCode: staffStoreCode,
+        allowCrossBranchScan: allowCrossBranchScan,
+      ),
     );
-    return UniversalQrScannerSheet.show(
-      context,
+  }
+}
+
+class _PosQrScannerHost extends StatefulWidget {
+  const _PosQrScannerHost({
+    required this.cart,
+    required this.database,
+    required this.staffStoreCode,
+    required this.allowCrossBranchScan,
+  });
+
+  final PosCartController cart;
+  final DatabaseService database;
+  final String staffStoreCode;
+  final bool allowCrossBranchScan;
+
+  @override
+  State<_PosQrScannerHost> createState() => _PosQrScannerHostState();
+}
+
+class _PosQrScannerHostState extends State<_PosQrScannerHost> {
+  String? _scanStatusMessage;
+  bool _scanStatusError = false;
+
+  late final _PosScanSession _session = _PosScanSession(
+    cart: widget.cart,
+    database: widget.database,
+    staffStoreCode: widget.staffStoreCode,
+    allowCrossBranchScan: widget.allowCrossBranchScan,
+  );
+
+  void _reportScanStatus(String message, {bool error = false}) {
+    if (!mounted) return;
+    setState(() {
+      _scanStatusMessage = message;
+      _scanStatusError = error;
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return UniversalQrScannerSheet(
       title: 'POS · сканирование',
       cameraEnabled: false,
-      onScan: (payload) => session.handleScan(context, payload),
-      footer: _PosScanLiveFooter(cart: cart),
+      onScan: (payload) => _session.handleScan(
+        context,
+        payload,
+        onStatus: _reportScanStatus,
+      ),
+      footer: _PosScanLiveFooter(cart: widget.cart),
+      scanFeedback: _buildScanStatusBanner(),
+    );
+  }
+
+  Widget? _buildScanStatusBanner() {
+    final message = _scanStatusMessage;
+    if (message == null || message.isEmpty) return null;
+    final bg = _scanStatusError
+        ? AppColors.saleRed.withValues(alpha: 0.12)
+        : const Color(0xFF1B5E20).withValues(alpha: 0.12);
+    final border = _scanStatusError ? AppColors.saleRed : const Color(0xFF1B5E20);
+    final icon =
+        _scanStatusError ? Icons.error_outline : Icons.check_circle_outline;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+      child: Material(
+        color: bg,
+        borderRadius: BorderRadius.circular(10),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Icon(icon, color: border, size: 22),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  message,
+                  style: AppTypography.productMeta().copyWith(
+                    fontWeight: FontWeight.w600,
+                    color: AppColors.textPrimary,
+                    height: 1.3,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }
@@ -41,59 +132,109 @@ class _PosScanSession {
     required this.cart,
     required this.database,
     required this.staffStoreCode,
+    required this.allowCrossBranchScan,
   });
 
   final PosCartController cart;
   final DatabaseService database;
   final String staffStoreCode;
+  final bool allowCrossBranchScan;
 
-  Future<void> handleScan(BuildContext context, String payload) async {
+  Future<void> handleScan(
+    BuildContext context,
+    String payload, {
+    required void Function(String message, {bool error}) onStatus,
+  }) async {
     final parsed = JewelryQrParser.parse(payload);
     final lookup = parsed.lookupKey;
     if (lookup.isEmpty) {
-      if (context.mounted) {
-        showAdminToast(context, 'Пустой QR', error: true);
-      }
+      const msg = 'Пустой QR — товар не добавлен';
+      onStatus(msg, error: true);
+      if (context.mounted) showAdminToast(context, msg, error: true);
       return;
     }
 
     final row = await database.fetchProductRowForPosLookup(lookup);
     if (!context.mounted) return;
     if (row == null) {
-      showAdminToast(context, 'Товар не найден', error: true);
+      const msg = 'Товар не найден в базе';
+      onStatus(msg, error: true);
+      showAdminToast(context, msg, error: true);
       return;
     }
 
     final status = row['status']?.toString().trim().toLowerCase() ?? '';
     final sku = row['sku']?.toString() ?? '';
     if (status == 'sold') {
-      showAdminToast(context, 'Уже продано: $sku', error: true);
+      final msg = 'Уже продано: $sku';
+      onStatus(msg, error: true);
+      showAdminToast(context, msg, error: true);
       return;
     }
     if (status == 'reserved') {
-      showAdminToast(context, 'Изделие в брони: $sku', error: true);
+      final msg = 'Изделие в брони: $sku';
+      onStatus(msg, error: true);
+      showAdminToast(context, msg, error: true);
       return;
     }
     if (status == 'in_transfer') {
-      showAdminToast(context, 'Товар в трансфере: $sku', error: true);
+      final msg = 'Товар в трансфере: $sku';
+      onStatus(msg, error: true);
+      showAdminToast(context, msg, error: true);
       return;
     }
 
     final productId = row['id']?.toString() ?? '';
     if (productId.isNotEmpty && cart.containsProduct(productId)) {
-      showAdminToast(context, 'Уже в POS-корзине: $sku');
+      final msg = 'Уже в POS-корзине: $sku';
+      onStatus(msg);
+      showAdminToast(context, msg);
       return;
     }
 
     final productStore = storeLocationCodeFromProductRow(row);
-    if (productStore != StoreLocationCode.unselected &&
-        productStore != staffStoreCode.toUpperCase()) {
-      showAdminToast(
-        context,
-        'Другой филиал (${storeLocationDisplayLabel(productStore)}): $sku',
-        error: true,
-      );
-      return;
+    final staff = staffStoreCode.trim().toUpperCase();
+    final branchMismatch = productStore != StoreLocationCode.unselected &&
+        productStore != staff;
+    if (branchMismatch) {
+      if (allowCrossBranchScan) {
+        final productBranch = storeLocationDisplayLabel(productStore);
+        final staffBranch = storeLocationDisplayLabel(staff);
+        final proceed = await showDialog<bool>(
+          context: context,
+          builder: (dialogContext) => AlertDialog(
+            title: const Text('Другой филиал'),
+            content: Text(
+              'Бирка $sku числится в «$productBranch», '
+              'а магазин смены — «$staffBranch».\n\n'
+              'Добавить в POS-корзину всё равно?',
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(dialogContext, false),
+                child: const Text('Отмена'),
+              ),
+              FilledButton(
+                onPressed: () => Navigator.pop(dialogContext, true),
+                child: const Text('Добавить всё равно'),
+              ),
+            ],
+          ),
+        );
+        if (proceed != true || !context.mounted) {
+          onStatus(
+            'Отменено: другой филиал ($productBranch): $sku',
+            error: true,
+          );
+          return;
+        }
+      } else {
+        final msg =
+            'Другой филиал (${storeLocationDisplayLabel(productStore)}): $sku';
+        onStatus(msg, error: true);
+        showAdminToast(context, msg, error: true);
+        return;
+      }
     }
 
     try {
@@ -101,14 +242,22 @@ class _PosScanSession {
         CloudDatabaseService.productRowToClientJson(row),
       );
       if (!product.isCatalogPurchasable || product.isOutOfStock) {
-        showAdminToast(context, 'Недоступно для продажи: $sku', error: true);
+        final msg = 'Недоступно для продажи: $sku';
+        onStatus(msg, error: true);
+        showAdminToast(context, msg, error: true);
         return;
       }
       cart.addToCart(product);
       _PosScanLiveFooterState.notifyLastProduct(product);
-      showAdminToast(context, 'В корзине: $sku');
+      final okMsg = branchMismatch && allowCrossBranchScan
+          ? 'В корзине (другой филиал): $sku'
+          : 'В корзине: $sku';
+      onStatus(okMsg);
+      showAdminToast(context, okMsg);
     } catch (error) {
-      showAdminToast(context, 'Ошибка: $error', error: true);
+      final msg = 'Ошибка добавления: $error';
+      onStatus(msg, error: true);
+      showAdminToast(context, msg, error: true);
     }
   }
 }

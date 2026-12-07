@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../../../../core/services/database_service.dart';
@@ -12,7 +14,9 @@ import '../../../printing/presentation/widgets/product_return_dialog.dart';
 import '../../../../core/utils/store_location_utils.dart';
 import '../../../../widgets/universal_qr_scanner_sheet.dart';
 import '../../application/seller_terminal_service.dart';
+import '../../data/seller_shift_store_session.dart';
 import '../../data/seller_token_store.dart';
+import '../widgets/seller_shift_store_dialog.dart';
 
 enum SellerSubMode { hub, pos, transferOut, transferIn }
 
@@ -34,6 +38,8 @@ class _SellerTerminalScreenState extends State<SellerTerminalScreen> {
   bool _busy = false;
 
   final PosCartController _posCart = PosCartController();
+
+  String? _shiftStoreCode;
 
   String _transferTo = 'ANS';
   final List<Map<String, dynamic>> _scannedOutItems = [];
@@ -69,21 +75,81 @@ class _SellerTerminalScreenState extends State<SellerTerminalScreen> {
     );
   }
 
+  Future<void> _hydrateShiftStoreFromPrefs() async {
+    final code = _service?.sellerCode;
+    if (code == null) return;
+    final saved = await SellerShiftStoreSession.loadConfirmedStoreForToday(code);
+    if (!mounted || saved == null) return;
+    setState(() => _shiftStoreCode = saved);
+  }
+
+  Future<bool> _ensureShiftStoreConfirmed() async {
+    final service = _service;
+    final staffCode = service?.sellerCode;
+    if (service == null || staffCode == null) return false;
+
+    final saved = await SellerShiftStoreSession.loadConfirmedStoreForToday(
+      staffCode,
+    );
+    if (saved != null) {
+      if (_shiftStoreCode != saved) {
+        setState(() => _shiftStoreCode = saved);
+      }
+      return true;
+    }
+
+    if (!mounted) return false;
+    final suggested = await service.resolveHomeShiftStore();
+    final picked = await showSellerShiftStoreDialog(
+      context,
+      suggestedStoreCode: suggested,
+    );
+    if (picked == null || !mounted) return false;
+    await SellerShiftStoreSession.saveConfirmedStore(staffCode, picked);
+    setState(() => _shiftStoreCode = picked);
+    return true;
+  }
+
+  Future<void> _changeShiftStore() async {
+    final service = _service;
+    final staffCode = service?.sellerCode;
+    if (service == null || staffCode == null || !mounted) return;
+    final suggested = _shiftStoreCode ?? await service.resolveHomeShiftStore();
+    final picked = await showSellerShiftStoreDialog(
+      context,
+      suggestedStoreCode: suggested,
+    );
+    if (picked == null || !mounted) return;
+    await SellerShiftStoreSession.saveConfirmedStore(staffCode, picked);
+    setState(() => _shiftStoreCode = picked);
+    _snack('Магазин смены: ${storeLocationDisplayLabel(picked)}');
+  }
+
+  Future<void> _openPosMode() async {
+    if (!await _ensureShiftStoreConfirmed()) return;
+    if (!mounted) return;
+    setState(() => _mode = SellerSubMode.pos);
+  }
+
   Future<void> _openTerminalPosScanner() async {
     final service = _service;
     if (service == null) return;
+    if (!await _ensureShiftStoreConfirmed()) return;
+    final store = _shiftStoreCode ?? StoreLocationCode.icn;
     await PosQrScannerSheet.open(
       context: context,
       cart: _posCart,
       database: service.database,
-      staffStoreCode: StoreLocationCode.icn,
+      staffStoreCode: store,
     );
   }
 
   Future<void> _openTerminalPosCart() async {
     final service = _service;
     if (service == null) return;
+    if (!await _ensureShiftStoreConfirmed()) return;
     final code = service.sellerCode ?? '';
+    final store = _shiftStoreCode ?? StoreLocationCode.icn;
     await showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
@@ -91,6 +157,7 @@ class _SellerTerminalScreenState extends State<SellerTerminalScreen> {
       builder: (context) => AdminPosCartSheet(
         cart: _posCart,
         database: service.database,
+        initialStoreLocation: store,
         lockSellerSelection: true,
         presetSellerPromoCode: code,
         presetSellerName: code,
@@ -115,6 +182,7 @@ class _SellerTerminalScreenState extends State<SellerTerminalScreen> {
         _service = service;
         _bootstrapping = false;
       });
+      await _hydrateShiftStoreFromPrefs();
     } catch (error, stackTrace) {
       debugPrint('SellerTerminalScreen._bootstrap failed: $error');
       debugPrint('$stackTrace');
@@ -185,6 +253,7 @@ class _SellerTerminalScreenState extends State<SellerTerminalScreen> {
         return;
       }
       setState(() => _activeShiftId = id);
+      await _hydrateShiftStoreFromPrefs();
       _snack('Смена начата');
     } catch (error) {
       _snack('Ошибка смены: $error', error: true);
@@ -230,9 +299,14 @@ class _SellerTerminalScreenState extends State<SellerTerminalScreen> {
         _snack('Не удалось завершить смену', error: true);
         return;
       }
+      final staff = service.sellerCode;
+      if (staff != null) {
+        await SellerShiftStoreSession.clearForStaff(staff);
+      }
       setState(() {
         _activeShiftId = null;
         _mode = SellerSubMode.hub;
+        _shiftStoreCode = null;
         _posCart.clearCart();
         _scannedOutItems.clear();
         _matchedInboundQr.clear();
@@ -434,6 +508,13 @@ class _SellerTerminalScreenState extends State<SellerTerminalScreen> {
     }
 
     final shiftOpen = _activeShiftId != null;
+    final shiftStore = _shiftStoreCode;
+    final shiftStoreBadge = shiftOpen && shiftStore != null
+        ? SellerShiftStoreBadge(
+            storeCode: shiftStore,
+            onTap: _busy ? () {} : _changeShiftStore,
+          )
+        : null;
 
     return Stack(
       children: [
@@ -442,6 +523,7 @@ class _SellerTerminalScreenState extends State<SellerTerminalScreen> {
               sellerCode: service.sellerCode!,
               shiftOpen: shiftOpen,
               busy: _busy,
+              shiftStoreBadge: shiftStoreBadge,
               onStartShift: _startShift,
               onEndShift: _confirmEndShift,
               onOpenScrapIntake: shiftOpen
@@ -460,9 +542,7 @@ class _SellerTerminalScreenState extends State<SellerTerminalScreen> {
                       );
                     }
                   : null,
-              onOpenPos: shiftOpen
-                  ? () => setState(() => _mode = SellerSubMode.pos)
-                  : null,
+              onOpenPos: shiftOpen ? () => unawaited(_openPosMode()) : null,
               onOpenTransferOut: shiftOpen
                   ? () => setState(() {
                         _mode = SellerSubMode.transferOut;
@@ -475,6 +555,7 @@ class _SellerTerminalScreenState extends State<SellerTerminalScreen> {
               sellerCode: service.sellerCode!,
               busy: _busy,
               cart: _posCart,
+              shiftStoreBadge: shiftStoreBadge,
               onBack: _goHub,
               onOpenScanner: _openTerminalPosScanner,
               onOpenCart: _openTerminalPosCart,
@@ -621,6 +702,7 @@ class _HubScreen extends StatelessWidget {
     required this.sellerCode,
     required this.shiftOpen,
     required this.busy,
+    this.shiftStoreBadge,
     required this.onStartShift,
     required this.onEndShift,
     required this.onOpenPos,
@@ -632,6 +714,7 @@ class _HubScreen extends StatelessWidget {
   final String sellerCode;
   final bool shiftOpen;
   final bool busy;
+  final Widget? shiftStoreBadge;
   final VoidCallback onStartShift;
   final VoidCallback onEndShift;
   final VoidCallback? onOpenPos;
@@ -642,7 +725,15 @@ class _HubScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: Text('Терминал · $sellerCode')),
+      appBar: AppBar(
+        title: Text('Терминал · $sellerCode'),
+        actions: [
+          if (shiftStoreBadge != null) ...[
+            Center(child: shiftStoreBadge),
+            const SizedBox(width: 8),
+          ],
+        ],
+      ),
       body: Padding(
         padding: const EdgeInsets.all(16),
         child: Column(
@@ -813,6 +904,7 @@ class _PosScreen extends StatelessWidget {
     required this.sellerCode,
     required this.busy,
     required this.cart,
+    this.shiftStoreBadge,
     required this.onBack,
     required this.onOpenScanner,
     required this.onOpenCart,
@@ -822,6 +914,7 @@ class _PosScreen extends StatelessWidget {
   final String sellerCode;
   final bool busy;
   final PosCartController cart;
+  final Widget? shiftStoreBadge;
   final VoidCallback onBack;
   final VoidCallback onOpenScanner;
   final VoidCallback onOpenCart;
@@ -837,6 +930,10 @@ class _PosScreen extends StatelessWidget {
         ),
         title: Text('Касса · $sellerCode'),
         actions: [
+          if (shiftStoreBadge != null) ...[
+            Center(child: shiftStoreBadge),
+            const SizedBox(width: 4),
+          ],
           TextButton.icon(
             onPressed: busy ? null : onOpenReturn,
             icon: const Icon(Icons.replay_outlined),

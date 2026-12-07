@@ -19,12 +19,14 @@ class UniversalQrScannerSheet extends StatefulWidget {
     this.footer,
     this.cooldown = const Duration(seconds: 3),
     this.cameraEnabled = false,
+    this.scanFeedback,
   });
 
   final Future<void> Function(String payload) onScan;
   final String title;
   final Widget? footer;
   final Duration cooldown;
+  final Widget? scanFeedback;
 
   /// По умолчанию камера выключена (физический сканер в салоне).
   final bool cameraEnabled;
@@ -35,6 +37,7 @@ class UniversalQrScannerSheet extends StatefulWidget {
     required Future<void> Function(String payload) onScan,
     Widget? footer,
     bool cameraEnabled = false,
+    Widget? scanFeedback,
   }) {
     return showModalBottomSheet<void>(
       context: context,
@@ -46,6 +49,7 @@ class UniversalQrScannerSheet extends StatefulWidget {
         onScan: onScan,
         footer: footer,
         cameraEnabled: cameraEnabled,
+        scanFeedback: scanFeedback,
       ),
     );
   }
@@ -324,6 +328,7 @@ class _UniversalQrScannerSheetState extends State<UniversalQrScannerSheet> {
             child: _buildScannerStatusBadge(),
           ),
           _buildLastScanLine(),
+          if (widget.scanFeedback != null) widget.scanFeedback!,
           if (widget.cameraEnabled) ...[
             const SizedBox(height: 8),
             Padding(

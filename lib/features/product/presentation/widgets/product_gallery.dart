@@ -1,4 +1,5 @@
 import 'package:cached_network_image/cached_network_image.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 
 import '../../../../core/theme/app_colors.dart';
@@ -115,78 +116,170 @@ class _ProductGalleryState extends State<ProductGallery> {
     const placeholderPageCount = ProductItem.maxGalleryImages;
     final pageCount = hasPhotos ? _photoUrls.length : placeholderPageCount;
 
-    return SizedBox(
-      height: 360,
-      child: Stack(
-        children: [
-          PageView.builder(
-            controller: _pageController,
-            allowImplicitScrolling: true,
-            itemCount: pageCount,
-            onPageChanged: _onPageChanged,
-            itemBuilder: (context, index) {
-              return Container(
-                margin: const EdgeInsets.symmetric(horizontal: 16),
-                decoration: BoxDecoration(
-                  color: AppColors.cardBackground,
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: AppColors.border),
-                ),
-                clipBehavior: Clip.antiAlias,
-                child: hasPhotos
-                    ? ProductImage(
-                        product: widget.product,
-                        imageUrlOverride: _photoUrls[index],
-                        placeholderIconSize: 120,
-                        memCacheWidth: _galleryMemCacheSize,
-                        memCacheHeight: _galleryMemCacheSize,
-                        showLoadingSpinner: false,
-                      )
-                    : Center(
-                        child: Icon(
-                          ProductGallery._placeholderIcons[widget
-                                      .product.iconIndex %
-                                  ProductGallery._placeholderIcons.length],
-                          size: 120,
-                          color: AppColors.accent.withValues(alpha: 0.45),
-                        ),
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final wide = constraints.maxWidth >= 600;
+        final galleryHeight = wide ? 500.0 : 360.0;
+        final imageFit = wide ? BoxFit.contain : BoxFit.cover;
+
+        return SizedBox(
+          height: galleryHeight,
+          child: Stack(
+            children: [
+              ScrollConfiguration(
+                behavior: const _GalleryScrollBehavior(),
+                child: PageView.builder(
+                  controller: _pageController,
+                  allowImplicitScrolling: true,
+                  itemCount: pageCount,
+                  onPageChanged: _onPageChanged,
+                  itemBuilder: (context, index) {
+                    return Container(
+                      margin: const EdgeInsets.symmetric(horizontal: 16),
+                      decoration: BoxDecoration(
+                        color: AppColors.cardBackground,
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(color: AppColors.border),
                       ),
-              );
-            },
-          ),
-          Positioned(
-            top: 16,
-            right: 28,
-            child: _GalleryFavoriteButton(
-              isFavorite: widget.isFavorite,
-              onTap: widget.onFavoriteToggle,
-            ),
-          ),
-          if (pageCount > 1)
-            Positioned(
-              bottom: 16,
-              left: 0,
-              right: 0,
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: List.generate(pageCount, (index) {
-                  final isActive = index == _currentPage;
-                  return AnimatedContainer(
-                    duration: const Duration(milliseconds: 200),
-                    margin: const EdgeInsets.symmetric(horizontal: 4),
-                    width: isActive ? 20 : 8,
-                    height: 8,
-                    decoration: BoxDecoration(
-                      color: isActive
-                          ? AppColors.accent
-                          : AppColors.textSecondary.withValues(alpha: 0.35),
-                      borderRadius: BorderRadius.circular(4),
-                    ),
-                  );
-                }),
+                      clipBehavior: Clip.antiAlias,
+                      child: hasPhotos
+                          ? ProductImage(
+                              product: widget.product,
+                              imageUrlOverride: _photoUrls[index],
+                              fit: imageFit,
+                              placeholderIconSize: 120,
+                              memCacheWidth: _galleryMemCacheSize,
+                              memCacheHeight: _galleryMemCacheSize,
+                              showLoadingSpinner: false,
+                            )
+                          : Center(
+                              child: Icon(
+                                ProductGallery._placeholderIcons[widget
+                                            .product.iconIndex %
+                                        ProductGallery
+                                            ._placeholderIcons.length],
+                                size: 120,
+                                color: AppColors.accent.withValues(alpha: 0.45),
+                              ),
+                            ),
+                    );
+                  },
+                ),
               ),
-            ),
-        ],
+              Positioned(
+                top: 16,
+                right: 28,
+                child: _GalleryFavoriteButton(
+                  isFavorite: widget.isFavorite,
+                  onTap: widget.onFavoriteToggle,
+                ),
+              ),
+              if (pageCount > 1) ...[
+                if (_currentPage > 0)
+                  Positioned(
+                    left: 24,
+                    top: 0,
+                    bottom: 0,
+                    child: Center(
+                      child: _GalleryNavButton(
+                        icon: Icons.chevron_left,
+                        onPressed: () {
+                          if (!_pageController.hasClients) return;
+                          _pageController.previousPage(
+                            duration: const Duration(milliseconds: 280),
+                            curve: Curves.easeOut,
+                          );
+                        },
+                      ),
+                    ),
+                  ),
+                if (_currentPage < pageCount - 1)
+                  Positioned(
+                    right: 24,
+                    top: 0,
+                    bottom: 0,
+                    child: Center(
+                      child: _GalleryNavButton(
+                        icon: Icons.chevron_right,
+                        onPressed: () {
+                          if (!_pageController.hasClients) return;
+                          _pageController.nextPage(
+                            duration: const Duration(milliseconds: 280),
+                            curve: Curves.easeOut,
+                          );
+                        },
+                      ),
+                    ),
+                  ),
+                Positioned(
+                  bottom: 16,
+                  left: 0,
+                  right: 0,
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: List.generate(pageCount, (index) {
+                      final isActive = index == _currentPage;
+                      return AnimatedContainer(
+                        duration: const Duration(milliseconds: 200),
+                        margin: const EdgeInsets.symmetric(horizontal: 4),
+                        width: isActive ? 20 : 8,
+                        height: 8,
+                        decoration: BoxDecoration(
+                          color: isActive
+                              ? AppColors.accent
+                              : AppColors.textSecondary.withValues(alpha: 0.35),
+                          borderRadius: BorderRadius.circular(4),
+                        ),
+                      );
+                    }),
+                  ),
+                ),
+              ],
+            ],
+          ),
+        );
+      },
+    );
+  }
+}
+
+/// Перелистывание галереи мышью / трекпадом на Desktop Web.
+class _GalleryScrollBehavior extends MaterialScrollBehavior {
+  const _GalleryScrollBehavior();
+
+  @override
+  Set<PointerDeviceKind> get dragDevices => const {
+        PointerDeviceKind.touch,
+        PointerDeviceKind.mouse,
+        PointerDeviceKind.trackpad,
+        PointerDeviceKind.stylus,
+      };
+}
+
+class _GalleryNavButton extends StatelessWidget {
+  const _GalleryNavButton({
+    required this.icon,
+    required this.onPressed,
+  });
+
+  final IconData icon;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: AppColors.background.withValues(alpha: 0.72),
+      shape: const CircleBorder(),
+      elevation: 1,
+      shadowColor: AppColors.primary.withValues(alpha: 0.15),
+      child: InkWell(
+        onTap: onPressed,
+        customBorder: const CircleBorder(),
+        child: SizedBox(
+          width: 40,
+          height: 40,
+          child: Icon(icon, color: AppColors.textPrimary, size: 28),
+        ),
       ),
     );
   }

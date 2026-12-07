@@ -152,20 +152,13 @@ class JewelryAdminDashboardState extends State<JewelryAdminDashboard> {
     setState(() => _showMobileScrollTopFab = show);
   }
 
-  String get _posStaffStoreCode {
-    final fromRow = _selected != null
-        ? storeLocationCodeFromProductRow(_selected!)
-        : StoreLocationCode.icn;
-    if (fromRow != StoreLocationCode.unselected) return fromRow;
-    return StoreLocationCode.icn;
-  }
-
   Future<void> _openPosQrScanner() async {
     await PosQrScannerSheet.open(
       context: context,
       cart: _posCart,
       database: widget.database,
-      staffStoreCode: _posStaffStoreCode,
+      staffStoreCode: StoreLocationCode.icn,
+      allowCrossBranchScan: true,
     );
   }
 
@@ -653,6 +646,7 @@ class JewelryAdminDashboardState extends State<JewelryAdminDashboard> {
         cart: _posCart,
         database: widget.database,
         posLiveCartSync: _posLiveCartSync,
+        initialStoreLocation: StoreLocationCode.icn,
         lockSellerSelection: widget.sellerStaffMode,
         presetSellerPromoCode: widget.presetSellerPromoCode,
         presetSellerName: widget.presetSellerName,

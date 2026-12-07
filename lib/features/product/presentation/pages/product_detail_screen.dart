@@ -119,22 +119,28 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
           style: AppTypography.heading(fontSize: 18),
         ),
       ),
-      bottomNavigationBar: Align(
-        alignment: Alignment.bottomCenter,
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 960),
-          child: _ProductActionBar(
-            isOutOfStock: product.isOutOfStock,
-            onAddToCart: product.isOutOfStock ? null : _addToCart,
-            onBuyNow: product.isOutOfStock ? null : _buyNow,
-          ),
+      bottomNavigationBar: SafeArea(
+        top: false,
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Flexible(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 960),
+                child: _ProductActionBar(
+                  isOutOfStock: product.isOutOfStock,
+                  onAddToCart: product.isOutOfStock ? null : _addToCart,
+                  onBuyNow: product.isOutOfStock ? null : _buyNow,
+                ),
+              ),
+            ),
+          ],
         ),
       ),
-      body: Align(
-        alignment: Alignment.topCenter,
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 960),
-          child: SingleChildScrollView(
+      body: SingleChildScrollView(
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 960),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [

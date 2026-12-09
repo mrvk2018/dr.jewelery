@@ -11,13 +11,15 @@ class ProductGallery extends StatefulWidget {
   const ProductGallery({
     super.key,
     required this.product,
-    required this.isFavorite,
-    required this.onFavoriteToggle,
+    this.isFavorite = false,
+    this.onFavoriteToggle,
+    this.showFavoriteButton = true,
   });
 
   final ProductItem product;
   final bool isFavorite;
-  final VoidCallback onFavoriteToggle;
+  final VoidCallback? onFavoriteToggle;
+  final bool showFavoriteButton;
 
   static const _placeholderIcons = [
     Icons.diamond_outlined,
@@ -166,14 +168,15 @@ class _ProductGalleryState extends State<ProductGallery> {
                   },
                 ),
               ),
-              Positioned(
-                top: 16,
-                right: 28,
-                child: _GalleryFavoriteButton(
-                  isFavorite: widget.isFavorite,
-                  onTap: widget.onFavoriteToggle,
+              if (widget.showFavoriteButton && widget.onFavoriteToggle != null)
+                Positioned(
+                  top: 16,
+                  right: 28,
+                  child: _GalleryFavoriteButton(
+                    isFavorite: widget.isFavorite,
+                    onTap: widget.onFavoriteToggle!,
+                  ),
                 ),
-              ),
               if (pageCount > 1) ...[
                 if (_currentPage > 0)
                   Positioned(

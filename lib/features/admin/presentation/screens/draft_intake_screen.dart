@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../../../../core/constants/jewelry_category_subtypes.dart';
 import '../../../../core/services/database_service.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_typography.dart';
@@ -1841,6 +1842,20 @@ class _DraftAcceptPreviewDialogState extends State<_DraftAcceptPreviewDialog> {
   late String _selectedType;
   final _customNameController = TextEditingController();
 
+  static String? _presetLabelFromProductRow(Map<String, dynamic> row) {
+    final nameText = extractStoredProductName(row);
+    final parsed = parseJewelryProductCategoryFromRow(
+      nameText: nameText == '—' ? null : nameText,
+      categoryColumn: row['category']?.toString(),
+    );
+    if (parsed.isOther) return null;
+    final main = parsed.mainCategory;
+    if (_DraftAcceptPreviewDialog._presetTypes.contains(main)) {
+      return main;
+    }
+    return null;
+  }
+
   @override
   void initState() {
     super.initState();
@@ -1852,7 +1867,16 @@ class _DraftAcceptPreviewDialogState extends State<_DraftAcceptPreviewDialog> {
       _selectedType = 'Другое';
       _customNameController.text = existing;
     } else {
-      _selectedType = _DraftAcceptPreviewDialog._presetTypes.first;
+      final fromProduct = _presetLabelFromProductRow(widget.row);
+      if (fromProduct != null) {
+        _selectedType = fromProduct;
+      } else {
+        _selectedType = 'Другое';
+        final hint = extractStoredProductName(widget.row);
+        if (hint.isNotEmpty && hint != '—') {
+          _customNameController.text = hint;
+        }
+      }
     }
   }
 

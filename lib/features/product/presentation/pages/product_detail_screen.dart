@@ -22,9 +22,16 @@ class ProductDetailScreen extends StatefulWidget {
   const ProductDetailScreen({
     super.key,
     required this.product,
+    this.sellerPosMode = false,
+    this.onAddToPosCart,
+    this.sellerStoreLocationLabel,
   });
 
   final ProductItem product;
+  final bool sellerPosMode;
+  final VoidCallback? onAddToPosCart;
+  /// Подпись филиала (Инчхон / Ансан) для режима продавца.
+  final String? sellerStoreLocationLabel;
 
   @override
   State<ProductDetailScreen> createState() => _ProductDetailScreenState();
@@ -37,12 +44,12 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
 
   List<double> get _sizes => resolveProductSizes(product);
 
-  bool get _requiresSize => _sizes.isNotEmpty;
+  bool get _requiresSize => _sizes.isNotEmpty && !widget.sellerPosMode;
 
   @override
   void initState() {
     super.initState();
-    if (_sizes.isNotEmpty) {
+    if (_sizes.isNotEmpty && !widget.sellerPosMode) {
       _selectedSize = _sizes.first;
     }
   }
@@ -78,6 +85,34 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
       return _autoDescription(languageCode);
     }
     return direct;
+  }
+
+  static String? _finenessLabel(String metal) {
+    final match = RegExp(r'\b(375|585|750|925|999)\b').firstMatch(metal);
+    return match?.group(1);
+  }
+
+  static String _sellerCatalogStatusLabel(String status) {
+    return switch (status.trim().toLowerCase()) {
+      'active' => 'В наличии',
+      'reserved' => 'Бронь',
+      'sold' => 'Продано',
+      'hidden' => 'Черновик',
+      'in_transfer' => 'В трансфере',
+      _ => status,
+    };
+  }
+
+  bool get _sellerCanAddToPos {
+    if (product.isOutOfStock) return false;
+    final status = product.catalogStatus.trim().toLowerCase();
+    if (status == 'in_transfer' ||
+        status == 'hidden' ||
+        status == 'sold' ||
+        status == 'reserved') {
+      return false;
+    }
+    return product.isCatalogPurchasable;
   }
 
   bool _ensureCanPurchase() {
@@ -137,185 +172,263 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
     );
   }
 
+  void _onSellerAddToPosCart() {
+    final add = widget.onAddToPosCart;
+    if (add == null || !_sellerCanAddToPos) return;
+    add();
+    if (mounted) Navigator.of(context).pop();
+  }
+
+  Widget _buildGallery(bool isFavorite, VoidCallback? onFavoriteToggle) {
+    return ProductGallery(
+      product: product,
+      isFavorite: isFavorite,
+      onFavoriteToggle: onFavoriteToggle,
+      showFavoriteButton: !widget.sellerPosMode,
+    );
+  }
+
+  Widget? _buildBottomBar() {
+    if (widget.sellerPosMode) {
+      return _SellerPosActionBar(
+        canAdd: _sellerCanAddToPos && widget.onAddToPosCart != null,
+        onAddToPosCart: _onSellerAddToPosCart,
+      );
+    }
+    return SafeArea(
+      top: false,
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Flexible(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 960),
+              child: _ProductActionBar(
+                isOutOfStock: product.isOutOfStock,
+                onAddToCart: product.isOutOfStock ? null : _addToCart,
+                onBuyNow: product.isOutOfStock ? null : _buyNow,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
-    final languageCode = context.langCode;
-    final favorites = FavoritesScope.of(context);
+    final languageCode = widget.sellerPosMode ? AppLocaleCodes.ru : context.langCode;
+    final favorites = widget.sellerPosMode ? null : FavoritesScope.of(context);
     final sizeLabel = productSizeDisplayLabel(
       sizeText: product.sizeText,
       availableSizes: product.availableSizes,
     );
+    final fineness = _finenessLabel(product.metal);
+    final weightGrams = product.weightGrams;
+    final bottomInset = MediaQuery.paddingOf(context).bottom;
+
     return Scaffold(
       backgroundColor: AppColors.background,
       appBar: AppBar(
         title: Text(
-          LocalizedText.attribute(product.category, languageCode: languageCode),
+          widget.sellerPosMode
+              ? 'Карточка товара'
+              : LocalizedText.attribute(product.category, languageCode: languageCode),
           style: AppTypography.heading(fontSize: 18),
         ),
       ),
-      bottomNavigationBar: SafeArea(
-        top: false,
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Flexible(
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 960),
-                child: _ProductActionBar(
-                  isOutOfStock: product.isOutOfStock,
-                  onAddToCart: product.isOutOfStock ? null : _addToCart,
-                  onBuyNow: product.isOutOfStock ? null : _buyNow,
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
-      body: SingleChildScrollView(
-        child: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 960),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                const SizedBox(height: 8),
-                ProductGallery(
-                  product: product,
-                  isFavorite: favorites.isFavorite(product),
-                  onFavoriteToggle: () => favorites.toggleFavorite(product),
-                ),
-                Padding(
-                  padding: const EdgeInsets.all(16),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                  Text(
-                    product.localizedName(languageCode),
-                    style: AppTypography.heading(fontSize: 24),
-                  ),
+      bottomNavigationBar: _buildBottomBar(),
+      body: SafeArea(
+        bottom: false,
+        child: SingleChildScrollView(
+          padding: EdgeInsets.only(bottom: 16 + bottomInset),
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 960),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
                   const SizedBox(height: 8),
-                  Text(
-                    '${LocalizedText.attribute(product.metal, languageCode: languageCode)} · ${LocalizedText.attribute(product.insert, languageCode: languageCode)}',
-                    style: AppTypography.productMeta().copyWith(fontSize: 14),
-                  ),
-                  const SizedBox(height: 16),
-                  _DetailPriceRow(
-                    salePrice: product.salePrice,
-                    displayOldPrice: displayOldPriceForProduct(product),
-                    discountPercent:
-                        displayDiscountPercentForProduct(product),
-                  ),
-                  if (sizeLabel.isNotEmpty) ...[
-                    const SizedBox(height: 12),
-                    Text(
-                      LocalizedText.productDetailFormat(
-                        'sizeLabel',
-                        languageCode: languageCode,
-                        params: {'size': sizeLabel},
-                      ),
-                      style: AppTypography.productMeta().copyWith(
-                        fontSize: 14,
-                        color: AppColors.textPrimary,
-                      ),
-                    ),
-                  ],
-                  const SizedBox(height: 20),
-                  ProductSizeSelector(
-                    sizes: _sizes,
-                    selectedSize: _selectedSize,
-                    onSizeSelected: (size) {
-                      setState(() => _selectedSize = size);
-                    },
-                    onSizeGuideTap: () {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(
-                          content: Text(
-                            LocalizedText.productDetail(
-                              'sizeGuideSoon',
-                              languageCode: languageCode,
+                  widget.sellerPosMode
+                      ? _buildGallery(false, null)
+                      : _buildGallery(
+                          favorites!.isFavorite(product),
+                          () => favorites.toggleFavorite(product),
+                        ),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        if (widget.sellerPosMode) ...[
+                          Text(
+                            product.sku,
+                            style: AppTypography.caption(
+                              fontWeight: FontWeight.w800,
                             ),
                           ),
+                          const SizedBox(height: 8),
+                        ],
+                        Text(
+                          widget.sellerPosMode
+                              ? product.localizedName(AppLocaleCodes.ru)
+                              : product.localizedName(languageCode),
+                          style: AppTypography.heading(fontSize: 22),
                         ),
-                      );
-                    },
+                        const SizedBox(height: 8),
+                        Text(
+                          '${LocalizedText.attribute(product.metal, languageCode: languageCode)} · ${LocalizedText.attribute(product.insert, languageCode: languageCode)}',
+                          style: AppTypography.productMeta().copyWith(fontSize: 14),
+                        ),
+                        const SizedBox(height: 16),
+                        _DetailPriceRow(
+                          salePrice: product.salePrice,
+                          displayOldPrice: displayOldPriceForProduct(product),
+                          discountPercent:
+                              displayDiscountPercentForProduct(product),
+                        ),
+                        if (sizeLabel.isNotEmpty) ...[
+                          const SizedBox(height: 12),
+                          Text(
+                            widget.sellerPosMode
+                                ? 'Размер: $sizeLabel'
+                                : LocalizedText.productDetailFormat(
+                                    'sizeLabel',
+                                    languageCode: languageCode,
+                                    params: {'size': sizeLabel},
+                                  ),
+                            style: AppTypography.productMeta().copyWith(
+                              fontSize: 14,
+                              color: AppColors.textPrimary,
+                            ),
+                          ),
+                        ],
+                        if (!widget.sellerPosMode) ...[
+                          const SizedBox(height: 20),
+                          ProductSizeSelector(
+                            sizes: _sizes,
+                            selectedSize: _selectedSize,
+                            onSizeSelected: (size) {
+                              setState(() => _selectedSize = size);
+                            },
+                            onSizeGuideTap: () {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(
+                                  content: Text(
+                                    LocalizedText.productDetail(
+                                      'sizeGuideSoon',
+                                      languageCode: languageCode,
+                                    ),
+                                  ),
+                                ),
+                              );
+                            },
+                          ),
+                          if (_sizes.isNotEmpty) const SizedBox(height: 20),
+                        ] else
+                          const SizedBox(height: 20),
+                        Text(
+                          LocalizedText.productDetail(
+                            'description',
+                            languageCode: languageCode,
+                          ),
+                          style: AppTypography.heading(fontSize: 18),
+                        ),
+                        const SizedBox(height: 8),
+                        Text(
+                          _productDescriptionText(languageCode),
+                          style: AppTypography.productMeta().copyWith(
+                            fontSize: 14,
+                            height: 1.5,
+                            color: AppColors.textPrimary,
+                          ),
+                        ),
+                        const SizedBox(height: 16),
+                        Text(
+                          LocalizedText.productDetail(
+                            'specs',
+                            languageCode: languageCode,
+                          ),
+                          style: AppTypography.heading(fontSize: 18),
+                        ),
+                        const SizedBox(height: 8),
+                        if (widget.sellerPosMode &&
+                            widget.sellerStoreLocationLabel != null &&
+                            widget.sellerStoreLocationLabel!.isNotEmpty)
+                          _SpecRow(
+                            label: 'Филиал',
+                            value: widget.sellerStoreLocationLabel!,
+                          ),
+                        if (widget.sellerPosMode)
+                          _SpecRow(
+                            label: 'Статус',
+                            value: _sellerCatalogStatusLabel(product.catalogStatus),
+                          ),
+                        _SpecRow(
+                          label: LocalizedText.productDetail(
+                            'category',
+                            languageCode: languageCode,
+                          ),
+                          value: LocalizedText.attribute(
+                            product.category,
+                            languageCode: languageCode,
+                          ),
+                        ),
+                        _SpecRow(
+                          label: LocalizedText.productDetail(
+                            'metal',
+                            languageCode: languageCode,
+                          ),
+                          value: LocalizedText.attribute(
+                            product.metal,
+                            languageCode: languageCode,
+                          ),
+                        ),
+                        if (widget.sellerPosMode)
+                          _SpecRow(
+                            label: 'Проба',
+                            value: fineness ?? '—',
+                          ),
+                        if (widget.sellerPosMode &&
+                            weightGrams != null &&
+                            weightGrams > 0)
+                          _SpecRow(
+                            label: 'Вес, г',
+                            value: weightGrams.toStringAsFixed(2),
+                          ),
+                        _SpecRow(
+                          label: LocalizedText.productDetail(
+                            'insert',
+                            languageCode: languageCode,
+                          ),
+                          value: LocalizedText.attribute(
+                            product.insert,
+                            languageCode: languageCode,
+                          ),
+                        ),
+                        _SpecRow(
+                          label: LocalizedText.productDetail(
+                            'sku',
+                            languageCode: languageCode,
+                          ),
+                          value: product.sku,
+                        ),
+                        if (!widget.sellerPosMode)
+                          _SpecRow(
+                            label: LocalizedText.productDetail(
+                              'stock',
+                              languageCode: languageCode,
+                            ),
+                            value: product.isOutOfStock
+                                ? '0'
+                                : '${product.stockQuantity}',
+                          ),
+                        const SizedBox(height: 24),
+                      ],
+                    ),
                   ),
-                  if (_sizes.isNotEmpty) const SizedBox(height: 20),
-                  Text(
-                    LocalizedText.productDetail(
-                      'description',
-                      languageCode: languageCode,
-                    ),
-                    style: AppTypography.heading(fontSize: 18),
-                  ),
-                  const SizedBox(height: 8),
-                  Text(
-                    _productDescriptionText(languageCode),
-                    style: AppTypography.productMeta().copyWith(
-                      fontSize: 14,
-                      height: 1.5,
-                      color: AppColors.textPrimary,
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-                  Text(
-                    LocalizedText.productDetail(
-                      'specs',
-                      languageCode: languageCode,
-                    ),
-                    style: AppTypography.heading(fontSize: 18),
-                  ),
-                  const SizedBox(height: 8),
-                  _SpecRow(
-                    label: LocalizedText.productDetail(
-                      'category',
-                      languageCode: languageCode,
-                    ),
-                    value: LocalizedText.attribute(
-                      product.category,
-                      languageCode: languageCode,
-                    ),
-                  ),
-                  _SpecRow(
-                    label: LocalizedText.productDetail(
-                      'metal',
-                      languageCode: languageCode,
-                    ),
-                    value: LocalizedText.attribute(
-                      product.metal,
-                      languageCode: languageCode,
-                    ),
-                  ),
-                  _SpecRow(
-                    label: LocalizedText.productDetail(
-                      'insert',
-                      languageCode: languageCode,
-                    ),
-                    value: LocalizedText.attribute(
-                      product.insert,
-                      languageCode: languageCode,
-                    ),
-                  ),
-                  _SpecRow(
-                    label: LocalizedText.productDetail(
-                      'sku',
-                      languageCode: languageCode,
-                    ),
-                    value: product.sku,
-                  ),
-                  _SpecRow(
-                    label: LocalizedText.productDetail(
-                      'stock',
-                      languageCode: languageCode,
-                    ),
-                    value: product.isOutOfStock
-                        ? '0'
-                        : '${product.stockQuantity}',
-                  ),
-                      const SizedBox(height: 80),
-                    ],
-                  ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         ),
@@ -345,17 +458,18 @@ class _DetailPriceRow extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             mainAxisSize: MainAxisSize.min,
             children: [
-              KrwText(
-                amount: displayOldPrice,
-                style: AppTypography.price(
-                  fontSize: 16,
-                  color: Colors.grey,
-                  fontWeight: FontWeight.w400,
+              if (discountPercent > 0)
+                KrwText(
+                  amount: displayOldPrice,
+                  style: AppTypography.price(
+                    fontSize: 16,
+                    color: Colors.grey,
+                    fontWeight: FontWeight.w400,
+                  ),
+                  decoration: TextDecoration.lineThrough,
+                  decorationColor: Colors.grey,
                 ),
-                decoration: TextDecoration.lineThrough,
-                decorationColor: Colors.grey,
-              ),
-              const SizedBox(height: 4),
+              if (discountPercent > 0) const SizedBox(height: 4),
               FittedBox(
                 fit: BoxFit.scaleDown,
                 alignment: Alignment.centerLeft,
@@ -407,9 +521,10 @@ class _SpecRow extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.only(bottom: 8),
       child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           SizedBox(
-            width: 110,
+            width: 96,
             child: Text(label, style: AppTypography.productMeta()),
           ),
           Expanded(
@@ -420,6 +535,63 @@ class _SpecRow extends StatelessWidget {
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+class _SellerPosActionBar extends StatelessWidget {
+  const _SellerPosActionBar({
+    required this.canAdd,
+    required this.onAddToPosCart,
+  });
+
+  final bool canAdd;
+  final VoidCallback onAddToPosCart;
+
+  @override
+  Widget build(BuildContext context) {
+    return DecoratedBox(
+      decoration: const BoxDecoration(
+        color: AppColors.background,
+        border: Border(top: BorderSide(color: AppColors.border)),
+      ),
+      child: SafeArea(
+        top: false,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+          child: SizedBox(
+            width: double.infinity,
+            height: 48,
+            child: canAdd
+                ? FilledButton.icon(
+                    onPressed: onAddToPosCart,
+                    style: FilledButton.styleFrom(
+                      backgroundColor: const Color(0xFF1B5E20),
+                      foregroundColor: Colors.white,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                    ),
+                    icon: const Icon(Icons.add_shopping_cart_outlined),
+                    label: const FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(
+                        'Добавить в POS-корзину',
+                        style: TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                  )
+                : const SizedBox(
+                    height: 48,
+                    width: double.infinity,
+                    child: OutOfStockPlaque(height: 48),
+                  ),
+          ),
+        ),
       ),
     );
   }
@@ -446,70 +618,82 @@ class _ProductActionBar extends StatelessWidget {
         color: AppColors.background,
         border: Border(top: BorderSide(color: AppColors.border)),
       ),
-      child: SafeArea(
-        top: false,
-        child: isOutOfStock
-            ? const SizedBox(
-                height: 48,
-                width: double.infinity,
-                child: OutOfStockPlaque(height: 48),
-              )
-            : Row(
-                children: [
-                  Expanded(
-                    flex: 1,
-                    child: SizedBox(
-                      height: 48,
-                      child: OutlinedButton(
-                        onPressed: onAddToCart,
-                        style: OutlinedButton.styleFrom(
-                          foregroundColor: AppColors.primary,
-                          side: const BorderSide(color: AppColors.primary),
-                          padding: const EdgeInsets.symmetric(horizontal: 8),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                          textStyle: AppTypography.caption(
-                            fontWeight: FontWeight.w700,
-                          ).copyWith(fontSize: 13),
+      child: isOutOfStock
+          ? const SizedBox(
+              height: 48,
+              width: double.infinity,
+              child: OutOfStockPlaque(height: 48),
+            )
+          : LayoutBuilder(
+              builder: (context, constraints) {
+                final narrow = constraints.maxWidth < 340;
+                final addBtn = Expanded(
+                  child: SizedBox(
+                    height: 48,
+                    child: OutlinedButton(
+                      onPressed: onAddToCart,
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: AppColors.primary,
+                        side: const BorderSide(color: AppColors.primary),
+                        padding: const EdgeInsets.symmetric(horizontal: 8),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
                         ),
-                        child: FittedBox(
-                          fit: BoxFit.scaleDown,
-                          child: Text(l10n.addToCart),
-                        ),
+                        textStyle: AppTypography.caption(
+                          fontWeight: FontWeight.w700,
+                        ).copyWith(fontSize: 13),
+                      ),
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text(l10n.addToCart),
                       ),
                     ),
                   ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    flex: 1,
-                    child: SizedBox(
-                      height: 48,
-                      child: ElevatedButton(
-                        onPressed: onBuyNow,
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: AppColors.accent,
-                          foregroundColor: AppColors.textOnAccent,
-                          elevation: 0,
-                          padding: const EdgeInsets.symmetric(horizontal: 8),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                          textStyle: AppTypography.caption(
-                            color: AppColors.textOnAccent,
-                            fontWeight: FontWeight.w700,
-                          ).copyWith(fontSize: 13),
+                );
+                final buyBtn = Expanded(
+                  child: SizedBox(
+                    height: 48,
+                    child: ElevatedButton(
+                      onPressed: onBuyNow,
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: AppColors.accent,
+                        foregroundColor: AppColors.textOnAccent,
+                        elevation: 0,
+                        padding: const EdgeInsets.symmetric(horizontal: 8),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
                         ),
-                        child: FittedBox(
-                          fit: BoxFit.scaleDown,
-                          child: Text(l10n.buyNow),
-                        ),
+                        textStyle: AppTypography.caption(
+                          color: AppColors.textOnAccent,
+                          fontWeight: FontWeight.w700,
+                        ).copyWith(fontSize: 13),
+                      ),
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text(l10n.buyNow),
                       ),
                     ),
                   ),
-                ],
-              ),
-      ),
+                );
+                if (narrow) {
+                  return Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Row(children: [addBtn]),
+                      const SizedBox(height: 8),
+                      Row(children: [buyBtn]),
+                    ],
+                  );
+                }
+                return Row(
+                  children: [
+                    addBtn,
+                    const SizedBox(width: 12),
+                    buyBtn,
+                  ],
+                );
+              },
+            ),
     );
   }
 }

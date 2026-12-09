@@ -30,6 +30,7 @@ import '../../../printing/domain/jewelry_label_data.dart';
 import '../../../printing/infrastructure/browser_label_print.dart';
 import '../../../printing/presentation/widgets/jewelry_label_preview.dart';
 import '../../../printing/presentation/widgets/product_return_dialog.dart';
+import '../../../product/presentation/pages/product_detail_screen.dart';
 import '../../../../core/utils/product_gallery_urls.dart';
 import '../../../../core/utils/product_size_utils.dart';
 import '../../../../core/utils/store_location_utils.dart';
@@ -714,27 +715,25 @@ class JewelryAdminDashboardState extends State<JewelryAdminDashboard> {
     }
   }
 
-  Future<void> _addSelectedToPosCart() async {
-    final row = _selected;
-    if (row == null) {
-      _snack('Выберите товар в таблице', error: true);
-      return;
-    }
+  Future<bool> _addRowToPosCart(Map<String, dynamic> row) async {
     if (_catalogStatus(row) == 'in_transfer') {
       _snack(
         'Товар находится в трансфере и недоступен для продажи',
         error: true,
       );
-      return;
+      return false;
     }
-    final currentRow = _selected ?? row;
-    final productId = _productId(currentRow);
+    final productId = _productId(row);
     if (productId != null) {
       await _fetchAndMergeProductMedia(productId: productId);
     }
+    final source =
+        productId != null && _productId(_selected) == productId && _selected != null
+            ? _selected!
+            : row;
     try {
       final product = ProductItem.fromJson(
-        CloudDatabaseService.productRowToClientJson(currentRow),
+        CloudDatabaseService.productRowToClientJson(source),
       );
       if (!_posCart.containsProduct(product.id)) {
         _posCart.addToCart(product);
@@ -742,9 +741,51 @@ class JewelryAdminDashboardState extends State<JewelryAdminDashboard> {
       } else {
         _snack('Уже в POS-корзине: ${product.sku}');
       }
+      return true;
     } catch (error) {
       _snack('Не удалось добавить в корзину: $error', error: true);
+      return false;
     }
+  }
+
+  Future<void> _addSelectedToPosCart() async {
+    final row = _selected;
+    if (row == null) {
+      _snack('Выберите товар в таблице', error: true);
+      return;
+    }
+    await _addRowToPosCart(row);
+  }
+
+  Future<void> _openMobileProductDetail(
+    BuildContext context,
+    Map<String, dynamic> row,
+  ) async {
+    await _selectProductRow(row);
+    if (!context.mounted) return;
+    final fresh = _selected ?? row;
+    ProductItem item;
+    try {
+      item = ProductItem.fromJson(
+        CloudDatabaseService.productRowToClientJson(fresh),
+      );
+    } catch (error) {
+      _snack('Не удалось открыть карточку: $error', error: true);
+      return;
+    }
+    final storeLabel = storeLocationDisplayLabelForRow(fresh);
+    if (!context.mounted) return;
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute<void>(
+        builder: (_) => ProductDetailScreen(
+          product: item,
+          sellerPosMode: true,
+          sellerStoreLocationLabel: storeLabel,
+          onAddToPosCart: () =>
+              unawaited(_addRowToPosCart(_selected ?? fresh)),
+        ),
+      ),
+    );
   }
 
   Future<void> _openPosCartSheet() async {
@@ -1119,6 +1160,7 @@ class JewelryAdminDashboardState extends State<JewelryAdminDashboard> {
                         selectedProductId: selectedProductId,
                         isSuperAdmin: panelAdmin,
                         onSelect: _selectProductRow,
+                        onOpenProductDetail: _openMobileProductDetail,
                         onEdit: _openEditProductDialog,
                         cell: _cell,
                         insertLabel: adminProductInsertLabel,
@@ -1759,6 +1801,7 @@ class _ProductMobileListPanel extends StatelessWidget {
     required this.selectedProductId,
     required this.isSuperAdmin,
     required this.onSelect,
+    required this.onOpenProductDetail,
     required this.onEdit,
     required this.cell,
     required this.insertLabel,
@@ -1773,6 +1816,8 @@ class _ProductMobileListPanel extends StatelessWidget {
   final String? selectedProductId;
   final bool isSuperAdmin;
   final ValueChanged<Map<String, dynamic>> onSelect;
+  final Future<void> Function(BuildContext context, Map<String, dynamic> row)
+      onOpenProductDetail;
   final ValueChanged<Map<String, dynamic>> onEdit;
   final String Function(Map<String, dynamic>, String) cell;
   final String Function(Map<String, dynamic>) insertLabel;
@@ -1798,6 +1843,8 @@ class _ProductMobileListPanel extends StatelessWidget {
     required String? selectedProductId,
     required bool isSuperAdmin,
     required ValueChanged<Map<String, dynamic>> onSelect,
+    required Future<void> Function(BuildContext context, Map<String, dynamic> row)
+        onOpenProductDetail,
     required ValueChanged<Map<String, dynamic>> onEdit,
     required String Function(Map<String, dynamic>, String) cell,
     required String Function(Map<String, dynamic>) insertLabel,
@@ -1812,6 +1859,7 @@ class _ProductMobileListPanel extends StatelessWidget {
       selectedProductId: selectedProductId,
       isSuperAdmin: isSuperAdmin,
       onSelect: onSelect,
+      onOpenProductDetail: onOpenProductDetail,
       onEdit: onEdit,
       cell: cell,
       insertLabel: insertLabel,
@@ -1867,7 +1915,7 @@ class _ProductMobileListPanel extends StatelessWidget {
       ),
       child: InkWell(
         borderRadius: BorderRadius.circular(10),
-        onTap: () => onSelect(row),
+        onTap: () => onOpenProductDetail(context, row),
         child: Padding(
           padding: const EdgeInsets.fromLTRB(10, 10, 10, 12),
           child: Row(

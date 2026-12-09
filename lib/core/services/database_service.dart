@@ -1275,6 +1275,8 @@ class CloudDatabaseService implements DatabaseService {
     if (categoryIlikePatterns.isNotEmpty) {
       final ringsStrictFilter = categories != null &&
           categories.any((c) => c.trim() == CatalogCategories.rings);
+      final pendantsStrictFilter = categories != null &&
+          categories.any((c) => c.trim() == CatalogCategories.pendants);
       final orParts = <String>[];
       for (final pattern in categoryIlikePatterns) {
         final escaped = pattern.replaceAll(',', r'\,');
@@ -1286,14 +1288,27 @@ class CloudDatabaseService implements DatabaseService {
             orParts.add('name->>ru.ilike.$escapedPrefix');
             orParts.add('name->>ko.ilike.$escapedPrefix');
           }
-        } else {
+        } else if (!pendantsStrictFilter) {
           orParts.add('name->>ru.ilike.$escaped');
           orParts.add('name->>ko.ilike.$escaped');
+        }
+      }
+      if (pendantsStrictFilter) {
+        for (final prefix in catalogPendantsNamePrefixPatterns) {
+          final escapedPrefix = prefix.replaceAll(',', r'\,');
+          orParts.add('name->>ru.ilike.$escapedPrefix');
+          orParts.add('name->>ko.ilike.$escapedPrefix');
         }
       }
       filtered = filtered.or(orParts.join(','));
       if (ringsStrictFilter) {
         for (final pattern in catalogRingsExclusionCategoryIlikePatterns) {
+          final escaped = pattern.replaceAll(',', r'\,');
+          filtered = filtered.not('category', 'ilike', escaped);
+        }
+      }
+      if (pendantsStrictFilter) {
+        for (final pattern in catalogPendantsExclusionCategoryIlikePatterns) {
           final escaped = pattern.replaceAll(',', r'\,');
           filtered = filtered.not('category', 'ilike', escaped);
         }

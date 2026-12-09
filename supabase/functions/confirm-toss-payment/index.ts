@@ -12,10 +12,6 @@ const corsHeaders: Record<string, string> = {
 const TOSS_CONFIRM_URL =
   "https://api.tosspayments.com/v1/payments/confirm";
 
-/** Пара к клиенту test_gck_docs_… (Payment Widget v2, Toss Docs sandbox). */
-const DEFAULT_TOSS_TEST_SECRET =
-  "test_gsk_docs_OaPz8L5KdmQXkzRz3y47BMw6";
-
 type ConfirmPaymentBody = {
   paymentKey?: string;
   orderId?: string;
@@ -107,11 +103,12 @@ Deno.serve(async (req: Request): Promise<Response> => {
 
   const supabaseUrl = Deno.env.get("SUPABASE_URL")?.trim();
   const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")?.trim();
-  // Для Payment Widget v2: `test_gsk_…` (не `test_sk_`). Переопределить в Supabase Secrets.
-  const tossSecret = Deno.env.get("TOSS_TEST_SECRET_KEY")?.trim() ||
-    DEFAULT_TOSS_TEST_SECRET;
+  const tossSecret =
+    Deno.env.get("TOSS_SECRET_KEY")?.trim() ??
+    Deno.env.get("TOSS_TEST_SECRET_KEY")?.trim() ??
+    "";
 
-  if (!supabaseUrl || !serviceRoleKey) {
+  if (!supabaseUrl || !serviceRoleKey || !tossSecret) {
     return jsonResponse(
       { success: false, error: "Server configuration error" },
       500,

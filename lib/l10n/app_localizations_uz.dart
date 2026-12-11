@@ -149,7 +149,7 @@ class AppLocalizationsUz extends AppLocalizations {
 
   @override
   String get cartBonusLimitHint =>
-      'Bonuslar bilan buyurtma summasining 15% gacha to‘lash mumkin';
+      'Bonuslar bilan buyurtma summasining 10% gacha to‘lash mumkin';
 
   @override
   String get cartBonusDiscountLabel => 'Bonus chegirmasi';

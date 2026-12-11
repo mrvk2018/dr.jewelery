@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../../core/extensions/context_extensions.dart';
+import '../../../../core/utils/loyalty_cashback.dart';
 import '../../../../core/l10n/cart_localizations.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_typography.dart';
@@ -50,6 +51,29 @@ class _CartScreenState extends State<CartScreen> {
     }
   }
 
+  String? _promoStatusText(CartController cart, String lang) {
+    return switch (cart.promoStatus) {
+      CartPromoStatus.notFound => cartTr(CartStringKeys.promoNotFound, lang),
+      CartPromoStatus.lookupFailed =>
+        cartTr(CartStringKeys.promoLookupFailed, lang),
+      CartPromoStatus.builtinApplied =>
+        cartTr(CartStringKeys.promoBuiltinApplied, lang),
+      CartPromoStatus.alreadyLinked =>
+        cartTr(CartStringKeys.promoAlreadyLinked, lang),
+      CartPromoStatus.sellerApplied => cartTrFormat(
+          CartStringKeys.promoSellerApplied,
+          lang,
+          {
+            'name': cart.sellerPromoName,
+            'code': cart.promoCode.trim().toUpperCase(),
+            'gold': cart.sellerGoldDiscountPercent,
+            'silver': cart.sellerSilverDiscountPercent,
+          },
+        ),
+      CartPromoStatus.idle || CartPromoStatus.checking => null,
+    };
+  }
+
   List<CartItem> _selectedItems(CartController cart) {
     return cart.items
         .where((item) => _selectedByCartKey[item.cartKey] ?? true)
@@ -69,7 +93,8 @@ class _CartScreenState extends State<CartScreen> {
         final selectedPromo = cart.promoDiscountForSubtotal(selectedSaleSubtotal);
         final selectedBonus =
             cart.bonusDeductionForSubtotal(selectedSaleSubtotal);
-        final selectedTotal = cart.checkoutTotalFor(selectedItems);
+        final selectedTotal = cart.payableTotalFor(selectedItems);
+        final sellerDiscount = cart.checkoutTotalFor(selectedItems) - selectedTotal;
         final selectedSubtotal = selectedItems.fold<int>(
           0,
           (sum, item) => sum + item.loadedProduct.oldPrice * item.quantity,
@@ -156,6 +181,7 @@ class _CartScreenState extends State<CartScreen> {
                       useBonuses: cart.useBonuses,
                       availableBonuses: cart.availableBonuses,
                       bonusDeduction: selectedBonus,
+                      promoStatusText: _promoStatusText(cart, lang),
                       onPromoChanged: cart.setPromoCode,
                       onUseBonusesChanged: cart.setUseBonuses,
                     ),
@@ -165,6 +191,8 @@ class _CartScreenState extends State<CartScreen> {
                       discount: selectedDiscount,
                       promoDiscount: selectedPromo,
                       bonusDeduction: selectedBonus,
+                      sellerDiscount: sellerDiscount,
+                      cashbackKrw: loyaltyCashbackKrw(selectedTotal),
                       total: selectedTotal,
                     ),
                     const SizedBox(height: 100),

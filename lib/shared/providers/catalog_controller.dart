@@ -37,6 +37,10 @@ class CatalogController extends ChangeNotifier {
   bool _isLoadingMore = false;
   int _browseRequestGeneration = 0;
   Timer? _searchDebounceTimer;
+  Timer? _drawerCountTimer;
+  int _drawerCountGeneration = 0;
+  int drawerMatchCount = 0;
+  bool drawerMatchCountReady = false;
 
   int _homeOffset = 0;
   bool _homeHasMore = true;
@@ -149,7 +153,37 @@ class CatalogController extends ChangeNotifier {
   @override
   void dispose() {
     _searchDebounceTimer?.cancel();
+    _drawerCountTimer?.cancel();
     super.dispose();
+  }
+
+  void scheduleDrawerMatchCount(CatalogFilterState draft) {
+    _drawerCountTimer?.cancel();
+    _drawerCountTimer = Timer(const Duration(milliseconds: 300), () {
+      unawaited(_loadDrawerMatchCount(draft));
+    });
+  }
+
+  Future<void> _loadDrawerMatchCount(CatalogFilterState draft) async {
+    final generation = ++_drawerCountGeneration;
+    final categories = draft.selectedCategories.isEmpty
+        ? null
+        : draft.selectedCategories.toList();
+    final count = await _database.countActiveCatalogProducts(
+      categories: categories,
+      sizes: draft.selectedSizes.isEmpty ? null : draft.sizeTokens,
+      categoryIlikePatterns: categoryToIlikePatterns(draft.selectedCategories),
+      metalIlikePatterns: metalFacetLabelsToIlikePatterns(draft.selectedMetals),
+      insertIlikePatterns: insertLabelsToIlikePatterns(
+        draft.selectedInserts.toList(),
+      ),
+      minSalePriceKrw: draft.priceMinKrw,
+      maxSalePriceKrw: draft.priceMaxKrw,
+    );
+    if (generation != _drawerCountGeneration) return;
+    drawerMatchCount = count;
+    drawerMatchCountReady = true;
+    notifyListeners();
   }
 
   Future<void> toggleHomeStoryFilter(String filterKey) async {
@@ -286,6 +320,7 @@ class CatalogController extends ChangeNotifier {
   CatalogFilterState get appliedDrawerFilters => CatalogFilterState(
         selectedMetals: Set<String>.from(_selectedMetals),
         selectedInserts: Set<String>.from(_selectedInserts),
+        selectedCategories: Set<String>.from(_selectedCategories),
         selectedSizes: _selectedSizes
             .map((s) => double.tryParse(s.replaceAll(',', '.')))
             .whereType<double>()
@@ -295,6 +330,9 @@ class CatalogController extends ChangeNotifier {
       );
 
   void applyDrawerFilters(CatalogFilterState state) {
+    _selectedCategories
+      ..clear()
+      ..addAll(state.selectedCategories);
     _selectedMetals
       ..clear()
       ..addAll(state.selectedMetals);
@@ -312,6 +350,7 @@ class CatalogController extends ChangeNotifier {
   }
 
   void resetDrawerFilters() {
+    _selectedCategories.clear();
     _selectedMetals.clear();
     _selectedInserts.clear();
     _selectedSizes.clear();

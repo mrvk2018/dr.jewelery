@@ -3,9 +3,42 @@ import 'package:flutter/services.dart';
 
 import 'app_colors.dart';
 import 'app_typography.dart';
+import 'seasonal_palette.dart';
 
 /// Central theme configuration for the jewelry storefront.
 abstract final class AppTheme {
+  static ThemeData forStorefront({required bool newYearTheme}) {
+    if (!newYearTheme) return light;
+    final base = light;
+    return base.copyWith(
+      scaffoldBackgroundColor: SeasonalPalette.storefrontGradientMid,
+      appBarTheme: base.appBarTheme.copyWith(
+        backgroundColor: SeasonalPalette.storefrontGradientMid,
+        foregroundColor: SeasonalPalette.headingSapphire,
+        iconTheme: const IconThemeData(color: SeasonalPalette.headingSapphire),
+        titleTextStyle: AppTypography.heading(
+          fontSize: 20,
+          color: SeasonalPalette.headingSapphire,
+        ),
+      ),
+      bottomNavigationBarTheme: BottomNavigationBarThemeData(
+        backgroundColor: SeasonalPalette.navBarBackground,
+        selectedItemColor: SeasonalPalette.navBarActiveGold,
+        unselectedItemColor: SeasonalPalette.navBarInactive,
+        selectedLabelStyle: AppTypography.navLabel(isActive: true).copyWith(
+          color: SeasonalPalette.navBarActiveGold,
+        ),
+        unselectedLabelStyle: AppTypography.navLabel(isActive: false).copyWith(
+          color: SeasonalPalette.navBarInactive,
+        ),
+        type: BottomNavigationBarType.fixed,
+        elevation: 0,
+        showSelectedLabels: true,
+        showUnselectedLabels: true,
+      ),
+    );
+  }
+
   static ThemeData get light {
     final textTheme = AppTypography.textTheme();
 

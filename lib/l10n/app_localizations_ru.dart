@@ -149,7 +149,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get cartBonusLimitHint =>
-      'Бонусами можно оплатить до 15% от стоимости товаров заказа';
+      'Бонусами можно оплатить до 10% от стоимости товаров заказа';
 
   @override
   String get cartBonusDiscountLabel => 'Скидка за бонусы';

@@ -9,6 +9,7 @@ import '../../../../core/l10n/localized_text.dart';
 import '../../../../core/l10n/profile_localizations.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_typography.dart';
+import '../../../../core/theme/jewelry_purchase_button.dart';
 import '../../../../core/widgets/krw_text.dart';
 import '../../../../shared/models/product_item.dart';
 import '../../../../shared/providers/cart_scope.dart';
@@ -80,11 +81,15 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
   }
 
   String _productDescriptionText(String languageCode) {
+    final notes = product.notes?.trim() ?? '';
     final direct = product.localizedDescription(languageCode).trim();
-    if (_shouldUseAutoDescription(languageCode, direct)) {
-      return _autoDescription(languageCode);
-    }
-    return direct;
+    final body = _shouldUseAutoDescription(languageCode, direct)
+        ? _autoDescription(languageCode)
+        : direct;
+    if (notes.isEmpty) return body;
+    if (body.toLowerCase().contains(notes.toLowerCase())) return body;
+    if (body.isEmpty) return notes;
+    return '$notes\n$body';
   }
 
   static String? _finenessLabel(String metal) {
@@ -204,6 +209,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 960),
               child: _ProductActionBar(
+                metal: product.metal,
                 isOutOfStock: product.isOutOfStock,
                 onAddToCart: product.isOutOfStock ? null : _addToCart,
                 onBuyNow: product.isOutOfStock ? null : _buyNow,
@@ -599,11 +605,13 @@ class _SellerPosActionBar extends StatelessWidget {
 
 class _ProductActionBar extends StatelessWidget {
   const _ProductActionBar({
+    required this.metal,
     required this.isOutOfStock,
     required this.onAddToCart,
     required this.onBuyNow,
   });
 
+  final String? metal;
   final bool isOutOfStock;
   final VoidCallback? onAddToCart;
   final VoidCallback? onBuyNow;
@@ -653,25 +661,16 @@ class _ProductActionBar extends StatelessWidget {
                 final buyBtn = Expanded(
                   child: SizedBox(
                     height: 48,
-                    child: ElevatedButton(
+                    child: JewelryPurchaseButton(
+                      label: l10n.buyNow,
                       onPressed: onBuyNow,
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: AppColors.accent,
-                        foregroundColor: AppColors.textOnAccent,
-                        elevation: 0,
-                        padding: const EdgeInsets.symmetric(horizontal: 8),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                        textStyle: AppTypography.caption(
-                          color: AppColors.textOnAccent,
-                          fontWeight: FontWeight.w700,
-                        ).copyWith(fontSize: 13),
-                      ),
-                      child: FittedBox(
-                        fit: BoxFit.scaleDown,
-                        child: Text(l10n.buyNow),
-                      ),
+                      metal: metal,
+                      height: 48,
+                      borderRadius: 12,
+                      useAccentClassic: true,
+                      textStyle: AppTypography.caption(
+                        fontWeight: FontWeight.w700,
+                      ).copyWith(fontSize: 13),
                     ),
                   ),
                 );

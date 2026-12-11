@@ -5,6 +5,9 @@ import '../../../../core/widgets/krw_text.dart';
 import '../../../../core/l10n/localized_text.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_typography.dart';
+import '../../../../core/theme/jewelry_purchase_button.dart';
+import '../../../../core/theme/seasonal_palette.dart';
+import '../../../../core/theme/seasonal_theme_controller.dart';
 import '../../../../shared/models/product_item.dart';
 import '../../../../shared/providers/cart_scope.dart';
 import '../../../../shared/providers/favorites_scope.dart';
@@ -94,6 +97,7 @@ class _ProductCardState extends State<ProductCard> {
     final displayName = product.localizedName(currentLang);
     final favorites = FavoritesScope.of(context);
     final isFavorite = favorites.isFavorite(product);
+    final newYear = SeasonalThemeScope.isNewYear(context);
 
     return Material(
       color: Colors.transparent,
@@ -102,12 +106,20 @@ class _ProductCardState extends State<ProductCard> {
         borderRadius: BorderRadius.circular(12),
         child: Container(
           decoration: BoxDecoration(
-            color: AppColors.background,
+            color: newYear ? SeasonalPalette.cardFill : AppColors.background,
             borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: AppColors.cardBackground, width: 1.5),
+            border: Border.all(
+              color: newYear
+                  ? SeasonalPalette.cardIceBorder
+                  : AppColors.cardBackground,
+              width: 1.5,
+            ),
             boxShadow: [
               BoxShadow(
-                color: AppColors.primary.withValues(alpha: 0.06),
+                color: (newYear
+                        ? SeasonalPalette.headingSapphire
+                        : AppColors.primary)
+                    .withValues(alpha: newYear ? 0.08 : 0.06),
                 blurRadius: 12,
                 offset: const Offset(0, 4),
               ),
@@ -211,19 +223,13 @@ class _ProductCardState extends State<ProductCard> {
                         height: 34,
                         child: product.isOutOfStock
                             ? const OutOfStockPlaque(height: 34)
-                            : ElevatedButton(
+                            : JewelryPurchaseButton(
+                                label: context.l10n.addToCart,
                                 onPressed: _handleAddToCart,
-                                style: ElevatedButton.styleFrom(
-                                  backgroundColor: AppColors.primary,
-                                  foregroundColor: AppColors.textOnPrimary,
-                                  elevation: 0,
-                                  padding: EdgeInsets.zero,
-                                  shape: RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.circular(8),
-                                  ),
-                                  textStyle: AppTypography.productCartButton,
-                                ),
-                                child: Text(context.l10n.addToCart),
+                                metal: product.metal,
+                                height: 34,
+                                borderRadius: 8,
+                                textStyle: AppTypography.productCartButton,
                               ),
                       ),
                     ],

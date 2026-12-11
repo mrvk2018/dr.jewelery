@@ -2,14 +2,17 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'core/auth/oauth_web_session_recovery.dart';
 import 'features/payment/application/toss_web_payment_return_handler.dart';
 
 import 'core/constants/app_constants.dart';
 import 'core/services/database_service.dart';
+import 'core/services/referral_link_service.dart';
 import 'core/services/onboarding_storage.dart';
 import 'core/theme/app_theme.dart';
+import 'core/theme/seasonal_theme_controller.dart';
 import 'features/onboarding/presentation/pages/onboarding_screen.dart';
 import 'features/shell/presentation/pages/main_screen.dart';
 import 'l10n/app_localizations.dart';
@@ -40,6 +43,7 @@ class _JewelrySunlightAppState extends State<JewelrySunlightApp> {
   FavoritesController? _favoritesController;
   ProfileController? _profileController;
   LocaleProvider? _localeProvider;
+  SeasonalThemeController? _seasonalThemeController;
   OnboardingStorage? _storage;
   bool _ready = false;
   String? _bootstrapError;
@@ -64,11 +68,16 @@ class _JewelrySunlightAppState extends State<JewelrySunlightApp> {
     _favoritesController?.dispose();
     _profileController?.dispose();
     _localeProvider?.dispose();
+    _seasonalThemeController?.dispose();
 
     try {
       final storage = await OnboardingStorage.create();
+      final prefs = await SharedPreferences.getInstance();
       final localeProvider = LocaleProvider(storage);
       final DatabaseService database = DatabaseService.create();
+      final seasonalThemeController =
+          SeasonalThemeController(database: database, prefs: prefs);
+      await seasonalThemeController.initialize();
       final catalogController = CatalogController(database);
       final feedbackController = FeedbackController(database);
       final localCart = await LocalCartService.create();
@@ -80,6 +89,9 @@ class _JewelrySunlightAppState extends State<JewelrySunlightApp> {
         await recoverSupabaseAuthSessionFromBrowserUrl();
       }
 
+      ReferralLinkService.onApplied = () {
+        unawaited(profileController.refreshWalletFromCloud());
+      };
       await profileController.load().timeout(
         const Duration(seconds: 10),
         onTimeout: () {
@@ -96,6 +108,8 @@ class _JewelrySunlightAppState extends State<JewelrySunlightApp> {
       ]);
       await cartController.load();
       if (profileController.isAuthenticated) {
+        await ReferralLinkService.applyPendingIfEligible();
+        await profileController.refreshWalletFromCloud();
         await cartController.syncBonusBalanceFromProfile();
       }
       if (!mounted) return;
@@ -107,6 +121,7 @@ class _JewelrySunlightAppState extends State<JewelrySunlightApp> {
         _cartController = cartController;
         _favoritesController = favoritesController;
         _profileController = profileController;
+        _seasonalThemeController = seasonalThemeController;
         _ready = true;
         _bootstrapError = null;
       });
@@ -131,6 +146,7 @@ class _JewelrySunlightAppState extends State<JewelrySunlightApp> {
     _favoritesController?.dispose();
     _profileController?.dispose();
     _localeProvider?.dispose();
+    _seasonalThemeController?.dispose();
     super.dispose();
   }
 
@@ -143,7 +159,8 @@ class _JewelrySunlightAppState extends State<JewelrySunlightApp> {
         _feedbackController == null ||
         _cartController == null ||
         _favoritesController == null ||
-        _profileController == null) {
+        _profileController == null ||
+        _seasonalThemeController == null) {
       return MaterialApp(
         theme: AppTheme.light,
         home: Scaffold(
@@ -187,35 +204,43 @@ class _JewelrySunlightAppState extends State<JewelrySunlightApp> {
       );
     }
 
-    return FeedbackScope(
-      controller: _feedbackController!,
-      child: CatalogScope(
-        controller: _catalogController!,
-        child: CartScope(
-          controller: _cartController!,
-          child: FavoritesScope(
-            controller: _favoritesController!,
-            child: ProfileScope(
-              controller: _profileController!,
-              child: LocaleScope(
-                provider: _localeProvider!,
-                child: ListenableBuilder(
-                  listenable: _localeProvider!,
-                  builder: (context, _) {
-                    return MaterialApp(
-                      title: AppConstants.appName,
-                      debugShowCheckedModeBanner: false,
-                      theme: AppTheme.light,
-                      locale: _localeProvider!.locale,
-                      supportedLocales: AppLocalizations.supportedLocales,
-                      localizationsDelegates:
-                          AppLocalizations.localizationsDelegates,
-                      home: _AppRootGate(
-                        key: const ValueKey<String>('app-root-gate'),
-                        storage: _storage!,
-                      ),
-                    );
-                  },
+    return SeasonalThemeScope(
+      controller: _seasonalThemeController!,
+      child: FeedbackScope(
+        controller: _feedbackController!,
+        child: CatalogScope(
+          controller: _catalogController!,
+          child: CartScope(
+            controller: _cartController!,
+            child: FavoritesScope(
+              controller: _favoritesController!,
+              child: ProfileScope(
+                controller: _profileController!,
+                child: LocaleScope(
+                  provider: _localeProvider!,
+                  child: ListenableBuilder(
+                    listenable: Listenable.merge([
+                      _localeProvider!,
+                      _seasonalThemeController!,
+                    ]),
+                    builder: (context, _) {
+                      final newYear =
+                          _seasonalThemeController!.isNewYearThemeEnabled;
+                      return MaterialApp(
+                        title: AppConstants.appName,
+                        debugShowCheckedModeBanner: false,
+                        theme: AppTheme.forStorefront(newYearTheme: newYear),
+                        locale: _localeProvider!.locale,
+                        supportedLocales: AppLocalizations.supportedLocales,
+                        localizationsDelegates:
+                            AppLocalizations.localizationsDelegates,
+                        home: _AppRootGate(
+                          key: const ValueKey<String>('app-root-gate'),
+                          storage: _storage!,
+                        ),
+                      );
+                    },
+                  ),
                 ),
               ),
             ),

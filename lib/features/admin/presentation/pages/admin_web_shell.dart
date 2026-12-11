@@ -7,6 +7,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../../../core/admin/admin_access.dart';
 import '../../../../core/admin/admin_staff_session_store.dart';
 import '../../../../core/theme/app_colors.dart';
+import '../../../../core/theme/seasonal_theme_controller.dart';
 import '../../../../shared/providers/profile_scope.dart';
 import '../../../../core/theme/app_typography.dart';
 import '../../../../core/services/database_service.dart';
@@ -86,9 +87,12 @@ class _AdminWebShellState extends State<AdminWebShell> {
   bool _isSellerStaffMode(bool isSuperAdmin) =>
       !isSuperAdmin && _staffSession != null;
 
+  static const _newYearThemeNavLabel = 'Новогодняя тема';
+
   List<({IconData icon, IconData selectedIcon, String label})> _adminDestinations(
-    bool isSuperAdmin,
-  ) =>
+    bool isSuperAdmin, {
+    required bool newYearThemeEnabled,
+  }) =>
       [
         (
           icon: Icons.dashboard_outlined,
@@ -135,9 +139,16 @@ class _AdminWebShellState extends State<AdminWebShell> {
             label: _batchLabelPrintNavLabel,
           ),
         (
+          icon: newYearThemeEnabled
+              ? Icons.ac_unit
+              : Icons.auto_awesome_outlined,
+          selectedIcon: Icons.ac_unit,
+          label: _newYearThemeNavLabel,
+        ),
+        (
           icon: Icons.logout_outlined,
           selectedIcon: Icons.logout,
-          label: 'Выйти из админки',
+          label: _exitAdminNavLabel,
         ),
       ];
 
@@ -321,7 +332,28 @@ class _AdminWebShellState extends State<AdminWebShell> {
   static const _batchLabelPrintNavLabel = 'Печать бирок';
 
   bool _isNavActionLabel(String label) =>
-      label == _exitAdminNavLabel || label == _batchLabelPrintNavLabel;
+      label == _exitAdminNavLabel ||
+      label == _batchLabelPrintNavLabel ||
+      label == _newYearThemeNavLabel;
+
+  Future<void> _toggleNewYearTheme({bool closeDrawer = false}) async {
+    final controller = SeasonalThemeScope.of(context);
+    final next = !controller.isNewYearThemeEnabled;
+    await controller.setNewYearThemeEnabled(next);
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          next ? 'Новогодняя тема включена' : 'Новогодняя тема выключена',
+        ),
+        behavior: SnackBarBehavior.floating,
+        duration: const Duration(seconds: 2),
+      ),
+    );
+    if (closeDrawer) {
+      Navigator.of(context).pop();
+    }
+  }
 
   int _navPageCount(
     List<({IconData icon, IconData selectedIcon, String label})> destinations,
@@ -397,7 +429,13 @@ class _AdminWebShellState extends State<AdminWebShell> {
                   ),
                 ],
               )
-            : Text(dest.label);
+            : dest.label == _newYearThemeNavLabel
+                ? Text(
+                    railExtended
+                        ? '${dest.label} · ${SeasonalThemeScope.maybeOf(context)?.isNewYearThemeEnabled == true ? 'Вкл' : 'Выкл'}'
+                        : dest.label,
+                  )
+                : Text(dest.label);
 
     return NavigationRailDestination(
       icon: icon,
@@ -423,6 +461,10 @@ class _AdminWebShellState extends State<AdminWebShell> {
       if (label == _batchLabelPrintNavLabel) {
         unawaited(BatchLabelPrintDialog.show(context, database: _database));
         if (closeDrawer) Navigator.of(context).pop();
+        return;
+      }
+      if (label == _newYearThemeNavLabel) {
+        unawaited(_toggleNewYearTheme(closeDrawer: closeDrawer));
         return;
       }
     }
@@ -505,6 +547,25 @@ class _AdminWebShellState extends State<AdminWebShell> {
                 itemCount: destinations.length,
                 itemBuilder: (context, index) {
                   final dest = destinations[index];
+                  if (!sellerMode && dest.label == _newYearThemeNavLabel) {
+                    final enabled =
+                        SeasonalThemeScope.maybeOf(context)?.isNewYearThemeEnabled ??
+                            false;
+                    return ListTile(
+                      leading: Icon(
+                        enabled ? Icons.ac_unit : Icons.auto_awesome_outlined,
+                      ),
+                      title: Text(dest.label),
+                      subtitle: Text(enabled ? 'Вкл' : 'Выкл'),
+                      onTap: () => _onSelectDestination(
+                        index,
+                        sellerMode: sellerMode,
+                        destinations: destinations,
+                        transfersTabIndex: transfersTabIndex,
+                        closeDrawer: true,
+                      ),
+                    );
+                  }
                   if (!sellerMode && _isNavActionLabel(dest.label)) {
                     return ListTile(
                       leading: Icon(dest.icon),
@@ -656,8 +717,20 @@ class _AdminWebShellState extends State<AdminWebShell> {
       );
     }
 
-    final destinations =
-        sellerMode ? _sellerDestinations() : _adminDestinations(isSuperAdmin);
+    final pages =
+        sellerMode && session != null
+            ? _sellerPages(session)
+            : _adminPages(isSuperAdmin, session);
+
+    final width = MediaQuery.sizeOf(context).width;
+    final useSideRail = width >= _wideNavBreakpoint;
+    final railExtended = width >= 960;
+    final useCompactNav = !useSideRail;
+
+  Widget buildShell({
+    required List<({IconData icon, IconData selectedIcon, String label})>
+        destinations,
+  }) {
     final pageCount = _navPageCount(destinations, sellerMode);
     final safeIndex = _selectedIndex.clamp(0, pageCount - 1);
     if (safeIndex != _selectedIndex) {
@@ -666,19 +739,10 @@ class _AdminWebShellState extends State<AdminWebShell> {
       });
     }
 
-    final pages =
-        sellerMode && session != null
-            ? _sellerPages(session)
-            : _adminPages(isSuperAdmin, session);
-
     final transfersTabIndex =
         destinations.indexWhere((d) => d.label == 'Трансферы');
     final revisionTabIndex =
         destinations.indexWhere((d) => d.label == _revisionNavLabel);
-    final width = MediaQuery.sizeOf(context).width;
-    final useSideRail = width >= _wideNavBreakpoint;
-    final railExtended = width >= 960;
-    final useCompactNav = !useSideRail;
 
     return Scaffold(
       key: _scaffoldKey,
@@ -834,6 +898,29 @@ class _AdminWebShellState extends State<AdminWebShell> {
           ),
         ],
       ),
+    );
+  }
+
+    final seasonal = SeasonalThemeScope.maybeOf(context);
+    if (sellerMode || seasonal == null) {
+      final destinations = sellerMode
+          ? _sellerDestinations()
+          : _adminDestinations(
+              isSuperAdmin,
+              newYearThemeEnabled: false,
+            );
+      return buildShell(destinations: destinations);
+    }
+
+    return ListenableBuilder(
+      listenable: seasonal,
+      builder: (context, _) {
+        final destinations = _adminDestinations(
+          isSuperAdmin,
+          newYearThemeEnabled: seasonal.isNewYearThemeEnabled,
+        );
+        return buildShell(destinations: destinations);
+      },
     );
   }
 }

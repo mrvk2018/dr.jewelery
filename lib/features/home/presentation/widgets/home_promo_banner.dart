@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import '../../../../core/extensions/context_extensions.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_typography.dart';
+import '../../../../core/theme/seasonal_palette.dart';
+import '../../../../core/theme/seasonal_theme_controller.dart';
 
 /// Премиальный промо-баннер с акцией и живым таймером обратного отсчёта.
 class HomePromoBanner extends StatelessWidget {
@@ -16,6 +18,7 @@ class HomePromoBanner extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
+    final newYear = SeasonalThemeScope.isNewYear(context);
 
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
@@ -23,23 +26,42 @@ class HomePromoBanner extends StatelessWidget {
         width: double.infinity,
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(16),
-          gradient: const LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: [
-              AppColors.bannerDark,
-              AppColors.primary,
-              AppColors.bannerGoldStart,
-            ],
-            stops: [0.0, 0.55, 1.0],
-          ),
+          gradient: newYear
+              ? const LinearGradient(
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                  colors: [
+                    SeasonalPalette.promoGradientStart,
+                    SeasonalPalette.promoGradientMid,
+                    SeasonalPalette.promoGradientEnd,
+                  ],
+                  stops: [0.0, 0.5, 1.0],
+                )
+              : const LinearGradient(
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                  colors: [
+                    AppColors.bannerDark,
+                    AppColors.primary,
+                    AppColors.bannerGoldStart,
+                  ],
+                  stops: [0.0, 0.55, 1.0],
+                ),
           boxShadow: [
             BoxShadow(
-              color: AppColors.primary.withValues(alpha: 0.18),
-              blurRadius: 20,
+              color: newYear
+                  ? SeasonalPalette.promoGradientStart.withValues(alpha: 0.35)
+                  : AppColors.primary.withValues(alpha: 0.18),
+              blurRadius: newYear ? 24 : 20,
               offset: const Offset(0, 8),
             ),
           ],
+          border: newYear
+              ? Border.all(
+                  color: Colors.white.withValues(alpha: 0.35),
+                  width: 1,
+                )
+              : null,
         ),
         child: Stack(
           children: [
@@ -47,9 +69,11 @@ class HomePromoBanner extends StatelessWidget {
               right: -20,
               top: -20,
               child: Icon(
-                Icons.diamond_outlined,
+                newYear ? Icons.ac_unit : Icons.diamond_outlined,
                 size: 120,
-                color: AppColors.accent.withValues(alpha: 0.12),
+                color: newYear
+                    ? Colors.white.withValues(alpha: 0.14)
+                    : AppColors.accent.withValues(alpha: 0.12),
               ),
             ),
             Padding(
@@ -61,16 +85,23 @@ class HomePromoBanner extends StatelessWidget {
                     padding:
                         const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                     decoration: BoxDecoration(
-                      color: AppColors.accent.withValues(alpha: 0.2),
+                      color: newYear
+                          ? Colors.white.withValues(alpha: 0.12)
+                          : AppColors.accent.withValues(alpha: 0.2),
                       borderRadius: BorderRadius.circular(20),
                       border: Border.all(
-                        color: AppColors.accent.withValues(alpha: 0.5),
+                        color: newYear
+                            ? SeasonalPalette.promoGradientEnd
+                                .withValues(alpha: 0.8)
+                            : AppColors.accent.withValues(alpha: 0.5),
                       ),
                     ),
                     child: Text(
                       l10n.homePromoBadge,
                       style: AppTypography.caption(
-                        color: AppColors.accent,
+                        color: newYear
+                            ? Colors.white
+                            : AppColors.accent,
                         fontWeight: FontWeight.w700,
                       ).copyWith(letterSpacing: 1.5, fontSize: 10),
                     ),

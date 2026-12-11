@@ -52,6 +52,6 @@
   "exitAppDialogMessage": "Are you sure you want to exit?",
   "exitAppConfirm": "Yes",
   "exitAppCancel": "No",
-  "cartBonusLimitHint": "Bonuses can cover up to 15% of the product total",
+  "cartBonusLimitHint": "Bonuses can cover up to 10% of the product total",
   "cartBonusDiscountLabel": "Bonus discount"
 }

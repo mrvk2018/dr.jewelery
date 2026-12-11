@@ -1,11 +1,15 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../../../../core/extensions/context_extensions.dart';
 import '../../../../core/l10n/localized_text.dart';
 import '../../../../shared/widgets/merchant_legal_widgets.dart';
 import '../../../../core/l10n/app_language.dart';
 import '../../../../core/l10n/profile_localizations.dart';
+import '../../../../shared/models/user_referral_apply_result.dart';
+import '../../../../shared/providers/catalog_scope.dart';
+import '../../../../shared/providers/profile_scope.dart';
 import '../../../../core/widgets/krw_text.dart';
 import '../../../../core/l10n/support_localizations.dart';
 import '../../../../core/theme/app_colors.dart';
@@ -65,6 +69,8 @@ class ProfileAuthenticatedView extends StatelessWidget {
           cardNumber: user.loyaltyCardNumber,
           ownerName: user.name,
         ),
+        const SizedBox(height: 16),
+        _ReferralInviteCard(user: user),
         if (showAccountLinkBanner) ...[
           const SizedBox(height: 16),
           _AccountLinkPremiumBanner(
@@ -642,6 +648,160 @@ class ProfileVersionLabel extends StatelessWidget {
             color: AppColors.textSecondary.withValues(alpha: 0.55),
           ).copyWith(fontSize: 11),
         ),
+      ),
+    );
+  }
+}
+
+class _ReferralInviteCard extends StatefulWidget {
+  const _ReferralInviteCard({required this.user});
+
+  final UserProfile user;
+
+  @override
+  State<_ReferralInviteCard> createState() => _ReferralInviteCardState();
+}
+
+class _ReferralInviteCardState extends State<_ReferralInviteCard> {
+  final TextEditingController _codeController = TextEditingController();
+  bool _busy = false;
+  String? _message;
+
+  String get _link =>
+      'https://mrvk2018.github.io/dr.jewelery/?ref=${widget.user.loyaltyCardNumber}';
+
+  @override
+  void dispose() {
+    _codeController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _copyLink() async {
+    await Clipboard.setData(ClipboardData(text: _link));
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(profileTr(ProfileStringKeys.linkCopied, context.langCode)),
+      ),
+    );
+  }
+
+  Future<void> _activate() async {
+    final code = _codeController.text.trim();
+    if (code.isEmpty || _busy) return;
+    setState(() {
+      _busy = true;
+      _message = null;
+    });
+    final lang = context.langCode;
+    try {
+      final result =
+          await CatalogScope.of(context).database.applyUserReferralCode(code);
+      if (!mounted) return;
+      if (result.ok) {
+        await ProfileScope.of(context).refreshWalletFromCloud();
+        if (!mounted) return;
+        _codeController.clear();
+      }
+      setState(() => _message = _messageFor(result, lang));
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _message = profileTr(ProfileStringKeys.referralFailed, lang));
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  String _messageFor(UserReferralApplyResult result, String lang) {
+    if (result.ok) return profileTr(ProfileStringKeys.referralApplied, lang);
+    return switch (result.errorCode) {
+      'invalid_code' => profileTr(ProfileStringKeys.referralInvalid, lang),
+      'already_referred' => profileTr(ProfileStringKeys.referralAlready, lang),
+      'already_has_orders' =>
+        profileTr(ProfileStringKeys.referralHasOrders, lang),
+      'self_referral' => profileTr(ProfileStringKeys.referralSelf, lang),
+      _ => profileTr(ProfileStringKeys.referralFailed, lang),
+    };
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final lang = context.langCode;
+    final linked = widget.user.referredByUserId != null &&
+        widget.user.referredByUserId!.isNotEmpty;
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: AppColors.cardBackground,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: AppColors.border),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            profileTr(ProfileStringKeys.inviteTitle, lang),
+            style: AppTypography.heading(fontSize: 18),
+          ),
+          const SizedBox(height: 8),
+          Text(
+            profileTr(ProfileStringKeys.inviteTerms, lang),
+            style: AppTypography.productMeta().copyWith(fontSize: 13, height: 1.4),
+          ),
+          const SizedBox(height: 12),
+          SelectableText(
+            _link,
+            style: AppTypography.caption(fontWeight: FontWeight.w600)
+                .copyWith(fontSize: 13),
+          ),
+          const SizedBox(height: 12),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              OutlinedButton(
+                onPressed: _copyLink,
+                child: Text(profileTr(ProfileStringKeys.copyLink, lang)),
+              ),
+              OutlinedButton(
+                onPressed: _copyLink,
+                child: Text(profileTr(ProfileStringKeys.shareLink, lang)),
+              ),
+            ],
+          ),
+          if (!linked) ...[
+            const SizedBox(height: 16),
+            TextField(
+              controller: _codeController,
+              textCapitalization: TextCapitalization.characters,
+              decoration: InputDecoration(
+                hintText: profileTr(ProfileStringKeys.friendCodeHint, lang),
+                filled: true,
+                fillColor: AppColors.background,
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(12),
+                  borderSide: const BorderSide(color: AppColors.border),
+                ),
+              ),
+            ),
+            const SizedBox(height: 8),
+            SizedBox(
+              width: double.infinity,
+              child: ElevatedButton(
+                onPressed: _busy ? null : _activate,
+                child: Text(profileTr(ProfileStringKeys.activateReferral, lang)),
+              ),
+            ),
+          ],
+          if (_message != null) ...[
+            const SizedBox(height: 8),
+            Text(
+              _message!,
+              style: AppTypography.caption().copyWith(fontSize: 13),
+            ),
+          ],
+        ],
       ),
     );
   }

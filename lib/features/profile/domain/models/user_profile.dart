@@ -15,6 +15,7 @@ class UserProfile {
     required this.role,
     required this.loyaltyCardNumber,
     this.referredBySeller,
+    this.referredByUserId,
   });
 
   final String id;
@@ -24,6 +25,7 @@ class UserProfile {
   final UserRole role;
   final String loyaltyCardNumber;
   final String? referredBySeller;
+  final String? referredByUserId;
 
   bool get isAdmin => role == UserRole.admin;
 
@@ -35,6 +37,7 @@ class UserProfile {
         'role': role.name,
         'loyaltyCardNumber': loyaltyCardNumber,
         'referredBySeller': referredBySeller,
+        'referredByUserId': referredByUserId,
       };
 
   factory UserProfile.fromJson(Map<String, dynamic> json) {
@@ -51,6 +54,7 @@ class UserProfile {
       ),
       loyaltyCardNumber: json['loyaltyCardNumber'] as String? ?? '',
       referredBySeller: json['referredBySeller'] as String?,
+      referredByUserId: json['referredByUserId'] as String?,
     );
   }
 
@@ -62,6 +66,7 @@ class UserProfile {
     UserRole? role,
     String? loyaltyCardNumber,
     String? referredBySeller,
+    String? referredByUserId,
   }) {
     return UserProfile(
       id: id ?? this.id,
@@ -71,6 +76,7 @@ class UserProfile {
       role: role ?? this.role,
       loyaltyCardNumber: loyaltyCardNumber ?? this.loyaltyCardNumber,
       referredBySeller: referredBySeller ?? this.referredBySeller,
+      referredByUserId: referredByUserId ?? this.referredByUserId,
     );
   }
 

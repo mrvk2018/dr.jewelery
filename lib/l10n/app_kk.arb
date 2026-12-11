@@ -52,6 +52,6 @@
   "exitAppDialogMessage": "Шынымен шығыңыз келе ме?",
   "exitAppConfirm": "Иә",
   "exitAppCancel": "Жоқ",
-  "cartBonusLimitHint": "Бонустармен тапсырыс сомасының 15%-ға дейін төлеуге болады",
+  "cartBonusLimitHint": "Бонустармен тапсырыс сомасының 10%-ға дейін төлеуге болады",
   "cartBonusDiscountLabel": "Бонус жеңілдігі"
 }

@@ -44,6 +44,7 @@ abstract final class CheckoutStringKeys {
   static const apply = 'checkout_apply';
   static const promoLabel = 'checkout_promo_label';
   static const bonusSpendLabel = 'checkout_bonus_spend_label';
+  static const cashbackEarn = 'checkout_cashback_earn';
   static const referralDiscountLabel = 'checkout_referral_discount_label';
   static const payableProducts = 'checkout_payable_products';
   static const daumFallbackHint = 'checkout_daum_fallback_hint';
@@ -323,11 +324,18 @@ const checkoutLocalizations = <String, Map<String, String>>{
     'uz': 'Promokod',
   },
   CheckoutStringKeys.bonusSpendLabel: {
-    'ru': 'Списание бонусов (до 15%)',
-    'kk': 'Бонусты есептен шығару (15% дейін)',
-    'ko': '보너스 사용 (최대 15%)',
-    'en': 'Bonus deduction (up to 15%)',
-    'uz': 'Bonus yozish (15% gacha)',
+    'ru': 'Списание бонусов (до 10%)',
+    'kk': 'Бонусты есептен шығару (10% дейін)',
+    'ko': '보너스 사용 (최대 10%)',
+    'en': 'Bonus deduction (up to 10%)',
+    'uz': 'Bonus yozish (10% gacha)',
+  },
+  CheckoutStringKeys.cashbackEarn: {
+    'ru': 'Начислим бонусов за заказ',
+    'kk': 'Тапсырыс үшін бонус',
+    'ko': '주문 보нус 적립',
+    'en': 'Bonus earned on this order',
+    'uz': 'Buyurtma uchun bonus',
   },
   CheckoutStringKeys.referralDiscountLabel: {
     'ru':
@@ -352,11 +360,11 @@ const checkoutLocalizations = <String, Map<String, String>>{
     'uz': 'Daum ishlamasa, indeks va manzilni qo\'lda kiriting.',
   },
   CheckoutStringKeys.bonusLimitError: {
-    'ru': 'Ошибка: Превышен лимит списания бонусов (макс. 15%)',
-    'kk': 'Қате: бонус есептен шығару лимиті асып кетті (макс. 15%)',
-    'ko': '보너스 사용 한도(최대 15%)를 초과했습니다',
-    'en': 'Bonus deduction limit exceeded (max. 15%)',
-    'uz': 'Bonus yozish limiti oshib ketdi (maks. 15%)',
+    'ru': 'Ошибка: Превышен лимит списания бонусов (макс. 10%)',
+    'kk': 'Қате: бонус есептен шығару лимиті асып кетті (макс. 10%)',
+    'ko': '보너스 사용 한도(최대 10%)를 초과했습니다',
+    'en': 'Bonus deduction limit exceeded (max. 10%)',
+    'uz': 'Bonus yozish limiti oshib ketdi (maks. 10%)',
   },
   CheckoutStringKeys.sellerPromoSignIn: {
     'ru': 'Войдите в профиль, чтобы применить промокод продавца.',

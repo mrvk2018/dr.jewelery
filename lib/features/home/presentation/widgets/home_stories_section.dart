@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import '../../../../core/extensions/context_extensions.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_typography.dart';
+import '../../../../core/theme/seasonal_palette.dart';
+import '../../../../core/theme/seasonal_theme_controller.dart';
 import '../../../../shared/providers/catalog_scope.dart';
 import '../../domain/models/story_item.dart';
 
@@ -119,6 +121,8 @@ class _StoryAvatar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final newYear = SeasonalThemeScope.isNewYear(context);
+
     return SizedBox(
       width: 72,
       child: InkWell(
@@ -133,34 +137,52 @@ class _StoryAvatar extends StatelessWidget {
               padding: const EdgeInsets.all(2.5),
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                gradient: LinearGradient(
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                  colors: story.isHighlighted
-                      ? [
-                          AppColors.bannerGoldStart,
-                          AppColors.accent,
-                          AppColors.bannerGoldEnd,
-                        ]
-                      : [
-                          AppColors.accent.withValues(alpha: 0.85),
-                          AppColors.bannerGoldStart,
+                gradient: newYear
+                    ? const LinearGradient(
+                        begin: Alignment.topLeft,
+                        end: Alignment.bottomRight,
+                        colors: [
+                          SeasonalPalette.storyGoldRingStart,
+                          SeasonalPalette.storyGoldRingEnd,
+                          SeasonalPalette.storyGoldRingStart,
                         ],
-                ),
+                      )
+                    : LinearGradient(
+                        begin: Alignment.topLeft,
+                        end: Alignment.bottomRight,
+                        colors: story.isHighlighted
+                            ? [
+                                AppColors.bannerGoldStart,
+                                AppColors.accent,
+                                AppColors.bannerGoldEnd,
+                              ]
+                            : [
+                                AppColors.accent.withValues(alpha: 0.85),
+                                AppColors.bannerGoldStart,
+                              ],
+                      ),
               ),
               child: Container(
-                decoration: const BoxDecoration(
+                decoration: BoxDecoration(
                   shape: BoxShape.circle,
-                  color: AppColors.background,
+                  color: newYear
+                      ? SeasonalPalette.storyInnerCircle
+                      : AppColors.background,
                 ),
                 padding: const EdgeInsets.all(3),
                 child: CircleAvatar(
-                  backgroundColor: AppColors.cardBackground,
+                  backgroundColor: newYear
+                      ? SeasonalPalette.storefrontGradientMid
+                      : AppColors.cardBackground,
                   child: Icon(
                     story.icon,
                     color: story.isHighlighted
-                        ? AppColors.accent
-                        : AppColors.textPrimary,
+                        ? (newYear
+                            ? SeasonalPalette.headingSapphire
+                            : AppColors.accent)
+                        : (newYear
+                            ? SeasonalPalette.headingSapphire
+                            : AppColors.textPrimary),
                     size: 26,
                   ),
                 ),

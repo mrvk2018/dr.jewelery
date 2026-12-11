@@ -377,7 +377,7 @@ abstract class AppLocalizations {
   /// No description provided for @cartBonusLimitHint.
   ///
   /// In ru, this message translates to:
-  /// **'Бонусами можно оплатить до 15% от стоимости товаров заказа'**
+  /// **'Бонусами можно оплатить до 10% от стоимости товаров заказа'**
   String get cartBonusLimitHint;
 
   /// No description provided for @cartBonusDiscountLabel.

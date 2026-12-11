@@ -11,6 +11,7 @@ import '../../../../core/services/checkout_address_storage.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_typography.dart';
 import '../../../../core/utils/korean_phone_formatter.dart';
+import '../../../../core/utils/loyalty_cashback.dart';
 import '../../../../shared/models/seller_item.dart';
 import '../../../../shared/models/seller_referral_apply_result.dart';
 import '../../../../shared/providers/cart_controller.dart';
@@ -61,6 +62,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
   int _referralSilverDiscountPercent = 0;
   String _appliedSellerCode = '';
   String _appliedSellerName = '';
+  bool _boundSellerPromo = false;
 
   String tr(String key) => checkoutTr(key, context.langCode);
 
@@ -73,6 +75,37 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
   void initState() {
     super.initState();
     unawaited(_loadCachedCheckoutAddress());
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final cart = CartScope.of(context);
+    if (cart.hasAppliedSellerPromo) {
+      final code = SellerItem.normalizePromoCode(cart.promoCode);
+      final percentsChanged =
+          _referralGoldDiscountPercent != cart.sellerGoldDiscountPercent ||
+          _referralSilverDiscountPercent != cart.sellerSilverDiscountPercent ||
+          _appliedSellerCode != code;
+      if (_sellerPromoController.text.trim().isEmpty || percentsChanged) {
+        _sellerPromoController.text = code;
+        _referralGoldDiscountPercent = cart.sellerGoldDiscountPercent;
+        _referralSilverDiscountPercent = cart.sellerSilverDiscountPercent;
+        _appliedSellerCode = code;
+        _appliedSellerName = cart.sellerPromoName;
+      }
+    }
+    final authed = ProfileScope.of(context).isAuthenticated;
+    if (authed &&
+        cart.hasAppliedSellerPromo &&
+        _sellerPromoController.text.trim().isNotEmpty &&
+        !_boundSellerPromo) {
+      _boundSellerPromo = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        unawaited(_applySellerPromo());
+      });
+    }
   }
 
   Future<void> _loadCachedCheckoutAddress() async {
@@ -361,7 +394,9 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
       return;
     }
 
-    final maxAllowedBonus = (_checkoutSaleSubtotal * 0.15).round();
+    final maxAllowedBonus =
+        (_checkoutSaleSubtotal * CartController.bonusCheckoutMaxFraction)
+            .round();
     if (_checkoutBonusDeduction > maxAllowedBonus) {
       setState(
         () => _validationMessage =
@@ -419,6 +454,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
           builder: (_) => PaymentScreen(
             productsTotalKrw: _payableProductsTotal,
             deliveryFeeKrw: _deliveryFee,
+            bonusUsedKrw: _checkoutBonusDeduction,
             shippingAddress: shipping,
             checkoutItems: lineItems,
             sellerCode: sellerCode,
@@ -753,6 +789,15 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                       valueColor: AppColors.accent,
                     ),
                   ],
+                  const SizedBox(height: 8),
+                  _SummaryRow(
+                    label: tr(CheckoutStringKeys.cashbackEarn),
+                    value: formatWon(
+                      loyaltyCashbackKrw(_payableProductsTotal),
+                      showPlusSign: true,
+                    ),
+                    valueColor: AppColors.accent,
+                  ),
                   const SizedBox(height: 8),
                   _SummaryRow(
                     label: tr(CheckoutStringKeys.payableProducts),

@@ -28,6 +28,19 @@ abstract final class ProfileStringKeys {
   static const orderStatusDelivered = 'order_status_delivered';
   static const loyaltyCard = 'profile_loyalty_card';
   static const guestDisplayName = 'profile_guest_display_name';
+  static const inviteTitle = 'profile_invite_title';
+  static const inviteTerms = 'profile_invite_terms';
+  static const copyLink = 'profile_copy_link';
+  static const shareLink = 'profile_share_link';
+  static const linkCopied = 'profile_link_copied';
+  static const friendCodeHint = 'profile_friend_code_hint';
+  static const activateReferral = 'profile_activate_referral';
+  static const referralApplied = 'profile_referral_applied';
+  static const referralInvalid = 'profile_referral_invalid';
+  static const referralAlready = 'profile_referral_already';
+  static const referralHasOrders = 'profile_referral_has_orders';
+  static const referralSelf = 'profile_referral_self';
+  static const referralFailed = 'profile_referral_failed';
 }
 
 const _profileStrings = <String, Map<String, String>>{
@@ -252,6 +265,97 @@ const _profileStrings = <String, Map<String, String>>{
     'ko': '멤버십 카드',
     'en': 'Loyalty card',
     'uz': 'Sodiqlik kartasi',
+  },
+  ProfileStringKeys.inviteTitle: {
+    'ru': 'Пригласи друга — получи 10 000 ₩',
+    'kk': 'Досыңды шақыр — 10 000 ₩ ал',
+    'ko': '친구 초대하고 10,000₩ 받기',
+    'en': 'Invite a friend — get ₩10,000',
+    'uz': 'Do\'stni taklif qiling — 10 000 ₩ oling',
+  },
+  ProfileStringKeys.inviteTerms: {
+    'ru': 'Друг получит 10 000 ₩ при регистрации, а вы получите 10 000 ₩ после его первой покупки.',
+    'kk': 'Досыңыз тіркелгенде 10 000 ₩ алады, ал сіз оның алғашқы сатып алуынан кейін 10 000 ₩ аласыз.',
+    'ko': '친구는 가입 시 10,000₩을 받고, 친구의 첫 구매 후 회원님도 10,000₩을 받습니다.',
+    'en': 'Your friend gets ₩10,000 when they join, and you get ₩10,000 after their first purchase.',
+    'uz': 'Do\'stingiz ro\'yxatdan o\'tganda 10 000 ₩ oladi, siz esa uning birinchi xaridiдан keyin 10 000 ₩ olasiz.',
+  },
+  ProfileStringKeys.copyLink: {
+    'ru': 'Скопировать ссылку',
+    'kk': 'Сілтемені көшіру',
+    'ko': '링크 복사',
+    'en': 'Copy link',
+    'uz': 'Havolani nusxalash',
+  },
+  ProfileStringKeys.shareLink: {
+    'ru': 'Поделиться',
+    'kk': 'Бөлісу',
+    'ko': '공유',
+    'en': 'Share',
+    'uz': 'Ulashish',
+  },
+  ProfileStringKeys.linkCopied: {
+    'ru': 'Ссылка скопирована',
+    'kk': 'Сілтеме көшірілді',
+    'ko': '링크가 복사되었습니다',
+    'en': 'Link copied',
+    'uz': 'Havola nusxalandi',
+  },
+  ProfileStringKeys.friendCodeHint: {
+    'ru': 'Есть реферальный код друга?',
+    'kk': 'Достың реферал коды бар ма?',
+    'ko': '친구 추천 코드가 있나요?',
+    'en': 'Have a friend\'s referral code?',
+    'uz': 'Do\'stning referal kodi bormi?',
+  },
+  ProfileStringKeys.activateReferral: {
+    'ru': 'Активировать +10 000 ₩',
+    'kk': 'Белсендіру +10 000 ₩',
+    'ko': '+10,000₩ 적용',
+    'en': 'Activate +₩10,000',
+    'uz': 'Faollashtirish +10 000 ₩',
+  },
+  ProfileStringKeys.referralApplied: {
+    'ru': 'Код принят: +10 000 ₩ на бонусный счёт',
+    'kk': 'Код қабылданды: бонус шотына +10 000 ₩',
+    'ko': '코드가 적용되었습니다. 보너스 10,000₩',
+    'en': 'Code applied: +₩10,000 on your bonus balance',
+    'uz': 'Kod qabul qilindi: bonus hisobiga +10 000 ₩',
+  },
+  ProfileStringKeys.referralInvalid: {
+    'ru': 'Промокод не найден',
+    'kk': 'Промокод табылмады',
+    'ko': '프로모 코드를 찾을 수 없습니다',
+    'en': 'Promo code not found',
+    'uz': 'Promokod topilmadi',
+  },
+  ProfileStringKeys.referralAlready: {
+    'ru': 'Реферальный код уже применён',
+    'kk': 'Реферал код бұрын қолданылған',
+    'ko': '추천 코드가 이미 적용되었습니다',
+    'en': 'A referral code is already applied',
+    'uz': 'Referal kod allaqachon qo\'llangan',
+  },
+  ProfileStringKeys.referralHasOrders: {
+    'ru': 'Код можно применить только до первой покупки',
+    'kk': 'Кодты тек алғашқы сатып алуға дейін қолдануға болады',
+    'ko': '첫 구매 전에만 코드를 적용할 수 있습니다',
+    'en': 'The code can only be used before the first purchase',
+    'uz': 'Kodni faqat birinchi xaridgacha qo\'llash mumkin',
+  },
+  ProfileStringKeys.referralSelf: {
+    'ru': 'Нельзя использовать свой код',
+    'kk': 'Өз кодыңызды қолдануға болмайды',
+    'ko': '본인 코드는 사용할 수 없습니다',
+    'en': 'You cannot use your own code',
+    'uz': 'O\'z kodingizni ishlatib bo\'lmaydi',
+  },
+  ProfileStringKeys.referralFailed: {
+    'ru': 'Не удалось применить код',
+    'kk': 'Кодты қолдану мүмкін болмады',
+    'ko': '코드를 적용하지 못했습니다',
+    'en': 'Could not apply the code',
+    'uz': 'Kodni qo\'llab bo\'lmadi',
   },
 };
 

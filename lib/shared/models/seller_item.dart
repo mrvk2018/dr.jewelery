@@ -116,4 +116,16 @@ class SellerItem {
 
   static String normalizePromoCode(String raw) =>
       raw.trim().toUpperCase().replaceAll(RegExp(r'\s+'), '');
+
+  /// Те же проценты, что считает `apply_seller_referral_promo`.
+  bool get _usesAppBuyerDiscount =>
+      appGoldBuyerDiscountPercent > 0 || appSilverBuyerDiscountPercent > 0;
+
+  int get storefrontGoldDiscountPercent => _usesAppBuyerDiscount
+      ? appGoldBuyerDiscountPercent.round()
+      : buyerBonusPercent;
+
+  int get storefrontSilverDiscountPercent => _usesAppBuyerDiscount
+      ? appSilverBuyerDiscountPercent.round()
+      : buyerBonusPercent;
 }

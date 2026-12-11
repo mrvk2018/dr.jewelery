@@ -7,6 +7,7 @@ import 'app.dart';
 import 'core/constants/supabase_config.dart';
 import 'core/services/app_update_service.dart';
 import 'core/services/payment_service.dart';
+import 'core/services/referral_link_service.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -28,6 +29,8 @@ Future<void> main() async {
   );
 
   PaymentService.configure();
+  await ReferralLinkService.captureAndListen();
+  ReferralLinkService.listenForSignIn();
 
   runApp(const JewelrySunlightApp());
 

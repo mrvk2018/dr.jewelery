@@ -52,6 +52,6 @@
   "exitAppDialogMessage": "정말 종료하시겠습니까?",
   "exitAppConfirm": "예",
   "exitAppCancel": "아니요",
-  "cartBonusLimitHint": "보너스로 상품 금액의 최대 15%까지 결제할 수 있습니다",
+  "cartBonusLimitHint": "보너스로 상품 금액의 최대 10%까지 결제할 수 있습니다",
   "cartBonusDiscountLabel": "보너스 할인"
 }

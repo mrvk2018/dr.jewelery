@@ -31,6 +31,7 @@ class PaymentScreen extends StatefulWidget {
     super.key,
     required this.productsTotalKrw,
     required this.deliveryFeeKrw,
+    this.bonusUsedKrw = 0,
     required this.shippingAddress,
     this.checkoutItems,
     this.sellerCode = '',
@@ -40,6 +41,7 @@ class PaymentScreen extends StatefulWidget {
 
   final int productsTotalKrw;
   final int deliveryFeeKrw;
+  final int bonusUsedKrw;
   final ShippingAddress shippingAddress;
 
   /// Линии заказа для резерва склада и уведомлений. `null` → вся корзина.
@@ -275,6 +277,10 @@ class _PaymentScreenState extends State<PaymentScreen> {
               'recipient_phone': shipping.phone,
               'line_item_ids':
                   lineItems.map((item) => item.productId).toList(),
+              'bonus_used_krw': widget.bonusUsedKrw < 0 ? 0 : widget.bonusUsedKrw,
+              'products_total_krw': widget.productsTotalKrw < 0
+                  ? 0
+                  : widget.productsTotalKrw,
               if (widget.sellerCode.trim().isNotEmpty)
                 'seller_code': widget.sellerCode.trim(),
               if (widget.sellerName.trim().isNotEmpty)

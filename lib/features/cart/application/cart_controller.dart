@@ -5,14 +5,26 @@ import 'package:flutter/foundation.dart';
 import '../../../core/services/database_service.dart';
 import '../../../core/utils/round_krw_up_1000.dart';
 import '../../../shared/models/product_item.dart';
+import '../../../shared/models/seller_item.dart';
+import '../../checkout/domain/checkout_seller_referral_discount.dart';
 import '../data/local_cart_service.dart';
 import '../../payment/domain/models/toss_payment_request.dart';
 import '../domain/models/cart_checkout_validation.dart';
 import '../domain/models/cart_item.dart';
 
+enum CartPromoStatus {
+  idle,
+  checking,
+  builtinApplied,
+  sellerApplied,
+  notFound,
+  alreadyLinked,
+  lookupFailed,
+}
+
 /// Глобальное состояние корзины с автосохранением на устройстве.
 class CartController extends ChangeNotifier {
-  static const bonusCheckoutMaxFraction = 0.15;
+  static const bonusCheckoutMaxFraction = 0.10;
 
   static const _blockedCatalogStatuses = {'sold', 'reserved', 'hidden'};
 
@@ -27,7 +39,13 @@ class CartController extends ChangeNotifier {
   final List<CartItem> _items = [];
 
   String promoCode = '';
+  CartPromoStatus promoStatus = CartPromoStatus.idle;
+  String sellerPromoName = '';
+  int sellerGoldDiscountPercent = 0;
+  int sellerSilverDiscountPercent = 0;
   bool useBonuses = false;
+  Timer? _promoTimer;
+  int _promoGeneration = 0;
   int availableBonuses;
 
   List<CartItem> get cartItems => List.unmodifiable(_items);
@@ -92,6 +110,38 @@ class CartController extends ChangeNotifier {
     return roundKrwUpTo1000(result);
   }
 
+  bool get hasAppliedSellerPromo => promoStatus == CartPromoStatus.sellerApplied;
+
+  int sellerDiscountKrwFor(Iterable<CartItem> items) {
+    if (!hasAppliedSellerPromo) return 0;
+    final list = items.toList();
+    final sale = saleSubtotalFor(list);
+    return sellerReferralDiscountKrw(
+      items: list,
+      saleSubtotal: sale,
+      promoDiscount: promoDiscountForSubtotal(sale),
+      bonusDeduction: bonusDeductionForSubtotal(sale),
+      goldDiscountPercent: sellerGoldDiscountPercent,
+      silverDiscountPercent: sellerSilverDiscountPercent,
+    );
+  }
+
+  int payableTotalFor(Iterable<CartItem> items) {
+    final live = checkoutTotalFor(items);
+    final raw = sellerDiscountKrwFor(items);
+    if (raw <= 0) return live;
+    return sellerReferralPayableProductsTotal(
+      liveProductsTotal: live,
+      referralDiscountKrw: raw,
+    );
+  }
+
+  @override
+  void dispose() {
+    _promoTimer?.cancel();
+    super.dispose();
+  }
+
   Future<void> load() async {
     final snapshot = await _localCart.loadSnapshot();
     if (snapshot == null) {
@@ -119,6 +169,7 @@ class CartController extends ChangeNotifier {
       availableBonuses = snapshot.availableBonuses;
     }
     notifyListeners();
+    _schedulePromoResolve();
   }
 
   Future<void> _hydrateFromLegacySnapshot(Map<String, dynamic> legacy) async {
@@ -142,6 +193,7 @@ class CartController extends ChangeNotifier {
     }
     notifyListeners();
     await _persist();
+    _schedulePromoResolve();
   }
 
   void addToCart(ProductItem product, String size) {
@@ -213,6 +265,89 @@ class CartController extends ChangeNotifier {
 
   void setPromoCode(String value) {
     promoCode = value;
+    _clearSellerPromo();
+    promoStatus = CartPromoStatus.idle;
+    _notifyAndPersist();
+    _schedulePromoResolve();
+  }
+
+  void _clearSellerPromo() {
+    sellerPromoName = '';
+    sellerGoldDiscountPercent = 0;
+    sellerSilverDiscountPercent = 0;
+  }
+
+  void _schedulePromoResolve() {
+    _promoTimer?.cancel();
+    final generation = ++_promoGeneration;
+    final code = SellerItem.normalizePromoCode(promoCode);
+    if (code.isEmpty) return;
+    _promoTimer = Timer(const Duration(milliseconds: 450), () {
+      unawaited(_resolvePromo(generation, code));
+    });
+  }
+
+  bool _isBuiltinPromo(String code) => code == 'DRJEWELRY' || code == 'VIP';
+
+  Future<void> _resolvePromo(int generation, String code) async {
+    if (generation != _promoGeneration) return;
+    if (SellerItem.normalizePromoCode(promoCode) != code) return;
+    if (_isBuiltinPromo(code)) {
+      _clearSellerPromo();
+      promoStatus = CartPromoStatus.builtinApplied;
+      _notifyAndPersist();
+      return;
+    }
+    if (code.length < 6) {
+      _clearSellerPromo();
+      promoStatus = CartPromoStatus.idle;
+      notifyListeners();
+      return;
+    }
+    promoStatus = CartPromoStatus.checking;
+    notifyListeners();
+    try {
+      final userId = await _database.currentAuthUserId();
+      if (generation != _promoGeneration) return;
+      if (userId != null) {
+        final result = await _database.applySellerReferralPromo(code);
+        if (generation != _promoGeneration) return;
+        if (!result.ok) {
+          _clearSellerPromo();
+          promoStatus = result.errorCode == 'invalid_code'
+              ? CartPromoStatus.notFound
+              : CartPromoStatus.lookupFailed;
+        } else if (result.alreadyReferred &&
+            result.goldDiscountPercent <= 0 &&
+            result.silverDiscountPercent <= 0) {
+          _clearSellerPromo();
+          promoStatus = CartPromoStatus.alreadyLinked;
+        } else {
+          sellerGoldDiscountPercent = result.goldDiscountPercent;
+          sellerSilverDiscountPercent = result.silverDiscountPercent;
+          sellerPromoName = (result.sellerName ?? '').trim().isEmpty
+              ? code
+              : result.sellerName!.trim();
+          promoStatus = CartPromoStatus.sellerApplied;
+        }
+      } else {
+        final seller = await _database.findActiveSellerByPromoCode(code);
+        if (generation != _promoGeneration) return;
+        if (seller == null) {
+          _clearSellerPromo();
+          promoStatus = CartPromoStatus.notFound;
+        } else {
+          sellerGoldDiscountPercent = seller.storefrontGoldDiscountPercent;
+          sellerSilverDiscountPercent = seller.storefrontSilverDiscountPercent;
+          sellerPromoName = seller.name.trim().isEmpty ? code : seller.name.trim();
+          promoStatus = CartPromoStatus.sellerApplied;
+        }
+      }
+    } catch (_) {
+      if (generation != _promoGeneration) return;
+      _clearSellerPromo();
+      promoStatus = CartPromoStatus.lookupFailed;
+    }
     _notifyAndPersist();
   }
 
@@ -241,6 +376,10 @@ class CartController extends ChangeNotifier {
   void clearCart() {
     _items.clear();
     promoCode = '';
+    _clearSellerPromo();
+    promoStatus = CartPromoStatus.idle;
+    _promoTimer?.cancel();
+    _promoGeneration++;
     useBonuses = false;
     _notifyAndPersist();
   }

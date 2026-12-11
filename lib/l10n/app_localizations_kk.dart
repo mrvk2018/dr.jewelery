@@ -149,7 +149,7 @@ class AppLocalizationsKk extends AppLocalizations {
 
   @override
   String get cartBonusLimitHint =>
-      'Бонустармен тапсырыс сомасының 15%-ға дейін төлеуге болады';
+      'Бонустармен тапсырыс сомасының 10%-ға дейін төлеуге болады';
 
   @override
   String get cartBonusDiscountLabel => 'Бонус жеңілдігі';

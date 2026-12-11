@@ -23,6 +23,7 @@ class ProductItem {
     required this.discountPercent,
     required this.category,
     required this.insert,
+    this.notes,
     this.iconIndex = 0,
     this.availableSizes = const [],
     this.sizeText,
@@ -47,6 +48,7 @@ class ProductItem {
   final int discountPercent;
   final String category;
   final String insert;
+  final String? notes;
   final int iconIndex;
   final List<double> availableSizes;
   /// Подпись диапазона (18-20) с админки / Supabase `size_text`.
@@ -93,6 +95,7 @@ class ProductItem {
         'discountPercent': discountPercent,
         'category': category,
         'insert': insert,
+        if (notes != null && notes!.trim().isNotEmpty) 'notes': notes,
         'iconIndex': iconIndex,
         'availableSizes': availableSizes,
         if (sizeText != null && sizeText!.trim().isNotEmpty) 'sizeText': sizeText,
@@ -181,6 +184,7 @@ class ProductItem {
       discountPercent: (json['discountPercent'] as num?)?.toInt() ?? 0,
       category: json['category'] as String? ?? '',
       insert: json['insert'] as String? ?? '',
+      notes: _optionalNotes(json['notes']),
       iconIndex: json['iconIndex'] as int? ?? 0,
       availableSizes: (json['availableSizes'] as List<dynamic>? ?? const [])
           .map((size) => double.tryParse(size.toString()) ?? 0.0)
@@ -197,6 +201,12 @@ class ProductItem {
           json['status'] as String? ??
           'active',
     );
+  }
+
+  static String? _optionalNotes(Object? raw) {
+    final text = raw?.toString().trim() ?? '';
+    if (text.isEmpty) return null;
+    return text;
   }
 
   static Map<String, String> _localizedMapFromJson(Object? raw) {
@@ -218,6 +228,7 @@ class ProductItem {
     int? discountPercent,
     String? category,
     String? insert,
+    String? notes,
     int? iconIndex,
     List<double>? availableSizes,
     String? sizeText,
@@ -238,6 +249,7 @@ class ProductItem {
       discountPercent: discountPercent ?? this.discountPercent,
       category: category ?? this.category,
       insert: insert ?? this.insert,
+      notes: notes ?? this.notes,
       iconIndex: iconIndex ?? this.iconIndex,
       availableSizes: availableSizes ?? this.availableSizes,
       sizeText: sizeText ?? this.sizeText,

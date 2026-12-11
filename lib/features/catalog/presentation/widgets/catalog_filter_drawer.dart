@@ -17,6 +17,7 @@ class CatalogFilterDrawer extends StatelessWidget {
     required this.onApply,
     required this.onReset,
     this.resultCount = 0,
+    this.countReady = false,
   });
 
   final CatalogFilterState draftFilters;
@@ -24,6 +25,7 @@ class CatalogFilterDrawer extends StatelessWidget {
   final VoidCallback onApply;
   final VoidCallback onReset;
   final int resultCount;
+  final bool countReady;
 
   @override
   Widget build(BuildContext context) {
@@ -40,6 +42,28 @@ class CatalogFilterDrawer extends StatelessWidget {
               child: ListView(
                 padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
                 children: [
+                  Text(
+                    catalogUiTr(CatalogUiStringKeys.category, lang),
+                    style: AppTypography.caption(
+                      fontWeight: FontWeight.w600,
+                    ).copyWith(fontSize: 15, color: AppColors.textPrimary),
+                  ),
+                  const SizedBox(height: 8),
+                  _CategorySelector(
+                    selectedCategories: draftFilters.selectedCategories,
+                    onChanged: (categories) {
+                      onDraftChanged(
+                        draftFilters.copyWith(
+                          selectedCategories: categories,
+                          selectedSizes: catalogSizesKeptForCategories(
+                            draftFilters.selectedSizes,
+                            categories,
+                          ),
+                        ),
+                      );
+                    },
+                  ),
+                  const SizedBox(height: 8),
                   _FilterExpansionSection(
                     title: catalogUiTr(CatalogUiStringKeys.price, lang),
                     initiallyExpanded: true,
@@ -56,26 +80,35 @@ class CatalogFilterDrawer extends StatelessWidget {
                       },
                     ),
                   ),
-                  const SizedBox(height: 8),
-                  _FilterExpansionSection(
-                    title: catalogUiTr(CatalogUiStringKeys.size, lang),
-                    child: _SizeSelector(
-                      selectedSizes: draftFilters.selectedSizes,
-                      onToggle: (size) {
-                        final updated = Set<double>.from(
-                          draftFilters.selectedSizes,
-                        );
-                        if (updated.contains(size)) {
-                          updated.remove(size);
-                        } else {
-                          updated.add(size);
-                        }
-                        onDraftChanged(
-                          draftFilters.copyWith(selectedSizes: updated),
-                        );
-                      },
+                  if (catalogSizeGridKind(draftFilters.selectedCategories) !=
+                      CatalogSizeGridKind.hidden) ...[
+                    const SizedBox(height: 8),
+                    _FilterExpansionSection(
+                      title: catalogUiTr(CatalogUiStringKeys.size, lang),
+                      initiallyExpanded: true,
+                      child: _SizeSelector(
+                        categories: draftFilters.selectedCategories,
+                        selectedSizes: draftFilters.selectedSizes,
+                        onToggle: (size) {
+                          final updated = Set<double>.from(
+                            draftFilters.selectedSizes,
+                          );
+                          if (updated.any(
+                            (item) => catalogSizeMatches(item, size),
+                          )) {
+                            updated.removeWhere(
+                              (item) => catalogSizeMatches(item, size),
+                            );
+                          } else {
+                            updated.add(size);
+                          }
+                          onDraftChanged(
+                            draftFilters.copyWith(selectedSizes: updated),
+                          );
+                        },
+                      ),
                     ),
-                  ),
+                  ],
                   const SizedBox(height: 8),
                   _FilterExpansionSection(
                     title: catalogUiTr(CatalogUiStringKeys.metal, lang),
@@ -121,6 +154,7 @@ class CatalogFilterDrawer extends StatelessWidget {
             ),
             _ApplyButtonBar(
               resultCount: resultCount,
+              countReady: countReady,
               onApply: onApply,
             ),
           ],
@@ -195,63 +229,188 @@ class _FilterExpansionSection extends StatelessWidget {
         ),
         iconColor: AppColors.textPrimary,
         collapsedIconColor: AppColors.textSecondary,
+        clipBehavior: Clip.none,
         children: [child],
       ),
     );
   }
 }
 
+class _CategorySelector extends StatelessWidget {
+  const _CategorySelector({
+    required this.selectedCategories,
+    required this.onChanged,
+  });
+
+  final Set<String> selectedCategories;
+  final ValueChanged<Set<String>> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final lang = context.langCode;
+    final allSelected = selectedCategories.isEmpty;
+    return Wrap(
+      spacing: 8,
+      runSpacing: 8,
+      children: [
+        _FilterOptionChip(
+          label: catalogUiTr(CatalogUiStringKeys.storeAll, lang),
+          isSelected: allSelected,
+          onTap: () => onChanged({}),
+        ),
+        for (final category in CatalogCategories.items)
+          _FilterOptionChip(
+            label: LocalizedText.attribute(category, languageCode: lang),
+            isSelected: selectedCategories.contains(category),
+            onTap: () {
+              final next = Set<String>.from(selectedCategories);
+              if (next.contains(category)) {
+                next.remove(category);
+              } else {
+                next.add(category);
+              }
+              onChanged(next);
+            },
+          ),
+      ],
+    );
+  }
+}
+
 class _SizeSelector extends StatelessWidget {
   const _SizeSelector({
+    required this.categories,
     required this.selectedSizes,
     required this.onToggle,
   });
 
+  final Set<String> categories;
   final Set<double> selectedSizes;
   final ValueChanged<double> onToggle;
 
   @override
   Widget build(BuildContext context) {
-    return SizedBox(
-      height: 48,
-      child: ListView.separated(
-        scrollDirection: Axis.horizontal,
-        itemCount: CatalogRingSizes.items.length,
-        separatorBuilder: (context, _) => const SizedBox(width: 8),
-        itemBuilder: (context, index) {
-          final size = CatalogRingSizes.items[index];
-          final isSelected = selectedSizes.contains(size);
-          final label = size % 1 == 0 ? size.toInt().toString() : '$size';
-
-          return Material(
-            color: isSelected ? AppColors.primary : AppColors.cardBackground,
-            borderRadius: BorderRadius.circular(8),
-            child: InkWell(
-              onTap: () => onToggle(size),
-              borderRadius: BorderRadius.circular(8),
-              child: Container(
-                width: 48,
-                height: 48,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(8),
-                  border: Border.all(
-                    color: isSelected ? AppColors.primary : AppColors.border,
-                  ),
-                ),
-                child: Text(
-                  label,
-                  style: AppTypography.caption(
-                    color: isSelected
-                        ? AppColors.textOnPrimary
-                        : AppColors.textPrimary,
-                    fontWeight: FontWeight.w600,
-                  ).copyWith(fontSize: 13),
-                ),
-              ),
+    final lang = context.langCode;
+    final kind = catalogSizeGridKind(categories);
+    if (kind == CatalogSizeGridKind.both) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          _SizeGroup(
+            label:
+                '${LocalizedText.attribute(CatalogCategories.rings, languageCode: lang)} / ${LocalizedText.attribute(CatalogCategories.bracelets, languageCode: lang)}',
+            sizes: CatalogRingSizes.items,
+            selectedSizes: selectedSizes,
+            onToggle: onToggle,
+          ),
+          const SizedBox(height: 12),
+          _SizeGroup(
+            label: LocalizedText.attribute(
+              CatalogCategories.chains,
+              languageCode: lang,
             ),
-          );
-        },
+            sizes: CatalogChainSizes.items,
+            selectedSizes: selectedSizes,
+            onToggle: onToggle,
+          ),
+        ],
+      );
+    }
+    final sizes = catalogSizesForKind(kind);
+    return _SizeGroup(
+      label: null,
+      sizes: sizes,
+      selectedSizes: selectedSizes,
+      onToggle: onToggle,
+    );
+  }
+}
+
+class _SizeGroup extends StatelessWidget {
+  const _SizeGroup({
+    required this.label,
+    required this.sizes,
+    required this.selectedSizes,
+    required this.onToggle,
+  });
+
+  final String? label;
+  final List<double> sizes;
+  final Set<double> selectedSizes;
+  final ValueChanged<double> onToggle;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        if (label != null) ...[
+          Text(
+            label!,
+            style: AppTypography.caption(color: AppColors.textSecondary)
+                .copyWith(fontSize: 12),
+          ),
+          const SizedBox(height: 8),
+        ],
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            for (final size in sizes)
+              _SizeChip(
+                size: size,
+                isSelected: selectedSizes.any(
+                  (item) => catalogSizeMatches(item, size),
+                ),
+                onTap: () => onToggle(size),
+              ),
+          ],
+        ),
+      ],
+    );
+  }
+}
+
+class _SizeChip extends StatelessWidget {
+  const _SizeChip({
+    required this.size,
+    required this.isSelected,
+    required this.onTap,
+  });
+
+  final double size;
+  final bool isSelected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final label = size % 1 == 0 ? size.toInt().toString() : '$size';
+    return Material(
+      color: isSelected ? AppColors.primary : AppColors.cardBackground,
+      borderRadius: BorderRadius.circular(8),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(8),
+        child: Container(
+          width: 48,
+          height: 48,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(8),
+            border: Border.all(
+              color: isSelected ? AppColors.primary : AppColors.border,
+            ),
+          ),
+          child: Text(
+            label,
+            style: AppTypography.caption(
+              color: isSelected
+                  ? AppColors.textOnPrimary
+                  : AppColors.textPrimary,
+              fontWeight: FontWeight.w600,
+            ).copyWith(fontSize: 13),
+          ),
+        ),
       ),
     );
   }
@@ -403,51 +562,52 @@ class _PriceRangeFieldsState extends State<_PriceRangeFields> {
     widget.onChanged(minKrw, maxKrw);
   }
 
+  InputDecoration _priceDecoration(String label, {String? hint}) {
+    return InputDecoration(
+      labelText: label,
+      hintText: hint,
+      floatingLabelBehavior: FloatingLabelBehavior.always,
+      isDense: false,
+      contentPadding: const EdgeInsets.fromLTRB(12, 22, 12, 16),
+      border: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(10),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
-    return Row(
-      children: [
-        Expanded(
-          child: TextField(
-            controller: _minController,
-            keyboardType: TextInputType.number,
-            onChanged: (_) => _emit(),
-            decoration: InputDecoration(
-              labelText: catalogUiTr(
-                CatalogUiStringKeys.priceFrom,
-                context.langCode,
+    final lang = context.langCode;
+    return Padding(
+      padding: const EdgeInsets.only(top: 14),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Expanded(
+            child: TextField(
+              controller: _minController,
+              keyboardType: TextInputType.number,
+              onChanged: (_) => _emit(),
+              decoration: _priceDecoration(
+                catalogUiTr(CatalogUiStringKeys.priceFrom, lang),
+                hint: '0',
               ),
-              hintText: '0',
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(10),
-              ),
-              isDense: true,
             ),
           ),
-        ),
-        const SizedBox(width: 12),
-        Expanded(
-          child: TextField(
-            controller: _maxController,
-            keyboardType: TextInputType.number,
-            onChanged: (_) => _emit(),
-            decoration: InputDecoration(
-              labelText: catalogUiTr(
-                CatalogUiStringKeys.priceTo,
-                context.langCode,
+          const SizedBox(width: 12),
+          Expanded(
+            child: TextField(
+              controller: _maxController,
+              keyboardType: TextInputType.number,
+              onChanged: (_) => _emit(),
+              decoration: _priceDecoration(
+                catalogUiTr(CatalogUiStringKeys.priceTo, lang),
+                hint: catalogUiTr(CatalogUiStringKeys.anyPrice, lang),
               ),
-              hintText: catalogUiTr(
-                CatalogUiStringKeys.anyPrice,
-                context.langCode,
-              ),
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(10),
-              ),
-              isDense: true,
             ),
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 }
@@ -455,10 +615,12 @@ class _PriceRangeFieldsState extends State<_PriceRangeFields> {
 class _ApplyButtonBar extends StatelessWidget {
   const _ApplyButtonBar({
     required this.resultCount,
+    required this.countReady,
     required this.onApply,
   });
 
   final int resultCount;
+  final bool countReady;
   final VoidCallback onApply;
 
   @override
@@ -487,7 +649,7 @@ class _ApplyButtonBar extends StatelessWidget {
             ).copyWith(fontSize: 15),
           ),
           child: Text(
-            resultCount > 0
+            countReady
                 ? catalogUiTrFormat(
                     CatalogUiStringKeys.showResultsCount,
                     context.langCode,

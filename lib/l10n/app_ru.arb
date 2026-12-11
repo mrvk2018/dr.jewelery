@@ -52,6 +52,6 @@
   "exitAppDialogMessage": "Вы действительно хотите выйти?",
   "exitAppConfirm": "Да",
   "exitAppCancel": "Нет",
-  "cartBonusLimitHint": "Бонусами можно оплатить до 15% от стоимости товаров заказа",
+  "cartBonusLimitHint": "Бонусами можно оплатить до 10% от стоимости товаров заказа",
   "cartBonusDiscountLabel": "Скидка за бонусы"
 }

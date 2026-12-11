@@ -233,6 +233,7 @@ class CartLoyaltySection extends StatelessWidget {
     required this.bonusDeduction,
     required this.onPromoChanged,
     required this.onUseBonusesChanged,
+    this.promoStatusText,
   });
 
   final TextEditingController promoController;
@@ -241,6 +242,7 @@ class CartLoyaltySection extends StatelessWidget {
   final int bonusDeduction;
   final ValueChanged<String> onPromoChanged;
   final ValueChanged<bool> onUseBonusesChanged;
+  final String? promoStatusText;
 
   @override
   Widget build(BuildContext context) {
@@ -285,6 +287,15 @@ class CartLoyaltySection extends StatelessWidget {
               ),
             ),
           ),
+          if (promoStatusText != null && promoStatusText!.trim().isNotEmpty) ...[
+            const SizedBox(height: 8),
+            Text(
+              promoStatusText!,
+              style: AppTypography.caption(
+                color: AppColors.textSecondary,
+              ).copyWith(fontSize: 13, height: 1.35),
+            ),
+          ],
           const SizedBox(height: 12),
           Text(
             context.l10n.cartBonusLimitHint,
@@ -353,6 +364,8 @@ class CartSummarySection extends StatelessWidget {
     required this.promoDiscount,
     required this.bonusDeduction,
     required this.total,
+    this.sellerDiscount = 0,
+    this.cashbackKrw = 0,
   });
 
   final int subtotal;
@@ -360,6 +373,8 @@ class CartSummarySection extends StatelessWidget {
   final int promoDiscount;
   final int bonusDeduction;
   final int total;
+  final int sellerDiscount;
+  final int cashbackKrw;
 
   @override
   Widget build(BuildContext context) {
@@ -391,6 +406,14 @@ class CartSummarySection extends StatelessWidget {
               valueColor: AppColors.accent,
             ),
           ],
+          if (sellerDiscount > 0) ...[
+            const SizedBox(height: 8),
+            _SummaryRow(
+              label: cartTr(CartStringKeys.promoCode, lang),
+              amount: -sellerDiscount,
+              valueColor: AppColors.accent,
+            ),
+          ],
           if (bonusDeduction > 0) ...[
             const SizedBox(height: 8),
             _SummaryRow(
@@ -408,6 +431,13 @@ class CartSummarySection extends StatelessWidget {
             amount: total,
             isTotal: true,
           ),
+          const SizedBox(height: 8),
+          _SummaryRow(
+            label: cartTr(CartStringKeys.cashbackEarn, lang),
+            amount: cashbackKrw,
+            valueColor: AppColors.accent,
+            showPlus: true,
+          ),
         ],
       ),
     );
@@ -420,12 +450,14 @@ class _SummaryRow extends StatelessWidget {
     required this.amount,
     this.valueColor,
     this.isTotal = false,
+    this.showPlus = false,
   });
 
   final String label;
   final int amount;
   final Color? valueColor;
   final bool isTotal;
+  final bool showPlus;
 
   @override
   Widget build(BuildContext context) {
@@ -446,6 +478,7 @@ class _SummaryRow extends StatelessWidget {
         ),
         KrwText(
           amount: amount,
+          showPlusSign: showPlus,
           style: valueStyle,
           digitStyle: valueStyle,
         ),

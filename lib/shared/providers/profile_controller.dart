@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 
 import '../../core/admin/admin_staff_session_store.dart';
 import '../../core/services/database_service.dart';
+import '../../core/services/referral_link_service.dart';
 import '../../features/profile/domain/models/order_item.dart';
 import '../../features/profile/domain/models/user_profile.dart';
 
@@ -99,6 +100,9 @@ class ProfileController extends ChangeNotifier {
     try {
       user = await _database.linkOAuthProvider(provider);
       isAuthenticated = true;
+      await ReferralLinkService.applyPendingIfEligible();
+      final refreshed = await _database.refreshCustomerProfileFromCloud();
+      if (refreshed != null) user = refreshed;
       await _syncAnonymousFlag();
       notifyListeners();
       await _persistSession();

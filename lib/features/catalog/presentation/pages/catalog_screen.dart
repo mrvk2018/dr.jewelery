@@ -84,8 +84,22 @@ class _CatalogScreenState extends State<CatalogScreen> {
 
   void _openFilters() {
     final catalog = CatalogScope.of(context);
-    setState(() => _draftFilters = catalog.appliedDrawerFilters);
+    final draft = _sizesForDrawer(catalog.appliedDrawerFilters);
+    setState(() => _draftFilters = draft);
+    catalog.scheduleDrawerMatchCount(draft);
     _scaffoldKey.currentState?.openEndDrawer();
+  }
+
+  CatalogFilterState _sizesForDrawer(CatalogFilterState draft) {
+    final kept = catalogSizesKeptForCategories(
+      draft.selectedSizes,
+      draft.selectedCategories,
+    );
+    if (kept.length == draft.selectedSizes.length &&
+        kept.containsAll(draft.selectedSizes)) {
+      return draft;
+    }
+    return draft.copyWith(selectedSizes: kept);
   }
 
   void _applyFilters() {
@@ -94,8 +108,11 @@ class _CatalogScreenState extends State<CatalogScreen> {
   }
 
   void _resetFilters() {
-    setState(() => _draftFilters = const CatalogFilterState());
-    CatalogScope.of(context).resetDrawerFilters();
+    const draft = CatalogFilterState();
+    setState(() => _draftFilters = draft);
+    final catalog = CatalogScope.of(context);
+    catalog.resetDrawerFilters();
+    catalog.scheduleDrawerMatchCount(draft);
   }
 
   void _applyDesktopFilters() {
@@ -284,9 +301,12 @@ class _CatalogScreenState extends State<CatalogScreen> {
           backgroundColor: AppColors.background,
           endDrawer: CatalogFilterDrawer(
             draftFilters: _draftFilters,
-            resultCount: products.length,
+            resultCount: catalog.drawerMatchCount,
+            countReady: catalog.drawerMatchCountReady,
             onDraftChanged: (filters) {
-              setState(() => _draftFilters = filters);
+              final draft = _sizesForDrawer(filters);
+              setState(() => _draftFilters = draft);
+              catalog.scheduleDrawerMatchCount(draft);
             },
             onApply: _applyFilters,
             onReset: _resetFilters,

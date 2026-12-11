@@ -149,7 +149,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get cartBonusLimitHint =>
-      'Bonuses can cover up to 15% of the product total';
+      'Bonuses can cover up to 10% of the product total';
 
   @override
   String get cartBonusDiscountLabel => 'Bonus discount';

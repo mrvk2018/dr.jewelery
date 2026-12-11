@@ -18,17 +18,62 @@ abstract final class CatalogCategories {
   ];
 }
 
-/// Доступные размеры колец для фильтра.
+/// Кольца и браслеты: 15.0 … 23.0 с шагом 0.5.
 abstract final class CatalogRingSizes {
-  static const List<double> items = [
-    15,
-    15.5,
-    16,
-    16.5,
-    17,
-    17.5,
-    18,
+  static final List<double> items = [
+    for (var tenths = 150; tenths <= 230; tenths += 5) tenths / 10,
   ];
+}
+
+/// Цепи: 40 … 60 с шагом 5.
+abstract final class CatalogChainSizes {
+  static const List<double> items = [40, 45, 50, 55, 60];
+}
+
+enum CatalogSizeGridKind { hidden, ringsAndBracelets, chains, both }
+
+/// Сетка размеров в шторке фильтров под выбранные категории.
+/// Пустой набор категорий — «Все».
+CatalogSizeGridKind catalogSizeGridKind(Set<String> categories) {
+  final ringsOrBracelets = categories.contains(CatalogCategories.rings) ||
+      categories.contains(CatalogCategories.bracelets);
+  final chains = categories.contains(CatalogCategories.chains);
+  if (categories.isEmpty || (ringsOrBracelets && chains)) {
+    return CatalogSizeGridKind.both;
+  }
+  if (ringsOrBracelets) return CatalogSizeGridKind.ringsAndBracelets;
+  if (chains) return CatalogSizeGridKind.chains;
+  return CatalogSizeGridKind.hidden;
+}
+
+List<double> catalogSizesForKind(CatalogSizeGridKind kind) {
+  return switch (kind) {
+    CatalogSizeGridKind.hidden => const [],
+    CatalogSizeGridKind.ringsAndBracelets => CatalogRingSizes.items,
+    CatalogSizeGridKind.chains => CatalogChainSizes.items,
+    CatalogSizeGridKind.both => [
+        ...CatalogRingSizes.items,
+        ...CatalogChainSizes.items,
+      ],
+  };
+}
+
+bool catalogSizeMatches(double candidate, double gridValue) =>
+    (candidate - gridValue).abs() < 0.001;
+
+Set<double> catalogSizesKeptForCategories(
+  Set<double> selected,
+  Set<String> categories,
+) {
+  final grid = catalogSizesForKind(catalogSizeGridKind(categories));
+  if (grid.isEmpty) return {};
+  final kept = <double>{};
+  for (final size in selected) {
+    for (final item in grid) {
+      if (catalogSizeMatches(size, item)) kept.add(item);
+    }
+  }
+  return kept;
 }
 
 /// Варианты металла для фильтра (фасеты витрины).

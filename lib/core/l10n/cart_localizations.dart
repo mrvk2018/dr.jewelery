@@ -20,6 +20,12 @@ abstract final class CartStringKeys {
   static const bonusesSpent = 'cart_bonuses_spent';
   static const totalToPay = 'cart_total_to_pay';
   static const proceedCheckout = 'cart_proceed_checkout';
+  static const promoNotFound = 'cart_promo_not_found';
+  static const promoLookupFailed = 'cart_promo_lookup_failed';
+  static const promoBuiltinApplied = 'cart_promo_builtin_applied';
+  static const promoSellerApplied = 'cart_promo_seller_applied';
+  static const promoAlreadyLinked = 'cart_promo_already_linked';
+  static const cashbackEarn = 'cart_cashback_earn';
 }
 
 const _cartStrings = <String, Map<String, String>>{
@@ -141,6 +147,48 @@ const _cartStrings = <String, Map<String, String>>{
     'ko': '결제하기',
     'en': 'Proceed to checkout',
     'uz': 'To\'lovga o\'tish',
+  },
+  CartStringKeys.promoNotFound: {
+    'ru': 'Промокод не найден',
+    'kk': 'Промокод табылмады',
+    'ko': '프로모 코드를 찾을 수 없습니다',
+    'en': 'Promo code not found',
+    'uz': 'Promokod topilmadi',
+  },
+  CartStringKeys.promoLookupFailed: {
+    'ru': 'Не удалось проверить промокод',
+    'kk': 'Промокодты тексеру мүмкін болмады',
+    'ko': '프로모 코드를 확인하지 못했습니다',
+    'en': 'Could not verify the promo code',
+    'uz': 'Promokodni tekshirib bo\'lmadi',
+  },
+  CartStringKeys.promoBuiltinApplied: {
+    'ru': 'Скидка 5% применена',
+    'kk': '5% жеңілдік қолданылды',
+    'ko': '5% 할인이 적용되었습니다',
+    'en': '5% discount applied',
+    'uz': '5% chegirma qo\'llanildi',
+  },
+  CartStringKeys.promoSellerApplied: {
+    'ru': '{name} ({code}): золото {gold}%, серебро {silver}%',
+    'kk': '{name} ({code}): алтын {gold}%, күміс {silver}%',
+    'ko': '{name} ({code}): 금 {gold}%, 은 {silver}%',
+    'en': '{name} ({code}): gold {gold}%, silver {silver}%',
+    'uz': '{name} ({code}): oltin {gold}%, kumush {silver}%',
+  },
+  CartStringKeys.promoAlreadyLinked: {
+    'ru': 'Аккаунт уже привязан к другому продавцу',
+    'kk': 'Аккаунт басқа сатушыға байланған',
+    'ko': '계정이 다른 판매자에 연결되어 있습니다',
+    'en': 'This account is already linked to another seller',
+    'uz': 'Hisob boshqa sotuvchiga bog\'langan',
+  },
+  CartStringKeys.cashbackEarn: {
+    'ru': 'Начислим бонусов за заказ',
+    'kk': 'Тапсырыс үшін бонус',
+    'ko': '주문 보너스 적립',
+    'en': 'Bonus earned on this order',
+    'uz': 'Buyurtma uchun bonus',
   },
 };
 

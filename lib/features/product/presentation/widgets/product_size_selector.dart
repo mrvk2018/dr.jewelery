@@ -5,16 +5,34 @@ import '../../../../core/l10n/localized_text.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_typography.dart';
 import '../../../../shared/models/product_item.dart';
+import '../../../catalog/domain/models/catalog_constants.dart';
 
-/// Размеры по умолчанию для экрана детальной карточки.
-const defaultDetailRingSizes = <double>[16, 16.5, 17, 17.5];
+bool _categoryLooksLikeRing(String category) {
+  final value = category.toLowerCase();
+  return value == 'кольца' || value == 'кольцо' || value.contains('кольц');
+}
+
+bool _categoryLooksLikeBracelet(String category) {
+  return category.toLowerCase().contains('браслет');
+}
+
+bool _categoryLooksLikeChain(String category) {
+  final value = category.toLowerCase();
+  return value == 'цепи' || value == 'цепь' || value.contains('цеп');
+}
 
 List<double> resolveProductSizes(ProductItem product) {
-  if (product.category != 'Кольца' && product.category != 'Кольцо') {
-    return const [];
+  final ring = _categoryLooksLikeRing(product.category);
+  final bracelet = _categoryLooksLikeBracelet(product.category);
+  final chain = _categoryLooksLikeChain(product.category);
+  if (!ring && !bracelet && !chain) return const [];
+  if (product.availableSizes.isNotEmpty) {
+    return List<double>.from(product.availableSizes)..sort();
   }
-  if (product.availableSizes.isEmpty) return defaultDetailRingSizes;
-  return List<double>.from(product.availableSizes)..sort();
+  if (chain && !ring && !bracelet) {
+    return List<double>.from(CatalogChainSizes.items);
+  }
+  return List<double>.from(CatalogRingSizes.items);
 }
 
 /// Размер по умолчанию для корзины/чекаута (один складской размер или первый из списка).

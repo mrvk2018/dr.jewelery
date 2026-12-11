@@ -52,6 +52,6 @@
   "exitAppDialogMessage": "Haqiqatan ham chiqmoqchimisiz?",
   "exitAppConfirm": "Ha",
   "exitAppCancel": "Yo'q",
-  "cartBonusLimitHint": "Bonuslar bilan buyurtma summasining 15% gacha to‘lash mumkin",
+  "cartBonusLimitHint": "Bonuslar bilan buyurtma summasining 10% gacha to‘lash mumkin",
   "cartBonusDiscountLabel": "Bonus chegirmasi"
 }

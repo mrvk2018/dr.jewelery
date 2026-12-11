@@ -31,6 +31,7 @@ import '../../shared/models/app_marketing_settings.dart';
 import '../../shared/models/seller_item.dart';
 import '../../shared/models/seller_login_option.dart';
 import '../../shared/models/seller_referral_apply_result.dart';
+import '../../shared/models/user_referral_apply_result.dart';
 import '../../utils/jewelry_qr_parser.dart';
 import 'device_secrets_store.dart';
 
@@ -64,6 +65,8 @@ abstract final class SkladAvailabilityRpc {
 abstract final class ProfileBonusRpc {
   static const applySellerReferralPromo = 'apply_seller_referral_promo';
   static const promoCodeParam = 'p_promo_code';
+  static const applyUserReferralCode = 'apply_user_referral_code';
+  static const userReferralCodeParam = 'p_code';
 }
 
 /// SECURITY DEFINER RPC для админ-панели (обход RLS при anonymous JWT на клиенте).
@@ -412,6 +415,25 @@ abstract class DatabaseService {
     double? maxWeightGrams,
   });
 
+  /// COUNT активных товаров в наличии по тем же фильтрам, что и витрина.
+  Future<int> countActiveCatalogProducts({
+    String? searchQuery,
+    String? skuIlikeQuery,
+    List<String>? categories,
+    List<String>? metals,
+    List<String>? sizes,
+    List<String>? inserts,
+    List<String>? finenessTokens,
+    int? minDiscountPercent,
+    List<String> categoryIlikePatterns = const [],
+    List<String> metalIlikePatterns = const [],
+    List<String> insertIlikePatterns = const [],
+    int? minSalePriceKrw,
+    int? maxSalePriceKrw,
+    double? minWeightGrams,
+    double? maxWeightGrams,
+  });
+
   /// Постраничный список для админки (все статусы, без витринного RLS-фильтра active).
   Future<List<ProductItem>> getProductsAdminPagedQuery({
     required int offset,
@@ -567,8 +589,20 @@ abstract class DatabaseService {
   /// Серверная привязка промокода продавца (anti-abuse RPC).
   Future<SellerReferralApplyResult> applySellerReferralPromo(String promoCode);
 
+  /// Код друга DJ-XXXXXXXX: +10 000 ₩ приглашённому до первой покупки.
+  Future<UserReferralApplyResult> applyUserReferralCode(String code);
+
+  /// Активный продавец по промокоду. Без сессии RPC привязки недоступен.
+  Future<SellerItem?> findActiveSellerByPromoCode(String promoCode);
+
   /// Глобальные настройки welcome-акции (`app_settings`).
   Future<AppMarketingSettings> getAppMarketingSettings();
+
+  /// Флаг новогодней темы витрины (`app_settings.new_year_theme_enabled`).
+  Future<bool> fetchNewYearThemeEnabled();
+
+  /// Сохранение флага новогодней темы (RPC `set_new_year_theme_enabled`).
+  Future<bool> setNewYearThemeEnabled(bool enabled);
 
   /// Полная выборка `products` для админ-рабочего стола (обход лимита PostgREST 1000).
   Future<List<Map<String, dynamic>>> fetchAllProductRowsForAdminCatalog();
@@ -1107,6 +1141,7 @@ class CloudDatabaseService implements DatabaseService {
       'discountPercent': (row['discount_percent'] as num?)?.toInt() ?? 0,
       'category': (row['category'] as String?)?.trim() ?? '',
       'insert': (row['insert'] as String?)?.trim() ?? '',
+      'notes': (row['notes'] as String?)?.trim(),
       'iconIndex': (row['icon_index'] as num?)?.toInt() ?? 0,
       'availableSizes': _parseAvailableSizesField(row['available_sizes']),
       'sizeText': (row['size_text'] as String?)?.trim(),
@@ -1154,8 +1189,16 @@ class CloudDatabaseService implements DatabaseService {
     return products;
   }
 
-  PostgrestFilterBuilder<PostgrestList> _applyAdvancedCatalogFilters(
-    PostgrestFilterBuilder<PostgrestList> query, {
+  String _catalogSizeToken(double size) {
+    final tenths = (size * 10).round() / 10;
+    if ((tenths - tenths.round()).abs() < 0.001) {
+      return tenths.round().toString();
+    }
+    return tenths.toStringAsFixed(1);
+  }
+
+  PostgrestFilterBuilder<T> _applyAdvancedCatalogFilters<T>(
+    PostgrestFilterBuilder<T> query, {
     String? searchQuery,
     String? skuIlikeQuery,
     List<String>? categories,
@@ -1266,7 +1309,9 @@ class CloudDatabaseService implements DatabaseService {
         filtered = filtered.contains('available_sizes', [numericSizes.first]);
       } else if (numericSizes.isNotEmpty) {
         final orParts = numericSizes
-            .map((n) => 'available_sizes.cs.[$n]')
+            .map(
+              (n) => 'available_sizes.cs."[${_catalogSizeToken(n)}]"',
+            )
             .join(',');
         filtered = filtered.or(orParts);
       }
@@ -1379,6 +1424,52 @@ class CloudDatabaseService implements DatabaseService {
       debugPrint('CloudDatabaseService.getProductsAdvancedQuery failed: $error');
       debugPrint('$stackTrace');
       return [];
+    }
+  }
+
+  @override
+  Future<int> countActiveCatalogProducts({
+    String? searchQuery,
+    String? skuIlikeQuery,
+    List<String>? categories,
+    List<String>? metals,
+    List<String>? sizes,
+    List<String>? inserts,
+    List<String>? finenessTokens,
+    int? minDiscountPercent,
+    List<String> categoryIlikePatterns = const [],
+    List<String> metalIlikePatterns = const [],
+    List<String> insertIlikePatterns = const [],
+    int? minSalePriceKrw,
+    int? maxSalePriceKrw,
+    double? minWeightGrams,
+    double? maxWeightGrams,
+  }) async {
+    try {
+      var query = _supabaseClient.from('products').count();
+      query = _applyAdvancedCatalogFilters(
+        query,
+        searchQuery: searchQuery,
+        skuIlikeQuery: skuIlikeQuery,
+        categories: categories,
+        metals: metals,
+        sizes: sizes,
+        inserts: inserts,
+        finenessTokens: finenessTokens,
+        minDiscountPercent: minDiscountPercent,
+        categoryIlikePatterns: categoryIlikePatterns,
+        metalIlikePatterns: metalIlikePatterns,
+        insertIlikePatterns: insertIlikePatterns,
+        minSalePriceKrw: minSalePriceKrw,
+        maxSalePriceKrw: maxSalePriceKrw,
+        minWeightGrams: minWeightGrams,
+        maxWeightGrams: maxWeightGrams,
+      );
+      return await query;
+    } catch (error, stackTrace) {
+      debugPrint('CloudDatabaseService.countActiveCatalogProducts failed: $error');
+      debugPrint('$stackTrace');
+      return 0;
     }
   }
 
@@ -2057,6 +2148,8 @@ class CloudDatabaseService implements DatabaseService {
   UserProfile _userProfileFromAuth(User authUser, Map<String, dynamic>? row) {
     final bonus = (row?['bonus_balance'] as num?)?.toInt() ?? 0;
     final referred = row?['referred_by_seller'] as String?;
+    final referredByUser = row?['referred_by_user_id']?.toString();
+    final storedReferral = (row?['referral_code'] as String?)?.trim();
     final metadata = authUser.userMetadata;
     var resolvedName =
         _nonEmptyProfileName(metadata?['full_name'] as String?) ??
@@ -2082,15 +2175,22 @@ class CloudDatabaseService implements DatabaseService {
       email: authUser.email ?? '',
       bonusBalance: bonus,
       role: UserRole.customer,
-      loyaltyCardNumber: 'DJ-$shortId',
+      loyaltyCardNumber: (storedReferral != null && storedReferral.isNotEmpty)
+          ? storedReferral
+          : 'DJ-$shortId',
       referredBySeller: referred,
+      referredByUserId: (referredByUser == null || referredByUser.isEmpty)
+          ? null
+          : referredByUser,
     );
   }
 
   Future<Map<String, dynamic>?> _fetchProfileRow(String userId) async {
     final row = await _supabaseClient
         .from('profiles')
-        .select('bonus_balance, referred_by_seller, full_name')
+        .select(
+          'bonus_balance, referred_by_seller, referred_by_user_id, referral_code, full_name',
+        )
         .eq('id', userId)
         .maybeSingle();
     if (row == null) {
@@ -2099,7 +2199,9 @@ class CloudDatabaseService implements DatabaseService {
           .upsert({'id': userId}, onConflict: 'id');
       return _supabaseClient
           .from('profiles')
-          .select('bonus_balance, referred_by_seller, full_name')
+          .select(
+            'bonus_balance, referred_by_seller, referred_by_user_id, referral_code, full_name',
+          )
           .eq('id', userId)
           .maybeSingle();
     }
@@ -2380,6 +2482,52 @@ class CloudDatabaseService implements DatabaseService {
   }
 
   @override
+  Future<UserReferralApplyResult> applyUserReferralCode(String code) async {
+    try {
+      final result = await _supabaseClient.rpc(
+        ProfileBonusRpc.applyUserReferralCode,
+        params: {ProfileBonusRpc.userReferralCodeParam: code},
+      );
+      if (result is Map) {
+        return UserReferralApplyResult.fromJson(
+          Map<String, dynamic>.from(result),
+        );
+      }
+      return const UserReferralApplyResult(ok: false, errorCode: 'bad_response');
+    } catch (error, stackTrace) {
+      debugPrint('CloudDatabaseService.applyUserReferralCode failed: $error');
+      debugPrint('$stackTrace');
+      return const UserReferralApplyResult(ok: false, errorCode: 'network');
+    }
+  }
+
+  @override
+  Future<SellerItem?> findActiveSellerByPromoCode(String promoCode) async {
+    final code = SellerItem.normalizePromoCode(promoCode);
+    if (code.isEmpty) return null;
+    try {
+      final row = await _supabaseClient
+          .from('sellers')
+          .select(
+            'promo_code, name, is_active, buyer_bonus_krw, buyer_bonus_percent, '
+            'gold_commission_percent, silver_commission_percent, '
+            'app_gold_commission_percent, app_silver_commission_percent, '
+            'app_gold_buyer_discount_percent, app_silver_buyer_discount_percent, '
+            'created_at',
+          )
+          .eq('promo_code', code)
+          .eq('is_active', true)
+          .maybeSingle();
+      if (row == null) return null;
+      return _sellerRowToItem(Map<String, dynamic>.from(row));
+    } catch (error, stackTrace) {
+      debugPrint('CloudDatabaseService.findActiveSellerByPromoCode failed: $error');
+      debugPrint('$stackTrace');
+      rethrow;
+    }
+  }
+
+  @override
   Future<AppMarketingSettings> getAppMarketingSettings() async {
     try {
       final row = await _supabaseClient
@@ -2398,6 +2546,39 @@ class CloudDatabaseService implements DatabaseService {
       debugPrint('CloudDatabaseService.getAppMarketingSettings failed: $error');
       debugPrint('$stackTrace');
       return AppMarketingSettings.defaults;
+    }
+  }
+
+  @override
+  Future<bool> fetchNewYearThemeEnabled() async {
+    try {
+      final row = await _supabaseClient
+          .from('app_settings')
+          .select('new_year_theme_enabled')
+          .eq('id', 1)
+          .maybeSingle();
+      if (row == null) return false;
+      return row['new_year_theme_enabled'] as bool? ?? false;
+    } catch (error, stackTrace) {
+      debugPrint('CloudDatabaseService.fetchNewYearThemeEnabled failed: $error');
+      debugPrint('$stackTrace');
+      return false;
+    }
+  }
+
+  @override
+  Future<bool> setNewYearThemeEnabled(bool enabled) async {
+    try {
+      final result = await _supabaseClient.rpc(
+        'set_new_year_theme_enabled',
+        params: {'p_enabled': enabled},
+      );
+      if (result is bool) return result;
+      return enabled;
+    } catch (error, stackTrace) {
+      debugPrint('CloudDatabaseService.setNewYearThemeEnabled failed: $error');
+      debugPrint('$stackTrace');
+      rethrow;
     }
   }
 

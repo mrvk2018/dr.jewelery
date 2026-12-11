@@ -4,6 +4,8 @@ import 'package:flutter/services.dart';
 import '../../../../core/constants/nav_constants.dart';
 import '../../../../core/extensions/context_extensions.dart';
 import '../../../../core/theme/app_typography.dart';
+import '../../../../core/theme/seasonal_palette.dart';
+import '../../../../core/theme/seasonal_theme_controller.dart';
 import '../../../cart/presentation/pages/cart_screen.dart';
 import '../../../catalog/presentation/pages/catalog_screen.dart';
 import '../../../../shared/providers/catalog_scope.dart';
@@ -91,10 +93,18 @@ class _MainScreenState extends State<MainScreen> {
           index: _currentIndex,
           children: screens,
         ),
-        bottomNavigationBar: Container(
-          decoration: const BoxDecoration(
+        bottomNavigationBar: Builder(
+          builder: (context) {
+            final newYear = SeasonalThemeScope.isNewYear(context);
+            return Container(
+          decoration: BoxDecoration(
             border: Border(
-              top: BorderSide(color: Color(0xFF2A2A2A), width: 0.5),
+              top: BorderSide(
+                color: newYear
+                    ? SeasonalPalette.cardIceBorder
+                    : const Color(0xFF2A2A2A),
+                width: 0.5,
+              ),
             ),
           ),
           child: BottomNavigationBar(
@@ -117,6 +127,8 @@ class _MainScreenState extends State<MainScreen> {
                 ),
             ],
           ),
+        );
+          },
         ),
       ),
     );

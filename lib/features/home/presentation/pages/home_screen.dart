@@ -6,6 +6,9 @@ import '../../../../core/constants/app_constants.dart';
 import '../../../../core/extensions/context_extensions.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_typography.dart';
+import '../../../../core/theme/seasonal_palette.dart';
+import '../../../../core/theme/seasonal_theme_controller.dart';
+import '../widgets/new_year_home_decor.dart';
 import '../widgets/home_promo_banner.dart';
 import '../widgets/home_recommended_grid.dart';
 import '../widgets/home_stories_section.dart';
@@ -70,13 +73,34 @@ class _HomeScreenState extends State<HomeScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final newYear = SeasonalThemeScope.isNewYear(context);
+
     return Scaffold(
-      backgroundColor: AppColors.background,
-      body: SafeArea(
-        child: CustomScrollView(
+      backgroundColor:
+          newYear ? SeasonalPalette.storefrontGradientMid : AppColors.background,
+      body: Stack(
+        children: [
+          if (newYear)
+            const Positioned.fill(
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: SeasonalPalette.storefrontBackground,
+                ),
+              ),
+            ),
+          SafeArea(
+            child: CustomScrollView(
           controller: _scrollController,
           slivers: [
-            SliverToBoxAdapter(child: _HomeHeader()),
+            SliverToBoxAdapter(
+              child: Stack(
+                clipBehavior: Clip.none,
+                children: [
+                  if (newYear) const NewYearHomeSnowOverlay(),
+                  const _HomeHeader(),
+                ],
+              ),
+            ),
             const SliverToBoxAdapter(child: SizedBox(height: 16)),
             SliverToBoxAdapter(child: HomeStoriesSection()),
             const SliverToBoxAdapter(child: SizedBox(height: 20)),
@@ -92,15 +116,25 @@ class _HomeScreenState extends State<HomeScreen> {
             const SliverToBoxAdapter(child: MerchantLegalCompactFooter()),
             const SliverToBoxAdapter(child: SizedBox(height: 24)),
           ],
-        ),
+            ),
+          ),
+        ],
       ),
     );
   }
 }
 
 class _HomeHeader extends StatelessWidget {
+  const _HomeHeader();
+
   @override
   Widget build(BuildContext context) {
+    final newYear = SeasonalThemeScope.isNewYear(context);
+    final titleColor =
+        newYear ? SeasonalPalette.headingSapphire : AppColors.textPrimary;
+    final subtitleColor =
+        newYear ? SeasonalPalette.navBarInactive : AppColors.textSecondary;
+
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 8, 8, 0),
       child: Row(
@@ -111,13 +145,16 @@ class _HomeHeader extends StatelessWidget {
               children: [
                 Text(
                   AppConstants.appName.toUpperCase(),
-                  style: AppTypography.heading(fontSize: 22).copyWith(
+                  style: AppTypography.heading(
+                    fontSize: 22,
+                    color: titleColor,
+                  ).copyWith(
                     letterSpacing: 2,
                   ),
                 ),
                 Text(
                   context.l10n.appTagline,
-                  style: AppTypography.caption(color: AppColors.textSecondary)
+                  style: AppTypography.caption(color: subtitleColor)
                       .copyWith(fontSize: 12),
                 ),
               ],
@@ -126,12 +163,12 @@ class _HomeHeader extends StatelessWidget {
           IconButton(
             onPressed: () {},
             icon: const Icon(Icons.search_rounded),
-            color: AppColors.textPrimary,
+            color: titleColor,
           ),
           IconButton(
             onPressed: () {},
             icon: const Icon(Icons.notifications_none_rounded),
-            color: AppColors.textPrimary,
+            color: titleColor,
           ),
         ],
       ),

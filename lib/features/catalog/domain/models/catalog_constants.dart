@@ -6,7 +6,6 @@ abstract final class CatalogCategories {
   static const chains = 'Цепи';
   static const pendants = 'Подвески';
   static const bracelets = 'Браслеты';
-  static const watches = 'Часы';
 
   static const List<String> items = [
     rings,
@@ -14,8 +13,14 @@ abstract final class CatalogCategories {
     chains,
     pendants,
     bracelets,
-    watches,
   ];
+}
+
+/// Сортировка листинга каталога (по умолчанию — перемешивание золото/серебро).
+enum CatalogBrowseSort {
+  defaultMixed,
+  priceAsc,
+  priceDesc,
 }
 
 /// Кольца и браслеты: 15.0 … 23.0 с шагом 0.5.
@@ -140,9 +145,12 @@ class CatalogFilterState {
     this.selectedMetals = const {},
     this.selectedInserts = const {},
     this.selectedCategories = const {},
+    this.selectedRingSubtypes = const {},
+    this.selectedEarringSubtypes = const {},
     this.selectedMetalFamilies = const {},
     this.selectedFineness = const {},
     this.localSearchQuery = '',
+    this.browseSort = CatalogBrowseSort.defaultMixed,
     this.priceMinKrw = CatalogDesktopFilterBounds.priceMinKrw,
     this.priceMaxKrw = CatalogDesktopFilterBounds.priceMaxKrw,
     this.weightMinGrams = CatalogDesktopFilterBounds.weightMinGrams,
@@ -153,7 +161,10 @@ class CatalogFilterState {
   final Set<String> selectedMetals;
   final Set<String> selectedInserts;
   final Set<String> selectedCategories;
+  final Set<String> selectedRingSubtypes;
+  final Set<String> selectedEarringSubtypes;
   final Set<String> selectedMetalFamilies;
+  final CatalogBrowseSort browseSort;
   final Set<String> selectedFineness;
   final String localSearchQuery;
   final int priceMinKrw;
@@ -166,7 +177,10 @@ class CatalogFilterState {
     Set<String>? selectedMetals,
     Set<String>? selectedInserts,
     Set<String>? selectedCategories,
+    Set<String>? selectedRingSubtypes,
+    Set<String>? selectedEarringSubtypes,
     Set<String>? selectedMetalFamilies,
+    CatalogBrowseSort? browseSort,
     Set<String>? selectedFineness,
     String? localSearchQuery,
     int? priceMinKrw,
@@ -179,7 +193,12 @@ class CatalogFilterState {
       selectedMetals: selectedMetals ?? this.selectedMetals,
       selectedInserts: selectedInserts ?? this.selectedInserts,
       selectedCategories: selectedCategories ?? this.selectedCategories,
+      selectedRingSubtypes:
+          selectedRingSubtypes ?? this.selectedRingSubtypes,
+      selectedEarringSubtypes:
+          selectedEarringSubtypes ?? this.selectedEarringSubtypes,
       selectedMetalFamilies: selectedMetalFamilies ?? this.selectedMetalFamilies,
+      browseSort: browseSort ?? this.browseSort,
       selectedFineness: selectedFineness ?? this.selectedFineness,
       localSearchQuery: localSearchQuery ?? this.localSearchQuery,
       priceMinKrw: priceMinKrw ?? this.priceMinKrw,
@@ -194,7 +213,10 @@ class CatalogFilterState {
       selectedMetals.isNotEmpty ||
       selectedInserts.isNotEmpty ||
       selectedCategories.isNotEmpty ||
+      selectedRingSubtypes.isNotEmpty ||
+      selectedEarringSubtypes.isNotEmpty ||
       selectedMetalFamilies.isNotEmpty ||
+      browseSort != CatalogBrowseSort.defaultMixed ||
       selectedFineness.isNotEmpty ||
       localSearchQuery.trim().isNotEmpty ||
       priceMinKrw > CatalogDesktopFilterBounds.priceMinKrw ||
@@ -207,6 +229,8 @@ class CatalogFilterState {
         selectedMetals.length +
         selectedInserts.length +
         selectedCategories.length +
+        selectedRingSubtypes.length +
+        selectedEarringSubtypes.length +
         selectedMetalFamilies.length +
         selectedFineness.length;
     if (localSearchQuery.trim().isNotEmpty) n++;

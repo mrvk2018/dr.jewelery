@@ -8,6 +8,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../features/catalog/domain/models/catalog_constants.dart';
 import '../../features/catalog/domain/utils/catalog_server_filter_utils.dart';
+import '../../features/catalog/domain/utils/catalog_subtype_filter_utils.dart';
 import '../../features/admin/domain/admin_pos_archive_result.dart';
 import '../../features/admin/domain/draft_delete_result.dart';
 import '../../features/admin/domain/draft_store_location_result.dart';
@@ -406,6 +407,9 @@ abstract class DatabaseService {
     List<String>? finenessTokens,
     int? minDiscountPercent,
     bool orderIdDescending = false,
+    bool? orderSalePriceAscending,
+    Set<String> ringSubtypes = const {},
+    Set<String> earringSubtypes = const {},
     List<String> categoryIlikePatterns = const [],
     List<String> metalIlikePatterns = const [],
     List<String> insertIlikePatterns = const [],
@@ -425,6 +429,8 @@ abstract class DatabaseService {
     List<String>? inserts,
     List<String>? finenessTokens,
     int? minDiscountPercent,
+    Set<String> ringSubtypes = const {},
+    Set<String> earringSubtypes = const {},
     List<String> categoryIlikePatterns = const [],
     List<String> metalIlikePatterns = const [],
     List<String> insertIlikePatterns = const [],
@@ -1207,6 +1213,8 @@ class CloudDatabaseService implements DatabaseService {
     List<String>? inserts,
     List<String>? finenessTokens,
     int? minDiscountPercent,
+    Set<String> ringSubtypes = const {},
+    Set<String> earringSubtypes = const {},
     List<String> categoryIlikePatterns = const [],
     List<String> metalIlikePatterns = const [],
     List<String> insertIlikePatterns = const [],
@@ -1370,6 +1378,15 @@ class CloudDatabaseService implements DatabaseService {
       filtered = filtered.or(orParts.join(','));
     }
 
+    final ringSubtypeFilter = ringSubtypePassOrFilter(ringSubtypes);
+    if (ringSubtypeFilter != null) {
+      filtered = filtered.or(ringSubtypeFilter);
+    }
+    final earringSubtypeFilter = earringSubtypePassOrFilter(earringSubtypes);
+    if (earringSubtypeFilter != null) {
+      filtered = filtered.or(earringSubtypeFilter);
+    }
+
     return filtered;
   }
 
@@ -1386,6 +1403,9 @@ class CloudDatabaseService implements DatabaseService {
     List<String>? finenessTokens,
     int? minDiscountPercent,
     bool orderIdDescending = false,
+    bool? orderSalePriceAscending,
+    Set<String> ringSubtypes = const {},
+    Set<String> earringSubtypes = const {},
     List<String> categoryIlikePatterns = const [],
     List<String> metalIlikePatterns = const [],
     List<String> insertIlikePatterns = const [],
@@ -1408,6 +1428,8 @@ class CloudDatabaseService implements DatabaseService {
         inserts: inserts,
         finenessTokens: finenessTokens,
         minDiscountPercent: minDiscountPercent,
+        ringSubtypes: ringSubtypes,
+        earringSubtypes: earringSubtypes,
         categoryIlikePatterns: categoryIlikePatterns,
         metalIlikePatterns: metalIlikePatterns,
         insertIlikePatterns: insertIlikePatterns,
@@ -1416,9 +1438,15 @@ class CloudDatabaseService implements DatabaseService {
         minWeightGrams: minWeightGrams,
         maxWeightGrams: maxWeightGrams,
       );
-      final rows = await query
-          .order('id', ascending: !orderIdDescending)
-          .range(from, to);
+      final PostgrestTransformBuilder<PostgrestList> ordered;
+      if (orderSalePriceAscending == true) {
+        ordered = query.order('sale_price', ascending: true);
+      } else if (orderSalePriceAscending == false) {
+        ordered = query.order('sale_price', ascending: false);
+      } else {
+        ordered = query.order('id', ascending: !orderIdDescending);
+      }
+      final rows = await ordered.range(from, to);
       return _mapProductRows(rows);
     } catch (error, stackTrace) {
       debugPrint('CloudDatabaseService.getProductsAdvancedQuery failed: $error');
@@ -1437,6 +1465,8 @@ class CloudDatabaseService implements DatabaseService {
     List<String>? inserts,
     List<String>? finenessTokens,
     int? minDiscountPercent,
+    Set<String> ringSubtypes = const {},
+    Set<String> earringSubtypes = const {},
     List<String> categoryIlikePatterns = const [],
     List<String> metalIlikePatterns = const [],
     List<String> insertIlikePatterns = const [],
@@ -1457,6 +1487,8 @@ class CloudDatabaseService implements DatabaseService {
         inserts: inserts,
         finenessTokens: finenessTokens,
         minDiscountPercent: minDiscountPercent,
+        ringSubtypes: ringSubtypes,
+        earringSubtypes: earringSubtypes,
         categoryIlikePatterns: categoryIlikePatterns,
         metalIlikePatterns: metalIlikePatterns,
         insertIlikePatterns: insertIlikePatterns,

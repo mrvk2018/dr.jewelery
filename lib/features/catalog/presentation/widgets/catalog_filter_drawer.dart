@@ -7,6 +7,9 @@ import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_typography.dart';
 import '../../domain/models/catalog_constants.dart';
 import '../../domain/utils/catalog_metal_facet_utils.dart';
+import '../../domain/utils/catalog_subtype_filter_utils.dart';
+import 'catalog_sort_chips.dart';
+import 'catalog_subtype_filter_section.dart';
 
 /// Выдвижная панель фильтров каталога (EndDrawer).
 class CatalogFilterDrawer extends StatelessWidget {
@@ -53,15 +56,28 @@ class CatalogFilterDrawer extends StatelessWidget {
                     selectedCategories: draftFilters.selectedCategories,
                     onChanged: (categories) {
                       onDraftChanged(
-                        draftFilters.copyWith(
-                          selectedCategories: categories,
-                          selectedSizes: catalogSizesKeptForCategories(
-                            draftFilters.selectedSizes,
-                            categories,
+                        catalogFilterStateClearSubtypesForCategories(
+                          draftFilters.copyWith(
+                            selectedCategories: categories,
+                            selectedSizes: catalogSizesKeptForCategories(
+                              draftFilters.selectedSizes,
+                              categories,
+                            ),
                           ),
                         ),
                       );
                     },
+                  ),
+                  CatalogSubtypeFilterSections(
+                    draftFilters: draftFilters,
+                    onChanged: onDraftChanged,
+                  ),
+                  const SizedBox(height: 12),
+                  CatalogSortChips(
+                    browseSort: draftFilters.browseSort,
+                    onChanged: (sort) => onDraftChanged(
+                      draftFilters.copyWith(browseSort: sort),
+                    ),
                   ),
                   const SizedBox(height: 8),
                   _FilterExpansionSection(

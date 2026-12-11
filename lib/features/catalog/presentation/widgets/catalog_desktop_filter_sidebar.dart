@@ -8,6 +8,9 @@ import '../../../../core/theme/app_typography.dart';
 import '../../../../core/utils/won_format.dart';
 import '../../domain/models/catalog_constants.dart';
 import '../../domain/utils/catalog_metal_facet_utils.dart';
+import '../../domain/utils/catalog_subtype_filter_utils.dart';
+import 'catalog_sort_chips.dart';
+import 'catalog_subtype_filter_section.dart';
 
 /// Боковая панель фильтров каталога (desktop, ≥960px).
 class CatalogDesktopFilterSidebar extends StatefulWidget {
@@ -157,8 +160,24 @@ class _CatalogDesktopFilterSidebarState extends State<CatalogDesktopFilterSideba
                         } else {
                           updated.add(value);
                         }
-                        _emit(draftFilters.copyWith(selectedCategories: updated));
+                        _emit(
+                          catalogFilterStateClearSubtypesForCategories(
+                            draftFilters.copyWith(
+                              selectedCategories: updated,
+                            ),
+                          ),
+                        );
                       },
+                    ),
+                    CatalogSubtypeFilterSections(
+                      draftFilters: draftFilters,
+                      onChanged: (next) => _emit(next),
+                    ),
+                    const SizedBox(height: 16),
+                    CatalogSortChips(
+                      browseSort: draftFilters.browseSort,
+                      onChanged: (sort) =>
+                          _emit(draftFilters.copyWith(browseSort: sort)),
                     ),
                     const SizedBox(height: 20),
                     Text(

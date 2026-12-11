@@ -23,7 +23,6 @@ class CatalogCategoryChips extends StatelessWidget {
     CatalogCategories.chains: Icons.link_rounded,
     CatalogCategories.pendants: Icons.favorite_border_rounded,
     CatalogCategories.bracelets: Icons.watch_outlined,
-    CatalogCategories.watches: Icons.watch_rounded,
   };
 
   @override

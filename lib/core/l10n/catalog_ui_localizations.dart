@@ -48,6 +48,11 @@ abstract final class CatalogUiStringKeys {
   static const expand = 'cat_expand';
   static const collapse = 'cat_collapse';
   static const sort = 'cat_sort';
+  static const ringSubtypeSection = 'cat_ring_subtype_section';
+  static const earringSubtypeSection = 'cat_earring_subtype_section';
+  static const sortPriceAsc = 'cat_sort_price_asc';
+  static const sortPriceDesc = 'cat_sort_price_desc';
+  static const sortDefault = 'cat_sort_default';
   static const viewAllProducts = 'cat_view_all_products';
 }
 
@@ -359,6 +364,48 @@ const _catalogUiStrings = <String, Map<String, String>>{
     'ko': '접기',
     'en': 'Collapse',
     'uz': 'Yig\'ish',
+  },
+  CatalogUiStringKeys.sort: {
+    'ru': 'Сортировка',
+    'kk': 'Сұрыптау',
+    'ko': '정렬',
+    'en': 'Sort',
+    'uz': 'Saralash',
+  },
+  CatalogUiStringKeys.ringSubtypeSection: {
+    'ru': 'Вид кольца',
+    'kk': 'Сақина түрі',
+    'ko': '반지 유형',
+    'en': 'Ring style',
+    'uz': 'Uzuk turi',
+  },
+  CatalogUiStringKeys.earringSubtypeSection: {
+    'ru': 'Вид серёг',
+    'kk': 'Сырға түрі',
+    'ko': '귀걸이 유형',
+    'en': 'Earring style',
+    'uz': 'Sirg\'a turi',
+  },
+  CatalogUiStringKeys.sortDefault: {
+    'ru': 'По умолчанию',
+    'kk': 'Әдепкі',
+    'ko': '기본',
+    'en': 'Default',
+    'uz': 'Standart',
+  },
+  CatalogUiStringKeys.sortPriceAsc: {
+    'ru': 'Сначала дешевле',
+    'kk': 'Арзанырақ алдымен',
+    'ko': '낮은 가격순',
+    'en': 'Price: low to high',
+    'uz': 'Avval arzonroq',
+  },
+  CatalogUiStringKeys.sortPriceDesc: {
+    'ru': 'Сначала дороже',
+    'kk': 'Қымбатты алдымен',
+    'ko': '높은 가격순',
+    'en': 'Price: high to low',
+    'uz': 'Avval qimmatroq',
   },
   CatalogUiStringKeys.viewAllProducts: {
     'ru': 'Смотреть весь каталог',

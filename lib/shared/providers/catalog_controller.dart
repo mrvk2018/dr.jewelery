@@ -1,11 +1,14 @@
 import 'dart:async';
+import 'dart:math';
 
 import 'package:flutter/foundation.dart';
 
 import '../../core/services/database_service.dart';
 import '../../features/catalog/domain/models/catalog_constants.dart';
 import '../../features/catalog/domain/utils/catalog_metal_facet_utils.dart';
+import '../../features/catalog/domain/utils/catalog_metal_mix_utils.dart';
 import '../../features/catalog/domain/utils/catalog_server_filter_utils.dart';
+import '../../features/catalog/domain/utils/catalog_subtype_filter_utils.dart';
 import '../../features/home/domain/home_story_catalog_query.dart';
 import '../models/product_item.dart';
 
@@ -14,6 +17,7 @@ class CatalogController extends ChangeNotifier {
   CatalogController(this._database);
 
   static const int pageSize = 40;
+  static const int homeFeedPoolSize = 100;
   static const Duration searchDebounce = Duration(milliseconds: 350);
 
   final DatabaseService _database;
@@ -43,6 +47,7 @@ class CatalogController extends ChangeNotifier {
   bool drawerMatchCountReady = false;
 
   int _homeOffset = 0;
+  int _homeFetchGeneration = 0;
   bool _homeHasMore = true;
   bool _homeIsLoading = false;
   bool _homeIsLoadingMore = false;
@@ -98,14 +103,19 @@ class CatalogController extends ChangeNotifier {
       _clientBrowseFilters.weightMaxGrams <
           CatalogDesktopFilterBounds.weightMaxGrams;
 
+  CatalogBrowseSort get browseSort => _clientBrowseFilters.browseSort;
+
   int get browseFilterActiveCount {
     var n = _selectedCategories.length +
         _selectedMetals.length +
         _selectedInserts.length +
-        _selectedSizes.length;
+        _selectedSizes.length +
+        _clientBrowseFilters.selectedRingSubtypes.length +
+        _clientBrowseFilters.selectedEarringSubtypes.length;
     if (_searchQuery.isNotEmpty) n++;
     if (_priceFilterActive) n++;
     if (_weightFilterActive) n++;
+    if (browseSort != CatalogBrowseSort.defaultMixed) n++;
     return n;
   }
 
@@ -132,7 +142,23 @@ class CatalogController extends ChangeNotifier {
         weightMaxGrams: _clientBrowseFilters.weightMaxGrams,
         selectedMetalFamilies: Set<String>.from(_serverMetalFamilies),
         selectedFineness: Set<String>.from(_serverFineness),
+        selectedRingSubtypes:
+            Set<String>.from(_clientBrowseFilters.selectedRingSubtypes),
+        selectedEarringSubtypes:
+            Set<String>.from(_clientBrowseFilters.selectedEarringSubtypes),
+        browseSort: _clientBrowseFilters.browseSort,
       );
+
+  bool? get _orderSalePriceAscending => switch (browseSort) {
+        CatalogBrowseSort.priceAsc => true,
+        CatalogBrowseSort.priceDesc => false,
+        CatalogBrowseSort.defaultMixed => null,
+      };
+
+  List<ProductItem> _maybeInterleaveBrowsePage(List<ProductItem> page) {
+    if (browseSort != CatalogBrowseSort.defaultMixed) return page;
+    return interleaveJewelryMetals(page, random: Random());
+  }
 
   Set<String> get _browseMetalFacetLabels => {
         ..._selectedMetals,
@@ -179,6 +205,8 @@ class CatalogController extends ChangeNotifier {
       ),
       minSalePriceKrw: draft.priceMinKrw,
       maxSalePriceKrw: draft.priceMaxKrw,
+      ringSubtypes: draft.selectedRingSubtypes,
+      earringSubtypes: draft.selectedEarringSubtypes,
     );
     if (generation != _drawerCountGeneration) return;
     drawerMatchCount = count;
@@ -209,6 +237,10 @@ class CatalogController extends ChangeNotifier {
     List<String>? inserts,
     int? minDiscountPercent,
     bool orderIdDescending = false,
+    bool? orderSalePriceAscending,
+    Set<String> ringSubtypes = const {},
+    Set<String> earringSubtypes = const {},
+    int? fetchLimit,
     List<String> categoryIlikePatterns = const [],
     List<String> metalIlikePatterns = const [],
     List<String> insertIlikePatterns = const [],
@@ -218,10 +250,11 @@ class CatalogController extends ChangeNotifier {
     double? maxWeightGrams,
     String? skuIlikeQuery,
     List<String>? finenessTokens,
+    bool tieToBrowseGeneration = true,
   }) async {
     final page = await _database.getProductsAdvancedQuery(
       offset: offset,
-      limit: pageSize,
+      limit: fetchLimit ?? pageSize,
       searchQuery: searchQuery,
       skuIlikeQuery: skuIlikeQuery,
       categories: categories,
@@ -231,6 +264,9 @@ class CatalogController extends ChangeNotifier {
       finenessTokens: finenessTokens,
       minDiscountPercent: minDiscountPercent,
       orderIdDescending: orderIdDescending,
+      orderSalePriceAscending: orderSalePriceAscending,
+      ringSubtypes: ringSubtypes,
+      earringSubtypes: earringSubtypes,
       categoryIlikePatterns: categoryIlikePatterns,
       metalIlikePatterns: metalIlikePatterns,
       insertIlikePatterns: insertIlikePatterns,
@@ -239,7 +275,10 @@ class CatalogController extends ChangeNotifier {
       minWeightGrams: minWeightGrams,
       maxWeightGrams: maxWeightGrams,
     );
-    if (requestGeneration != _browseRequestGeneration) return;
+    if (tieToBrowseGeneration &&
+        requestGeneration != _browseRequestGeneration) {
+      return;
+    }
     onSuccess(page);
   }
 
@@ -248,6 +287,7 @@ class CatalogController extends ChangeNotifier {
 
   /// Первая страница подборки главной (истории / «все»).
   Future<void> refreshHomeFeed() async {
+    final generation = ++_homeFetchGeneration;
     _homeIsLoading = true;
     _homeOffset = 0;
     _homeHasMore = true;
@@ -255,8 +295,10 @@ class CatalogController extends ChangeNotifier {
     try {
       final query = _activeHomeStoryQuery;
       await _fetchAdvancedPage(
-        requestGeneration: _browseRequestGeneration,
+        requestGeneration: generation,
+        tieToBrowseGeneration: false,
         offset: 0,
+        fetchLimit: homeFeedPoolSize,
         searchQuery: query.searchQuery,
         categories: query.categories,
         metals: query.metals,
@@ -265,11 +307,13 @@ class CatalogController extends ChangeNotifier {
         categoryIlikePatterns: query.categoryIlikePatterns,
         metalIlikePatterns: query.metalIlikePatterns,
         onSuccess: (page) {
+          if (generation != _homeFetchGeneration) return;
+          final mixed = interleaveJewelryMetals(page, random: Random());
           _homeProducts
             ..clear()
-            ..addAll(page);
+            ..addAll(mixed);
           _homeOffset = page.length;
-          _homeHasMore = page.length >= pageSize;
+          _homeHasMore = page.length >= homeFeedPoolSize;
         },
       );
     } finally {
@@ -280,13 +324,16 @@ class CatalogController extends ChangeNotifier {
 
   Future<void> loadNextHomePage() async {
     if (_homeIsLoading || _homeIsLoadingMore || !_homeHasMore) return;
+    final generation = _homeFetchGeneration;
     _homeIsLoadingMore = true;
     notifyListeners();
     try {
       final query = _activeHomeStoryQuery;
       await _fetchAdvancedPage(
-        requestGeneration: _browseRequestGeneration,
+        requestGeneration: generation,
+        tieToBrowseGeneration: false,
         offset: _homeOffset,
+        fetchLimit: homeFeedPoolSize,
         searchQuery: query.searchQuery,
         categories: query.categories,
         metals: query.metals,
@@ -295,18 +342,20 @@ class CatalogController extends ChangeNotifier {
         categoryIlikePatterns: query.categoryIlikePatterns,
         metalIlikePatterns: query.metalIlikePatterns,
         onSuccess: (page) {
+          if (generation != _homeFetchGeneration) return;
           if (page.isEmpty) {
             _homeHasMore = false;
             return;
           }
+          final mixed = interleaveJewelryMetals(page, random: Random());
           final existingIds = _homeProducts.map((p) => p.id).toSet();
-          for (final item in page) {
+          for (final item in mixed) {
             if (existingIds.add(item.id)) {
               _homeProducts.add(item);
             }
           }
           _homeOffset += page.length;
-          if (page.length < pageSize) {
+          if (page.length < homeFeedPoolSize) {
             _homeHasMore = false;
           }
         },
@@ -325,6 +374,11 @@ class CatalogController extends ChangeNotifier {
             .map((s) => double.tryParse(s.replaceAll(',', '.')))
             .whereType<double>()
             .toSet(),
+        selectedRingSubtypes:
+            Set<String>.from(_clientBrowseFilters.selectedRingSubtypes),
+        selectedEarringSubtypes:
+            Set<String>.from(_clientBrowseFilters.selectedEarringSubtypes),
+        browseSort: _clientBrowseFilters.browseSort,
         priceMinKrw: _clientBrowseFilters.priceMinKrw,
         priceMaxKrw: _clientBrowseFilters.priceMaxKrw,
       );
@@ -345,6 +399,9 @@ class CatalogController extends ChangeNotifier {
     _clientBrowseFilters = _clientBrowseFilters.copyWith(
       priceMinKrw: state.priceMinKrw,
       priceMaxKrw: state.priceMaxKrw,
+      selectedRingSubtypes: state.selectedRingSubtypes,
+      selectedEarringSubtypes: state.selectedEarringSubtypes,
+      browseSort: state.browseSort,
     );
     unawaited(refreshBrowse());
   }
@@ -357,6 +414,9 @@ class CatalogController extends ChangeNotifier {
     _clientBrowseFilters = _clientBrowseFilters.copyWith(
       priceMinKrw: CatalogDesktopFilterBounds.priceMinKrw,
       priceMaxKrw: CatalogDesktopFilterBounds.priceMaxKrw,
+      selectedRingSubtypes: {},
+      selectedEarringSubtypes: {},
+      browseSort: CatalogBrowseSort.defaultMixed,
     );
     unawaited(refreshBrowse());
   }
@@ -395,7 +455,15 @@ class CatalogController extends ChangeNotifier {
     _desktopSkuSearch = state.localSearchQuery.trim();
     _serverMetalFamilies = Set<String>.from(state.selectedMetalFamilies);
     _serverFineness = Set<String>.from(state.selectedFineness);
-    _clientBrowseFilters = state.clientBrowseSlice;
+    _clientBrowseFilters = _clientBrowseFilters.copyWith(
+      priceMinKrw: state.priceMinKrw,
+      priceMaxKrw: state.priceMaxKrw,
+      weightMinGrams: state.weightMinGrams,
+      weightMaxGrams: state.weightMaxGrams,
+      selectedRingSubtypes: state.selectedRingSubtypes,
+      selectedEarringSubtypes: state.selectedEarringSubtypes,
+      browseSort: state.browseSort,
+    );
     notifyListeners();
     _selectedInserts.clear();
     _selectedSizes.clear();
@@ -413,6 +481,11 @@ class CatalogController extends ChangeNotifier {
     } else {
       _selectedCategories.add(category);
     }
+    _clientBrowseFilters = catalogFilterStateClearSubtypesForCategories(
+      _clientBrowseFilters.copyWith(
+        selectedCategories: Set<String>.from(_selectedCategories),
+      ),
+    );
     unawaited(refreshBrowse());
   }
 
@@ -478,11 +551,15 @@ class CatalogController extends ChangeNotifier {
         maxSalePriceKrw: _clientBrowseFilters.priceMaxKrw,
         minWeightGrams: _clientBrowseFilters.weightMinGrams,
         maxWeightGrams: _clientBrowseFilters.weightMaxGrams,
+        orderSalePriceAscending: _orderSalePriceAscending,
+        ringSubtypes: _clientBrowseFilters.selectedRingSubtypes,
+        earringSubtypes: _clientBrowseFilters.selectedEarringSubtypes,
         onSuccess: (page) {
           if (generation != _browseRequestGeneration) return;
+          final mixed = _maybeInterleaveBrowsePage(page);
           _products
             ..clear()
-            ..addAll(page);
+            ..addAll(mixed);
           _offset = page.length;
           _hasMore = page.length >= pageSize;
         },
@@ -519,14 +596,18 @@ class CatalogController extends ChangeNotifier {
         maxSalePriceKrw: _clientBrowseFilters.priceMaxKrw,
         minWeightGrams: _clientBrowseFilters.weightMinGrams,
         maxWeightGrams: _clientBrowseFilters.weightMaxGrams,
+        orderSalePriceAscending: _orderSalePriceAscending,
+        ringSubtypes: _clientBrowseFilters.selectedRingSubtypes,
+        earringSubtypes: _clientBrowseFilters.selectedEarringSubtypes,
         onSuccess: (page) {
           if (generation != _browseRequestGeneration) return;
           if (page.isEmpty) {
             _hasMore = false;
             return;
           }
+          final mixed = _maybeInterleaveBrowsePage(page);
           final existingIds = _products.map((p) => p.id).toSet();
-          for (final item in page) {
+          for (final item in mixed) {
             if (existingIds.add(item.id)) {
               _products.add(item);
             }

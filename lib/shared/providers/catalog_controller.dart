@@ -17,7 +17,8 @@ class CatalogController extends ChangeNotifier {
   CatalogController(this._database);
 
   static const int pageSize = 40;
-  static const int homeFeedPoolSize = 100;
+  static const int mixedBrowseFetchLimit = 120;
+  static const int homeFeedPoolSize = 250;
   static const Duration searchDebounce = Duration(milliseconds: 350);
 
   final DatabaseService _database;
@@ -154,6 +155,10 @@ class CatalogController extends ChangeNotifier {
         CatalogBrowseSort.priceDesc => false,
         CatalogBrowseSort.defaultMixed => null,
       };
+
+  int get _browseFetchLimit => browseSort == CatalogBrowseSort.defaultMixed
+      ? mixedBrowseFetchLimit
+      : pageSize;
 
   List<ProductItem> _maybeInterleaveBrowsePage(List<ProductItem> page) {
     if (browseSort != CatalogBrowseSort.defaultMixed) return page;
@@ -536,6 +541,7 @@ class CatalogController extends ChangeNotifier {
       await _fetchAdvancedPage(
         requestGeneration: generation,
         offset: 0,
+        fetchLimit: _browseFetchLimit,
         searchQuery:
             _desktopSkuSearch.isNotEmpty ? null : (_searchQuery.isEmpty ? null : _searchQuery),
         skuIlikeQuery: _desktopSkuSearch.isEmpty ? null : _desktopSkuSearch,
@@ -561,7 +567,7 @@ class CatalogController extends ChangeNotifier {
             ..clear()
             ..addAll(mixed);
           _offset = page.length;
-          _hasMore = page.length >= pageSize;
+          _hasMore = page.length >= _browseFetchLimit;
         },
       );
     } finally {
@@ -581,6 +587,7 @@ class CatalogController extends ChangeNotifier {
       await _fetchAdvancedPage(
         requestGeneration: generation,
         offset: _offset,
+        fetchLimit: _browseFetchLimit,
         searchQuery:
             _desktopSkuSearch.isNotEmpty ? null : (_searchQuery.isEmpty ? null : _searchQuery),
         skuIlikeQuery: _desktopSkuSearch.isEmpty ? null : _desktopSkuSearch,
@@ -613,7 +620,7 @@ class CatalogController extends ChangeNotifier {
             }
           }
           _offset += page.length;
-          if (page.length < pageSize) {
+          if (page.length < _browseFetchLimit) {
             _hasMore = false;
           }
         },

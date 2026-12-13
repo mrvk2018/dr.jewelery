@@ -39280,7 +39280,7 @@ return A.m($async$aRS,r)},
 acj:function acj(a){this.a=a},
 c5p(){var s=A.BW().a5X(0,"",B.fh).go7()
 if(!B.e.jM(s,"/"))s+="/"
-return new A.acP("live_gck_QbgMGZzorzeXBJWY4QlVVi5E1em4",s,s)},
+return new A.acP("live_gck_QbgMGZzorzeXBJWY4QlvVl5E1em4",s,s)},
 b3i:function b3i(a,b,c,d,e,f,g,h){var _=this
 _.a=a
 _.b=b
@@ -170657,7 +170657,7 @@ h=m.gXN()
 if(J.ap(h)===0){b=A.af("checkout: empty cart")
 throw A.h(b)}b6=m.a
 b6.toString
-if(B.e.p("live_gck_QbgMGZzorzeXBJWY4QlVVi5E1em4").length===0){b=A.af(m.a6f("toss_client_key_missing"))
+if(B.e.p("live_gck_QbgMGZzorzeXBJWY4QlvVl5E1em4").length===0){b=A.af(m.a6f("toss_client_key_missing"))
 throw A.h(b)}b7=$.b8()
 b8=b7.b
 b8===$&&A.a()

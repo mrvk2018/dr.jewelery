@@ -318,355 +318,369 @@ class _AdminPosCartSheetState extends State<AdminPosCartSheet> {
   Widget build(BuildContext context) {
     final cart = widget.cart;
     final bottomInset = MediaQuery.viewInsetsOf(context).bottom;
+    final maxSheetHeight = MediaQuery.sizeOf(context).height * 0.92;
 
     return Padding(
       padding: EdgeInsets.only(bottom: bottomInset),
       child: SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(20, 16, 12, 4),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Row(
-                    children: [
-                      Text(
-                        'POS-корзина',
-                        style: AppTypography.heading(fontSize: 18),
-                      ),
-                      const Spacer(),
-                      if (widget.posLiveCartSync != null)
-                        IconButton(
-                          tooltip: 'Обновить корзину с сервера',
-                          visualDensity: VisualDensity.compact,
-                          onPressed: _syncRefreshing
-                              ? null
-                              : () => unawaited(_runPosCartSyncNow()),
-                          icon: _syncRefreshing
-                              ? const SizedBox(
-                                  width: 20,
-                                  height: 20,
-                                  child: CircularProgressIndicator(
-                                    strokeWidth: 2,
-                                  ),
-                                )
-                              : const Icon(Icons.refresh, size: 22),
-                        ),
-                      IconButton(
-                        tooltip: 'Закрыть',
-                        onPressed: () => Navigator.pop(context),
-                        icon: const Icon(Icons.close),
-                      ),
-                    ],
-                  ),
-                  if (widget.posLiveCartSync != null) ...[
-                    const SizedBox(height: 4),
-                    _PosCartSyncBadge(
-                      label: widget.posLiveCartSync!.syncAccountBadgeLabel,
-                    ),
-                  ],
-                  if (widget.onOpenQrScanner != null) ...[
-                    const SizedBox(height: 12),
-                    SizedBox(
-                      width: double.infinity,
-                      child: FilledButton.icon(
-                        onPressed: widget.onOpenQrScanner,
-                        style: FilledButton.styleFrom(
-                          backgroundColor: const Color(0xFF1B5E20),
-                          foregroundColor: Colors.white,
-                          padding: const EdgeInsets.symmetric(vertical: 14),
-                        ),
-                        icon: const Icon(Icons.qr_code_scanner, size: 26),
-                        label: const Text(
-                          'Сканер POS — пикнуть бирку',
-                          style: TextStyle(
-                            fontSize: 15,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ],
-                ],
-              ),
-            ),
-            ListenableBuilder(
-              listenable: cart,
-              builder: (context, _) {
-                return Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    if (cart.lineCount == 0)
-                      Padding(
-                        padding: const EdgeInsets.all(24),
-                        child: Text(
-                          'Добавьте изделия из таблицы кнопкой «В POS-корзину».',
-                          style: AppTypography.productMeta(),
-                          textAlign: TextAlign.center,
-                        ),
-                      )
-                    else
-                      Flexible(
-                        child: ListView.separated(
-                          shrinkWrap: true,
-                          padding: const EdgeInsets.symmetric(horizontal: 16),
-                          itemCount: cart.items.length,
-                          separatorBuilder: (_, _) => const Divider(height: 1),
-                          itemBuilder: (context, index) {
-                            final line = cart.items[index];
-                            return _PosCartLineTile(
-                              key: ValueKey(
-                                '${line.product.id}_${line.discountPercent}',
-                              ),
-                              line: line,
-                              onPhotoTap: () => _openPosCartPhotoPreview(
-                                context,
-                                line,
-                              ),
-                              onDiscountChanged: (value) => cart.setLineDiscount(
-                                line.product.id,
-                                value,
-                              ),
-                              onRemove: () =>
-                                  cart.removeFromCart(line.product.id),
-                            );
-                          },
-                        ),
-                      ),
-                    const Divider(height: 1),
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(16, 0, 16, 0),
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          Text(
-                            'Итого',
-                            style: AppTypography.heading(fontSize: 16),
-                          ),
-                          KrwText(
-                            amount: cart.totalFinalKrw,
-                            style: AppTypography.heading(fontSize: 18),
-                            digitStyle: AppTypography.heading(fontSize: 18),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                );
-              },
-            ),
-            Padding(
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  InputDecorator(
-                    decoration: InputDecoration(
-                      labelText: 'Продавец',
-                      border: const OutlineInputBorder(),
-                      contentPadding: const EdgeInsets.symmetric(
-                        horizontal: 12,
-                        vertical: 4,
-                      ),
-                      helperText: _sellersLoading
-                          ? 'Загрузка картотеки…'
-                          : _activeSellers.isEmpty
-                              ? 'Нет активных сотрудников (Incheon: добавьте в «Управление персоналом»)'
-                              : null,
-                    ),
-                    child: widget.lockSellerSelection
-                        ? Align(
-                            alignment: Alignment.centerLeft,
-                            child: Text(
-                              _checkoutSellerLabel.isEmpty
-                                  ? '—'
-                                  : _checkoutSellerLabel,
-                              style: AppTypography.productName(),
-                            ),
-                          )
-                        : _sellersLoading
-                            ? const SizedBox(
-                                height: 24,
-                                child: Align(
-                                  alignment: Alignment.centerLeft,
-                                  child: SizedBox(
-                                    width: 20,
-                                    height: 20,
-                                    child:
-                                        CircularProgressIndicator(strokeWidth: 2),
-                                  ),
-                                ),
-                              )
-                            : DropdownButtonHideUnderline(
-                                child: DropdownButton<String>(
-                                  isExpanded: true,
-                                  value: _activeSellers.any(
-                                        (s) => s.promoCode == _selectedPromoCode,
-                                      )
-                                      ? _selectedPromoCode
-                                      : null,
-                                  hint: const Text('Выберите продавца'),
-                                  items: [
-                                    for (final seller in _activeSellers)
-                                      DropdownMenuItem(
-                                        value: seller.promoCode,
-                                        child: Text(
-                                          '${seller.name} · ${seller.promoCode}',
-                                        ),
-                                      ),
-                                  ],
-                                  onChanged:
-                                      _checkoutBusy || _activeSellers.isEmpty
-                                          ? null
-                                          : (code) {
-                                              if (code == null) return;
-                                              setState(
-                                                () => _selectedPromoCode = code,
-                                              );
-                                            },
-                                ),
-                              ),
-                  ),
-                  const SizedBox(height: 12),
-                  InputDecorator(
-                    decoration: const InputDecoration(
-                      labelText: 'Способ оплаты',
-                      border: OutlineInputBorder(),
-                      contentPadding: EdgeInsets.symmetric(
-                        horizontal: 12,
-                        vertical: 4,
-                      ),
-                    ),
-                    child: DropdownButtonHideUnderline(
-                      child: DropdownButton<String>(
-                        isExpanded: true,
-                        value: _paymentMethod,
-                        items: [
-                          for (final method in AdminPosPaymentMethods.options)
-                            DropdownMenuItem(
-                              value: method,
-                              child: Text(AdminPosPaymentMethods.label(method)),
-                            ),
-                        ],
-                        onChanged: _checkoutBusy
-                            ? null
-                            : (value) {
-                                if (value == null) return;
-                                setState(() => _paymentMethod = value);
-                              },
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  ListenableBuilder(
+        child: ConstrainedBox(
+          constraints: BoxConstraints(maxHeight: maxSheetHeight),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              _buildPosCartSheetHeader(),
+              Expanded(
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: ListenableBuilder(
                     listenable: cart,
                     builder: (context, _) {
-                      return AdminPosTradeInSection(
-                        cart: cart,
-                        storeLocation: _storeLocation,
-                        checkoutBusy: _checkoutBusy,
-                        onStoreChanged: (code) =>
-                            setState(() => _storeLocation = code),
-                        onOpenTradeIn: () => _openTradeInScreen(),
-                        onEditTradeIn: () => _openTradeInScreen(
-                          restore: cart.tradeInDraft,
-                        ),
-                        onRemoveTradeIn: cart.clearTradeInDraft,
-                        onRecalculateTradeIn: () => _openTradeInScreen(
-                          restore: cart.tradeInDraft,
-                        ),
-                      );
-                    },
-                  ),
-                  const SizedBox(height: 12),
-                  ListenableBuilder(
-                    listenable: cart,
-                    builder: (context, _) {
-                      final empty = cart.lineCount == 0;
-                      final tradeIn = cart.tradeInDraft != null;
-                      final reserveDisabled = _checkoutBusy || empty || tradeIn;
                       return Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          if (tradeIn)
+                          if (cart.lineCount == 0)
                             Padding(
-                              padding: const EdgeInsets.only(bottom: 8),
+                              padding: const EdgeInsets.all(24),
                               child: Text(
-                                'Бронь оформляется без лома. Уберите Trade-In, чтобы забронировать изделия.',
-                                style: AppTypography.productMeta().copyWith(
-                                  color: AppColors.textSecondary,
-                                ),
+                                'Добавьте изделия из таблицы кнопкой «В POS-корзину».',
+                                style: AppTypography.productMeta(),
+                                textAlign: TextAlign.center,
                               ),
-                            ),
-                          LayoutBuilder(
-                            builder: (context, constraints) {
-                              final stacked = constraints.maxWidth < 520;
-                              final clear = OutlinedButton(
-                                onPressed: _checkoutBusy || empty
-                                    ? null
-                                    : _clearCartWithSync,
-                                child: const Text('Очистить'),
-                              );
-                              final reserve = OutlinedButton.icon(
-                                onPressed: reserveDisabled ? null : _openReservation,
-                                icon: const Icon(Icons.bookmark_add_outlined),
-                                label: const Text('Бронь / Предоплата'),
-                              );
-                              final sell = FilledButton.icon(
-                                onPressed: _checkoutBusy || empty
-                                    ? null
-                                    : _archiveSale,
-                                icon: _checkoutBusy
-                                    ? const SizedBox(
-                                        width: 18,
-                                        height: 18,
-                                        child: CircularProgressIndicator(
-                                          strokeWidth: 2,
-                                        ),
-                                      )
-                                    : const Icon(Icons.point_of_sale_outlined),
-                                label: const Text('Оформить продажу'),
-                                style: FilledButton.styleFrom(
-                                  backgroundColor: const Color(0xFF1B5E20),
-                                ),
-                              );
-                              if (stacked) {
-                                return Column(
-                                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                                  children: [
-                                    sell,
-                                    const SizedBox(height: 8),
-                                    reserve,
-                                    const SizedBox(height: 8),
-                                    clear,
-                                  ],
+                            )
+                          else
+                            ListView.separated(
+                              shrinkWrap: true,
+                              physics: const NeverScrollableScrollPhysics(),
+                              padding: const EdgeInsets.symmetric(horizontal: 16),
+                              itemCount: cart.items.length,
+                              separatorBuilder: (_, _) =>
+                                  const Divider(height: 1),
+                              itemBuilder: (context, index) {
+                                final line = cart.items[index];
+                                return _PosCartLineTile(
+                                  key: ValueKey(
+                                    '${line.product.id}_${line.discountPercent}',
+                                  ),
+                                  line: line,
+                                  onPhotoTap: () => _openPosCartPhotoPreview(
+                                    context,
+                                    line,
+                                  ),
+                                  onDiscountChanged: (value) =>
+                                      cart.setLineDiscount(
+                                    line.product.id,
+                                    value,
+                                  ),
+                                  onRemove: () =>
+                                      cart.removeFromCart(line.product.id),
                                 );
-                              }
-                              return Row(
-                                children: [
-                                  clear,
-                                  const SizedBox(width: 8),
-                                  Expanded(child: reserve),
-                                  const SizedBox(width: 8),
-                                  Expanded(child: sell),
-                                ],
-                              );
-                            },
+                              },
+                            ),
+                          const Divider(height: 1),
+                          Padding(
+                            padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+                            child: Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: [
+                                Text(
+                                  'Итого',
+                                  style: AppTypography.heading(fontSize: 16),
+                                ),
+                                KrwText(
+                                  amount: cart.totalFinalKrw,
+                                  style: AppTypography.heading(fontSize: 18),
+                                  digitStyle:
+                                      AppTypography.heading(fontSize: 18),
+                                ),
+                              ],
+                            ),
+                          ),
+                          Padding(
+                            padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+                            child: _buildCheckoutFields(cart),
                           ),
                         ],
                       );
                     },
                   ),
-                ],
+                ),
+              ),
+              _buildPinnedActionFooter(cart),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildPosCartSheetHeader() {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 16, 12, 8),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Text(
+                'POS-корзина',
+                style: AppTypography.heading(fontSize: 18),
+              ),
+              const Spacer(),
+              if (widget.posLiveCartSync != null)
+                IconButton(
+                  tooltip: 'Обновить корзину с сервера',
+                  visualDensity: VisualDensity.compact,
+                  onPressed: _syncRefreshing
+                      ? null
+                      : () => unawaited(_runPosCartSyncNow()),
+                  icon: _syncRefreshing
+                      ? const SizedBox(
+                          width: 20,
+                          height: 20,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : const Icon(Icons.refresh, size: 22),
+                ),
+              IconButton(
+                tooltip: 'Закрыть',
+                onPressed: () => Navigator.pop(context),
+                icon: const Icon(Icons.close),
+              ),
+            ],
+          ),
+          if (widget.posLiveCartSync != null) ...[
+            const SizedBox(height: 4),
+            _PosCartSyncBadge(
+              label: widget.posLiveCartSync!.syncAccountBadgeLabel,
+            ),
+          ],
+          if (widget.onOpenQrScanner != null) ...[
+            const SizedBox(height: 12),
+            SizedBox(
+              width: double.infinity,
+              child: FilledButton.icon(
+                onPressed: widget.onOpenQrScanner,
+                style: FilledButton.styleFrom(
+                  backgroundColor: const Color(0xFF1B5E20),
+                  foregroundColor: Colors.white,
+                  padding: const EdgeInsets.symmetric(vertical: 14),
+                ),
+                icon: const Icon(Icons.qr_code_scanner, size: 26),
+                label: const Text(
+                  'Сканер POS — пикнуть бирку',
+                  style: TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
               ),
             ),
           ],
-        ),
+        ],
       ),
+    );
+  }
+
+  Widget _buildCheckoutFields(PosCartController cart) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        InputDecorator(
+          decoration: InputDecoration(
+            labelText: 'Продавец',
+            border: const OutlineInputBorder(),
+            contentPadding: const EdgeInsets.symmetric(
+              horizontal: 12,
+              vertical: 4,
+            ),
+            helperText: _sellersLoading
+                ? 'Загрузка картотеки…'
+                : _activeSellers.isEmpty
+                    ? 'Нет активных сотрудников (Incheon: добавьте в «Управление персоналом»)'
+                    : null,
+          ),
+          child: widget.lockSellerSelection
+              ? Align(
+                  alignment: Alignment.centerLeft,
+                  child: Text(
+                    _checkoutSellerLabel.isEmpty ? '—' : _checkoutSellerLabel,
+                    style: AppTypography.productName(),
+                  ),
+                )
+              : _sellersLoading
+                  ? const SizedBox(
+                      height: 24,
+                      child: Align(
+                        alignment: Alignment.centerLeft,
+                        child: SizedBox(
+                          width: 20,
+                          height: 20,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        ),
+                      ),
+                    )
+                  : DropdownButtonHideUnderline(
+                      child: DropdownButton<String>(
+                        isExpanded: true,
+                        value: _activeSellers.any(
+                              (s) => s.promoCode == _selectedPromoCode,
+                            )
+                            ? _selectedPromoCode
+                            : null,
+                        hint: const Text('Выберите продавца'),
+                        items: [
+                          for (final seller in _activeSellers)
+                            DropdownMenuItem(
+                              value: seller.promoCode,
+                              child: Text(
+                                '${seller.name} · ${seller.promoCode}',
+                              ),
+                            ),
+                        ],
+                        onChanged: _checkoutBusy || _activeSellers.isEmpty
+                            ? null
+                            : (code) {
+                                if (code == null) return;
+                                setState(() => _selectedPromoCode = code);
+                              },
+                      ),
+                    ),
+        ),
+        const SizedBox(height: 12),
+        InputDecorator(
+          decoration: const InputDecoration(
+            labelText: 'Способ оплаты',
+            border: OutlineInputBorder(),
+            contentPadding: EdgeInsets.symmetric(
+              horizontal: 12,
+              vertical: 4,
+            ),
+          ),
+          child: DropdownButtonHideUnderline(
+            child: DropdownButton<String>(
+              isExpanded: true,
+              value: _paymentMethod,
+              items: [
+                for (final method in AdminPosPaymentMethods.options)
+                  DropdownMenuItem(
+                    value: method,
+                    child: Text(AdminPosPaymentMethods.label(method)),
+                  ),
+              ],
+              onChanged: _checkoutBusy
+                  ? null
+                  : (value) {
+                      if (value == null) return;
+                      setState(() => _paymentMethod = value);
+                    },
+            ),
+          ),
+        ),
+        const SizedBox(height: 12),
+        AdminPosTradeInSection(
+          cart: cart,
+          storeLocation: _storeLocation,
+          checkoutBusy: _checkoutBusy,
+          onStoreChanged: (code) => setState(() => _storeLocation = code),
+          onOpenTradeIn: () => _openTradeInScreen(),
+          onEditTradeIn: () => _openTradeInScreen(
+            restore: cart.tradeInDraft,
+          ),
+          onRemoveTradeIn: cart.clearTradeInDraft,
+          onRecalculateTradeIn: () => _openTradeInScreen(
+            restore: cart.tradeInDraft,
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildPinnedActionFooter(PosCartController cart) {
+    return ListenableBuilder(
+      listenable: cart,
+      builder: (context, _) {
+        final empty = cart.lineCount == 0;
+        final tradeIn = cart.tradeInDraft != null;
+        final reserveDisabled = _checkoutBusy || empty || tradeIn;
+
+        return DecoratedBox(
+          decoration: BoxDecoration(
+            color: Theme.of(context).scaffoldBackgroundColor,
+            border: Border(
+              top: BorderSide(color: AppColors.border),
+            ),
+          ),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (tradeIn)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 8),
+                    child: Text(
+                      'Бронь оформляется без лома. Уберите Trade-In, чтобы забронировать изделия.',
+                      style: AppTypography.productMeta().copyWith(
+                        color: AppColors.textSecondary,
+                      ),
+                    ),
+                  ),
+                LayoutBuilder(
+                  builder: (context, constraints) {
+                    final stacked = constraints.maxWidth < 520;
+                    final clear = OutlinedButton(
+                      onPressed:
+                          _checkoutBusy || empty ? null : _clearCartWithSync,
+                      child: const Text('Очистить'),
+                    );
+                    final reserve = OutlinedButton.icon(
+                      onPressed: reserveDisabled ? null : _openReservation,
+                      icon: const Icon(Icons.bookmark_add_outlined),
+                      label: const Text('Бронь / Предоплата'),
+                    );
+                    final sell = FilledButton.icon(
+                      onPressed: _checkoutBusy || empty ? null : _archiveSale,
+                      icon: _checkoutBusy
+                          ? const SizedBox(
+                              width: 18,
+                              height: 18,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            )
+                          : const Icon(Icons.point_of_sale_outlined),
+                      label: const Text('Оформить продажу'),
+                      style: FilledButton.styleFrom(
+                        backgroundColor: const Color(0xFF1B5E20),
+                      ),
+                    );
+                    if (stacked) {
+                      return Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          sell,
+                          const SizedBox(height: 8),
+                          reserve,
+                          const SizedBox(height: 8),
+                          clear,
+                        ],
+                      );
+                    }
+                    return Row(
+                      children: [
+                        clear,
+                        const SizedBox(width: 8),
+                        Expanded(child: reserve),
+                        const SizedBox(width: 8),
+                        Expanded(child: sell),
+                      ],
+                    );
+                  },
+                ),
+              ],
+            ),
+          ),
+        );
+      },
     );
   }
 

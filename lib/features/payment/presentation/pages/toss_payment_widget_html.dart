@@ -7,7 +7,7 @@ class TossPaymentWidgetHtml {
 
   /// Base URL для [loadHtmlString] на Android/iOS (совпадает с origin HTTPS redirect).
   static const mobileDocumentBaseUrl =
-      'https://drjewelry-store.github.io/';
+      'https://mrvk2018.github.io/dr.jewelery/';
 
   static final RegExp _customerEmailPattern = RegExp(
     r'^[^@\s]+@[^@\s]+\.[^@\s]+$',

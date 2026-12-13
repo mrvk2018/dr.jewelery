@@ -9,18 +9,35 @@ class TossPaymentRedirect {
     return lower.startsWith('http://') || lower.startsWith('https://');
   }
 
+  static String _stripTrailingSlash(String path) {
+    if (path.length <= 1) return path;
+    return path.endsWith('/') ? path.substring(0, path.length - 1) : path;
+  }
+
   static bool matchesRedirect(String url, String configuredRedirect) {
     if (configuredRedirect.isEmpty) return false;
-    if (url.startsWith(configuredRedirect)) return true;
+
+    final urlBase = url.split('?').first;
+    final configuredBase = configuredRedirect.split('?').first;
+    if (urlBase.startsWith(configuredBase)) return true;
+
+    final configuredNoSlash = _stripTrailingSlash(configuredBase);
+    if (configuredNoSlash != configuredBase &&
+        urlBase.startsWith(configuredNoSlash)) {
+      return true;
+    }
 
     final parsed = Uri.tryParse(url);
     final expected = Uri.tryParse(configuredRedirect);
     if (parsed == null || expected == null) return false;
 
+    final parsedPath = _stripTrailingSlash(parsed.path);
+    final expectedPath = _stripTrailingSlash(expected.path);
+
     return parsed.scheme == expected.scheme &&
         parsed.host == expected.host &&
-        (parsed.path == expected.path ||
-            parsed.path.startsWith('${expected.path}/'));
+        (parsedPath == expectedPath ||
+            parsedPath.startsWith('$expectedPath/'));
   }
 
   static String? _decodedQueryParam(Uri? uri, String key) {

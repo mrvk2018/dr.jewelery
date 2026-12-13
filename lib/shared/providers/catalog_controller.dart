@@ -210,6 +210,8 @@ class CatalogController extends ChangeNotifier {
       ),
       minSalePriceKrw: draft.priceMinKrw,
       maxSalePriceKrw: draft.priceMaxKrw,
+      minWeightGrams: draft.weightMinGrams,
+      maxWeightGrams: draft.weightMaxGrams,
       ringSubtypes: draft.selectedRingSubtypes,
       earringSubtypes: draft.selectedEarringSubtypes,
     );
@@ -395,9 +397,7 @@ class CatalogController extends ChangeNotifier {
     _selectedMetals
       ..clear()
       ..addAll(state.selectedMetals);
-    _selectedInserts
-      ..clear()
-      ..addAll(state.selectedInserts);
+    _selectedInserts.clear();
     _selectedSizes
       ..clear()
       ..addAll(state.sizeTokens);

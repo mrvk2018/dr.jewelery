@@ -34,7 +34,13 @@ List<String> categoryToIlikePatterns(Set<String> categories) {
           '%продев%',
         ]);
       case CatalogCategories.pendants:
-        patterns.addAll(['%Подвес%', '%Крест%', '%Икона%', '%Кулон%']);
+        patterns.addAll(['%Подвес%', '%Икона%', '%Кулон%']);
+      case CatalogCategories.crosses:
+        patterns.addAll(['%Крест%', '%Cross%']);
+      case CatalogCategories.necklaces:
+        patterns.addAll(['%Колье%', '%Necklace%']);
+      case CatalogCategories.piercing:
+        patterns.addAll(['%Пирсинг%', '%Piercing%']);
       case CatalogCategories.chains:
         patterns.addAll(['%Цеп%', '%Гайтан%']);
       case CatalogCategories.bracelets:
@@ -64,7 +70,6 @@ const List<String> catalogRingsExclusionCategoryIlikePatterns = [
 const List<String> catalogPendantsNamePrefixPatterns = [
   'Подвес%',
   'Кулон%',
-  'Крест%',
   'Икон%',
 ];
 
@@ -78,6 +83,7 @@ const List<String> catalogPendantsExclusionCategoryIlikePatterns = [
   '%Брош%',
   '%Пирсинг%',
   '%Гайтан%',
+  '%Крест%',
 ];
 
 /// `%Кольц%` → `Кольц%` для поиска типа изделия в начале `name->>ru` / `name->>ko`.

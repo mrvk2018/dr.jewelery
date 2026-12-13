@@ -7,23 +7,29 @@ export 'toss_web_return_stub.dart';
 TossWebRedirectSnapshot? readTossRedirectFromBrowser() {
   final uri = Uri.parse(html.window.location.href);
   final paymentKey = uri.queryParameters['paymentKey']?.trim();
+  final orderIdParam = uri.queryParameters['orderId']?.trim();
+  final failCode = uri.queryParameters['code']?.trim();
+  final failMessage = uri.queryParameters['message']?.trim();
+
   if (paymentKey != null && paymentKey.isNotEmpty) {
-    final orderId = uri.queryParameters['orderId']?.trim();
     final amountRaw = uri.queryParameters['amount'];
     final amount = amountRaw != null ? int.tryParse(amountRaw) : null;
     return TossWebRedirectSnapshot.success(
       paymentKey: paymentKey,
-      orderId: orderId ?? '',
+      orderId: orderIdParam ?? '',
       amount: amount ?? 0,
     );
   }
 
-  final failCode = uri.queryParameters['code']?.trim();
-  final failMessage = uri.queryParameters['message']?.trim();
-  if (failCode != null && failCode.isNotEmpty) {
+  final hasOrderId = orderIdParam != null && orderIdParam.isNotEmpty;
+  final hasFailSignal =
+      (failCode != null && failCode.isNotEmpty) || hasOrderId;
+
+  if (hasFailSignal) {
     return TossWebRedirectSnapshot.failure(
       failCode: failCode,
       failMessage: failMessage,
+      orderId: orderIdParam,
     );
   }
 

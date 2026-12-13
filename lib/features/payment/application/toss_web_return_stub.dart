@@ -11,9 +11,9 @@ class TossWebRedirectSnapshot {
   const TossWebRedirectSnapshot.failure({
     this.failCode,
     this.failMessage,
+    this.orderId,
   })  : isSuccess = false,
         paymentKey = null,
-        orderId = null,
         amount = null;
 
   final bool isSuccess;

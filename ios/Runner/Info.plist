@@ -49,6 +49,35 @@
 	<string>We need access to the camera to scan product QR codes and verify jewelry details.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>Нам нужен доступ к галерее для загрузки фотографий ювелирных изделий в админ-панели.</string>
+	<key>LSApplicationQueriesSchemes</key>
+	<array>
+		<string>supertoss</string>
+		<string>kakaotalk</string>
+		<string>kakaopay</string>
+		<string>kb-acp</string>
+		<string>liivbank</string>
+		<string>newliiv</string>
+		<string>kbbank</string>
+		<string>shinhan-sr-ansimclick</string>
+		<string>smshinhanansimclick</string>
+		<string>smailapp</string>
+		<string>hdcardappcardansimclick</string>
+		<string>smhyundaiansimclick</string>
+		<string>mpocket.online.ansimclick</string>
+		<string>scardcertiapp</string>
+		<string>lottesmartpay</string>
+		<string>lotteappcard</string>
+		<string>cloudpay</string>
+		<string>hanawalletmembers</string>
+		<string>wooripay</string>
+		<string>com.wooricard.smartapp</string>
+		<string>newsmartpib</string>
+		<string>nhallonepayansimclick</string>
+		<string>nonghyupcardansimclick</string>
+		<string>isp</string>
+		<string>payco</string>
+		<string>naversearchthirdlogin</string>
+	</array>
 	<key>CFBundleURLTypes</key>
 	<array>
 		<dict>

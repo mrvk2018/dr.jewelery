@@ -33,8 +33,8 @@ class PaymentServiceConfig {
   const PaymentServiceConfig({
     this.tossClientKey = '',
     this.createOrderDraftUrl,
-    this.successRedirectUrl = 'drjewelry://payment/success',
-    this.failRedirectUrl = 'drjewelry://payment/fail',
+    this.successRedirectUrl = '',
+    this.failRedirectUrl = '',
   });
 
   /// Toss Payments client key (test/live) — только публичный ключ.
@@ -77,7 +77,11 @@ class PaymentService {
         failRedirectUrl: returnUrl,
       );
     }
-    return PaymentServiceConfig(tossClientKey: clientKey);
+    return PaymentServiceConfig(
+      tossClientKey: clientKey,
+      successRedirectUrl: TossPaymentsConfig.mobileSuccessRedirectUrl,
+      failRedirectUrl: TossPaymentsConfig.mobileFailRedirectUrl,
+    );
   }
 
   /// Активация с публичным client key из [TossPaymentsConfig] (после Supabase.init).

@@ -101,6 +101,7 @@ class ProfileController extends ChangeNotifier {
       user = await _database.linkOAuthProvider(provider);
       isAuthenticated = true;
       await ReferralLinkService.applyPendingIfEligible();
+      await ReferralLinkService.applyPendingSellerPromoIfEligible();
       final refreshed = await _database.refreshCustomerProfileFromCloud();
       if (refreshed != null) user = refreshed;
       await _syncAnonymousFlag();
@@ -127,6 +128,13 @@ class ProfileController extends ChangeNotifier {
     user = refreshed;
     notifyListeners();
     await _persistSession();
+    final sellerCode = user.referredBySeller?.trim();
+    if (sellerCode != null && sellerCode.isNotEmpty) {
+      final cart = ReferralLinkService.cart;
+      if (cart != null) {
+        unawaited(cart.syncSavedSellerPromo(sellerCode));
+      }
+    }
   }
 
   void signInAdmin() {

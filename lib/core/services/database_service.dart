@@ -1313,15 +1313,21 @@ class CloudDatabaseService implements DatabaseService {
           .map((s) => double.tryParse(s.replaceAll(',', '.')))
           .whereType<double>()
           .toList();
-      if (numericSizes.length == 1) {
-        filtered = filtered.contains('available_sizes', [numericSizes.first]);
-      } else if (numericSizes.isNotEmpty) {
-        final orParts = numericSizes
-            .map(
-              (n) => 'available_sizes.cs."[${_catalogSizeToken(n)}]"',
-            )
-            .join(',');
-        filtered = filtered.or(orParts);
+      if (numericSizes.isNotEmpty) {
+        final sizeOrParts = <String>[];
+        for (final n in numericSizes) {
+          final token = _catalogSizeToken(n);
+          sizeOrParts.add('available_sizes.cs."[$token]"');
+          sizeOrParts.add('size_value.eq.$token');
+        }
+        if (numericSizes.length == 1) {
+          final token = _catalogSizeToken(numericSizes.first);
+          filtered = filtered.or(
+            'available_sizes.cs."[$token]",size_value.eq.$token',
+          );
+        } else {
+          filtered = filtered.or(sizeOrParts.join(','));
+        }
       }
     }
 
@@ -1330,6 +1336,8 @@ class CloudDatabaseService implements DatabaseService {
           categories.any((c) => c.trim() == CatalogCategories.rings);
       final pendantsStrictFilter = categories != null &&
           categories.any((c) => c.trim() == CatalogCategories.pendants);
+      final chainsStrictFilter = categories != null &&
+          categories.any((c) => c.trim() == CatalogCategories.chains);
       final orParts = <String>[];
       for (final pattern in categoryIlikePatterns) {
         final escaped = pattern.replaceAll(',', r'\,');
@@ -1365,6 +1373,20 @@ class CloudDatabaseService implements DatabaseService {
           final escaped = pattern.replaceAll(',', r'\,');
           filtered = filtered.not('category', 'ilike', escaped);
         }
+        filtered = filtered
+            .not('name->>ru', 'ilike', '%крест%')
+            .not('name->>ko', 'ilike', '%십자가%');
+      }
+      if (chainsStrictFilter) {
+        filtered = filtered
+            .not('category', 'ilike', '%Браслет%')
+            .not('name->>ru', 'ilike', '%браслет%')
+            .not('name->>ko', 'ilike', '%팔찌%');
+        final includeNecklaces = categories != null &&
+            categories.any((c) => c.trim() == CatalogCategories.necklaces);
+        if (!includeNecklaces) {
+          filtered = filtered.not('category', 'ilike', '%Колье%');
+        }
       }
     }
 
@@ -1378,11 +1400,24 @@ class CloudDatabaseService implements DatabaseService {
       filtered = filtered.or(orParts.join(','));
     }
 
-    final ringSubtypeFilter = ringSubtypePassOrFilter(ringSubtypes);
+    final ringCategoryOnly = categories != null &&
+        categories.length == 1 &&
+        categories.any((c) => c.trim() == CatalogCategories.rings);
+    final earringCategoryOnly = categories != null &&
+        categories.length == 1 &&
+        categories.any((c) => c.trim() == CatalogCategories.earrings);
+
+    final ringSubtypeFilter = ringSubtypePassOrFilter(
+      ringSubtypes,
+      allowNonRingPassThrough: !ringCategoryOnly,
+    );
     if (ringSubtypeFilter != null) {
       filtered = filtered.or(ringSubtypeFilter);
     }
-    final earringSubtypeFilter = earringSubtypePassOrFilter(earringSubtypes);
+    final earringSubtypeFilter = earringSubtypePassOrFilter(
+      earringSubtypes,
+      allowNonEarringPassThrough: !earringCategoryOnly,
+    );
     if (earringSubtypeFilter != null) {
       filtered = filtered.or(earringSubtypeFilter);
     }

@@ -17,6 +17,10 @@ class PaymentFailureScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     String tr(String key) => paymentTr(key, context.langCode);
+    final failedTitle = tr(PaymentStringKeys.paymentFailed);
+    final trimmedMessage = message.trim();
+    final showDetail =
+        trimmedMessage.isNotEmpty && trimmedMessage != failedTitle;
 
     return Scaffold(
       backgroundColor: AppColors.background,
@@ -39,17 +43,19 @@ class PaymentFailureScreen extends StatelessWidget {
               ),
               const SizedBox(height: 16),
               Text(
-                tr(PaymentStringKeys.paymentFailed),
+                failedTitle,
                 style: AppTypography.heading(fontSize: 22),
               ),
-              const SizedBox(height: 12),
-              Text(
-                message,
-                style: AppTypography.productMeta().copyWith(
-                  fontSize: 14,
-                  height: 1.45,
+              if (showDetail) ...[
+                const SizedBox(height: 12),
+                Text(
+                  trimmedMessage,
+                  style: AppTypography.productMeta().copyWith(
+                    fontSize: 14,
+                    height: 1.45,
+                  ),
                 ),
-              ),
+              ],
               const Spacer(),
               SizedBox(
                 height: 48,

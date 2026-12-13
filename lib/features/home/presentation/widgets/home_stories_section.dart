@@ -41,6 +41,16 @@ class HomeStoriesSection extends StatelessWidget {
 
     return [
       story(
+        filterKey: 'gold',
+        title: l10n.filterGold,
+        icon: Icons.brightness_high_outlined,
+      ),
+      story(
+        filterKey: 'silver',
+        title: l10n.filterSilver,
+        icon: Icons.tonality_outlined,
+      ),
+      story(
         filterKey: 'all',
         title: l10n.filterAll,
         icon: Icons.grid_view_rounded,
@@ -74,16 +84,6 @@ class HomeStoriesSection extends StatelessWidget {
         filterKey: 'gifts',
         title: l10n.homeStoryGifts,
         icon: Icons.card_giftcard_outlined,
-      ),
-      story(
-        filterKey: 'gold',
-        title: l10n.filterGold,
-        icon: Icons.brightness_high_outlined,
-      ),
-      story(
-        filterKey: 'silver',
-        title: l10n.filterSilver,
-        icon: Icons.tonality_outlined,
       ),
     ];
   }

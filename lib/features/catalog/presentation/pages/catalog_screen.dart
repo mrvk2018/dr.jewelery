@@ -35,6 +35,7 @@ class _CatalogScreenState extends State<CatalogScreen> {
 
   CatalogFilterState _draftFilters = const CatalogFilterState();
   CatalogFilterState _desktopDraftFilters = const CatalogFilterState();
+  bool _showScrollToTop = false;
 
   @override
   void initState() {
@@ -74,12 +75,58 @@ class _CatalogScreenState extends State<CatalogScreen> {
 
   void _onScroll() {
     if (!_scrollController.hasClients) return;
+    final showTop = _scrollController.offset > 450;
+    if (showTop != _showScrollToTop) {
+      setState(() => _showScrollToTop = showTop);
+    }
     final catalog = CatalogScope.of(context);
     final position = _scrollController.position;
     if (position.maxScrollExtent <= 0) return;
     if (position.pixels >= position.maxScrollExtent * 0.8) {
       catalog.loadNextPage();
     }
+  }
+
+  Future<void> _scrollToTop() async {
+    if (!_scrollController.hasClients) return;
+    await _scrollController.animateTo(
+      0,
+      duration: const Duration(milliseconds: 380),
+      curve: Curves.easeOutCubic,
+    );
+  }
+
+  Widget _catalogScrollStack({required Widget child}) {
+    return Stack(
+      clipBehavior: Clip.none,
+      children: [
+        child,
+        if (_showScrollToTop)
+          Positioned(
+            right: 14,
+            bottom: 16,
+            child: Material(
+              color: Colors.black.withValues(alpha: 0.62),
+              shape: const CircleBorder(),
+              elevation: 4,
+              shadowColor: Colors.black.withValues(alpha: 0.35),
+              child: InkWell(
+                customBorder: const CircleBorder(),
+                onTap: _scrollToTop,
+                child: const SizedBox(
+                  width: 42,
+                  height: 42,
+                  child: Icon(
+                    Icons.keyboard_double_arrow_up_rounded,
+                    color: Colors.white,
+                    size: 24,
+                  ),
+                ),
+              ),
+            ),
+          ),
+      ],
+    );
   }
 
   void _openFilters() {
@@ -284,10 +331,12 @@ class _CatalogScreenState extends State<CatalogScreen> {
                 ),
                 Expanded(
                   child: SafeArea(
-                    child: _buildCatalogSlivers(
-                      catalog: catalog,
-                      products: products,
-                      isDesktop: true,
+                    child: _catalogScrollStack(
+                      child: _buildCatalogSlivers(
+                        catalog: catalog,
+                        products: products,
+                        isDesktop: true,
+                      ),
                     ),
                   ),
                 ),
@@ -312,10 +361,12 @@ class _CatalogScreenState extends State<CatalogScreen> {
             onReset: _resetFilters,
           ),
           body: SafeArea(
-            child: _buildCatalogSlivers(
-              catalog: catalog,
-              products: products,
-              isDesktop: false,
+            child: _catalogScrollStack(
+              child: _buildCatalogSlivers(
+                catalog: catalog,
+                products: products,
+                isDesktop: false,
+              ),
             ),
           ),
         );

@@ -23,6 +23,26 @@ class TossPaymentRedirect {
             parsed.path.startsWith('${expected.path}/'));
   }
 
+  static String? _decodedQueryParam(Uri? uri, String key) {
+    final raw = uri?.queryParameters[key];
+    if (raw == null) return null;
+    return Uri.decodeComponent(raw).trim();
+  }
+
+  static TossPaymentWebViewPopResult _failedPop(
+    Uri? uri, {
+    String? fallbackCode,
+    String? fallbackMessage,
+  }) {
+    final code = _decodedQueryParam(uri, 'code') ?? fallbackCode;
+    final message = _decodedQueryParam(uri, 'message') ?? fallbackMessage;
+    return TossPaymentWebViewPopResult(
+      result: TossPaymentWebViewResult.failed,
+      errorCode: code != null && code.isEmpty ? null : code,
+      errorMessage: message != null && message.isEmpty ? null : message,
+    );
+  }
+
   /// `null` — redirect не относится к success/fail или payload ещё неполный.
   static TossPaymentWebViewPopResult? resultFromRedirectUrl({
     required String url,
@@ -36,19 +56,13 @@ class TossPaymentRedirect {
     }
 
     final uri = Uri.tryParse(url);
-    final paymentKey = uri?.queryParameters['paymentKey']?.trim();
+    final paymentKey = _decodedQueryParam(uri, 'paymentKey');
     final hasPaymentKey = paymentKey != null && paymentKey.isNotEmpty;
-    final failCode = uri?.queryParameters['code']?.trim();
-
-    if (onFailRoute && !hasPaymentKey && failCode != null && failCode.isNotEmpty) {
-      return const TossPaymentWebViewPopResult(
-        result: TossPaymentWebViewResult.failed,
-      );
-    }
+    final failCode = _decodedQueryParam(uri, 'code');
 
     if (onSuccessRoute && hasPaymentKey) {
-      final orderId = uri?.queryParameters['orderId']?.trim();
-      final amountRaw = uri?.queryParameters['amount'];
+      final orderId = _decodedQueryParam(uri, 'orderId');
+      final amountRaw = _decodedQueryParam(uri, 'amount');
       final parsedAmount = amountRaw != null ? int.tryParse(amountRaw) : null;
       return TossPaymentWebViewPopResult(
         result: TossPaymentWebViewResult.success,
@@ -58,10 +72,12 @@ class TossPaymentRedirect {
       );
     }
 
-    if (onFailRoute && failUrl != successUrl) {
-      return const TossPaymentWebViewPopResult(
-        result: TossPaymentWebViewResult.failed,
-      );
+    if (!hasPaymentKey &&
+        (onFailRoute ||
+            (failCode != null &&
+                failCode.isNotEmpty &&
+                (onSuccessRoute || onFailRoute)))) {
+      return _failedPop(uri);
     }
 
     return null;

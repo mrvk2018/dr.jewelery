@@ -92,6 +92,27 @@ async function markDraftFailed(
     .eq("id", draftId);
 }
 
+function isDraftAlreadyConfirmed(status: string): boolean {
+  return status === "confirmed" || status === "fulfilled";
+}
+
+function tossErrorCode(body: unknown): string | null {
+  if (!body || typeof body !== "object") return null;
+  const code = (body as { code?: string }).code;
+  if (typeof code !== "string") return null;
+  const trimmed = code.trim();
+  return trimmed.length > 0 ? trimmed : null;
+}
+
+function isAlreadyProcessedTossError(code: string | null): boolean {
+  if (!code) return false;
+  return (
+    code === "ALREADY_PROCESSED_PAYMENT" ||
+    code === "ALREADY_PROCESSED" ||
+    code === "PAYMENT_ALREADY_PROCESSED"
+  );
+}
+
 Deno.serve(async (req: Request): Promise<Response> => {
   if (req.method === "OPTIONS") {
     return new Response("ok", { headers: corsHeaders });
@@ -181,6 +202,15 @@ Deno.serve(async (req: Request): Promise<Response> => {
       );
     }
 
+    if (isDraftAlreadyConfirmed(draft.status)) {
+      return jsonResponse({
+        success: true,
+        alreadyConfirmed: true,
+        orderId: draft.id,
+        status: draft.status,
+      });
+    }
+
     const tossResult = await confirmWithToss(
       tossSecret,
       paymentKey,
@@ -189,6 +219,29 @@ Deno.serve(async (req: Request): Promise<Response> => {
     );
 
     if (!tossResult.ok) {
+      const tossCode = tossErrorCode(tossResult.body);
+      if (isAlreadyProcessedTossError(tossCode)) {
+        const { data: redraftRow, error: redraftError } = await supabase
+          .from("order_drafts")
+          .select("id, status")
+          .eq("id", orderId)
+          .maybeSingle();
+
+        if (!redraftError && redraftRow) {
+          const redraftStatus = String(
+            (redraftRow as { status?: string }).status ?? "",
+          );
+          if (isDraftAlreadyConfirmed(redraftStatus)) {
+            return jsonResponse({
+              success: true,
+              alreadyConfirmed: true,
+              orderId: (redraftRow as { id: string }).id,
+              status: redraftStatus,
+            });
+          }
+        }
+      }
+
       await markDraftFailed(supabase, orderId);
       return jsonResponse(
         {

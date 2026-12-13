@@ -12,12 +12,16 @@ class TossPaymentWebViewPopResult {
     this.paymentKey,
     this.orderId,
     this.amount,
+    this.errorCode,
+    this.errorMessage,
   });
 
   final TossPaymentWebViewResult result;
   final String? paymentKey;
   final String? orderId;
   final int? amount;
+  final String? errorCode;
+  final String? errorMessage;
 
   bool get hasConfirmPayload =>
       paymentKey != null &&

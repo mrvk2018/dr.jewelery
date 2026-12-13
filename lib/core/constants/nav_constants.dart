@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 
 /// Константы нижней навигации приложения.
 abstract final class NavConstants {
+  static const int cartTabIndex = 2;
+
   static const List<NavTabItem> tabs = [
     NavTabItem(
       label: 'Главная',

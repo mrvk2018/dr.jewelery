@@ -5,6 +5,20 @@ class TossPaymentWidgetHtml {
   static const tossSdkUrl = 'https://js.tosspayments.com/v2/standard';
   static const documentBaseUrl = 'https://js.tosspayments.com/';
 
+  /// Base URL для [loadHtmlString] на Android/iOS (совпадает с origin HTTPS redirect).
+  static const mobileDocumentBaseUrl =
+      'https://drjewelry-store.github.io/';
+
+  static final RegExp _customerEmailPattern = RegExp(
+    r'^[^@\s]+@[^@\s]+\.[^@\s]+$',
+  );
+
+  static bool _isValidCustomerEmail(String email) {
+    final trimmed = email.trim();
+    if (trimmed.isEmpty) return false;
+    return _customerEmailPattern.hasMatch(trimmed);
+  }
+
   static String _escapeJsString(String value) {
     return value
         .replaceAll('\\', r'\\')
@@ -72,10 +86,12 @@ class TossPaymentWidgetHtml {
     final jsCustomerEmail = _escapeJsString(customerEmail);
     final jsPaymentSelector = _escapeJsString(paymentMethodSelector);
     final jsAgreementSelector = _escapeJsString(agreementSelector);
-    final customerFieldsJs = (customerName.isNotEmpty || customerEmail.isNotEmpty)
+    final includeCustomerName = customerName.trim().isNotEmpty;
+    final includeCustomerEmail = _isValidCustomerEmail(customerEmail);
+    final customerFieldsJs = (includeCustomerName || includeCustomerEmail)
         ? '''
-          customerName: "$jsCustomerName",
-          customerEmail: "$jsCustomerEmail",
+          ${includeCustomerName ? 'customerName: "$jsCustomerName",' : ''}
+          ${includeCustomerEmail ? 'customerEmail: "$jsCustomerEmail",' : ''}
         '''
         : '';
 
@@ -95,12 +111,45 @@ class TossPaymentWidgetHtml {
     function notifyTossReady() {
       tossPostMessage({ source: 'dr-jewelry-toss', type: 'ready' });
     }
+    function notifyTossPaymentError(code, message) {
+      tossPostMessage({
+        source: 'dr-jewelry-toss',
+        type: 'request-error',
+        code: code || '',
+        message: message || ''
+      });
+    }
+    function notifyTossSdkLoadFailed() {
+      var code = "SDK_LOAD_FAILED";
+      var message = "Не удалось загрузить платёжный модуль Toss Payments";
+      notifyTossPaymentError(code, message);
+    }
 '''
         : '''
-    function notifyTossReady() {
+    function notifyTossBridge(payload) {
       if (typeof TossBridge !== "undefined") {
-        TossBridge.postMessage("ready");
+        try {
+          TossBridge.postMessage(JSON.stringify(payload));
+        } catch (bridgeErr) {
+          console.error("TossBridge post:", bridgeErr);
+        }
       }
+    }
+    function notifyTossReady() {
+      notifyTossBridge({ type: "ready" });
+    }
+    function notifyTossPaymentError(code, message) {
+      notifyTossBridge({
+        type: "request-error",
+        code: code || "",
+        message: message || ""
+      });
+    }
+    function notifyTossSdkLoadFailed() {
+      notifyTossPaymentError(
+        "SDK_LOAD_FAILED",
+        "Не удалось загрузить платёжный модуль Toss Payments"
+      );
     }
 ''';
 
@@ -136,10 +185,14 @@ class TossPaymentWidgetHtml {
         notifyTossReady();
         console.log("Toss widgets ready");
       } catch (error) {
+        var code = (error && error.code) ? String(error.code) : "";
         var msg = (error && error.message) ? error.message : String(error);
-        console.error("Toss init error:", msg);
+        console.error("Toss init error:", code, msg);
         if (typeof tossPostMessage === 'function') {
-          tossPostMessage({ source: 'dr-jewelry-toss', type: 'error', message: msg });
+          tossPostMessage({ source: 'dr-jewelry-toss', type: 'error', code: code, message: msg });
+        }
+        if (typeof notifyTossPaymentError === 'function') {
+          notifyTossPaymentError(code, msg);
         }
       }
     }
@@ -151,6 +204,9 @@ class TossPaymentWidgetHtml {
           console.error(notReady);
           if (typeof tossPostMessage === 'function') {
             tossPostMessage({ source: 'dr-jewelry-toss', type: 'request-error', message: notReady });
+          }
+          if (typeof notifyTossPaymentError === 'function') {
+            notifyTossPaymentError("NOT_READY", notReady);
           }
           return;
         }
@@ -170,10 +226,14 @@ class TossPaymentWidgetHtml {
           $cardAppSchemeJs
         });
       } catch (error) {
+        var code = (error && error.code) ? String(error.code) : "";
         var msg = (error && error.message) ? error.message : String(error);
-        console.error("requestPayment error:", msg);
+        console.error("requestPayment error:", code, msg);
         if (typeof tossPostMessage === 'function') {
-          tossPostMessage({ source: 'dr-jewelry-toss', type: 'request-error', message: msg });
+          tossPostMessage({ source: 'dr-jewelry-toss', type: 'request-error', code: code, message: msg });
+        }
+        if (typeof notifyTossPaymentError === 'function') {
+          notifyTossPaymentError(code, msg);
         }
       }
     }
@@ -199,16 +259,32 @@ class TossPaymentWidgetHtml {
         initToss();
         return;
       }
+      var sdkLoaded = false;
+      var sdkTimeoutId = setTimeout(function() {
+        if (sdkLoaded) return;
+        console.error("Toss SDK load timeout");
+        notifyTossSdkLoadFailed();
+      }, 15000);
+      function clearSdkLoadTimer() {
+        if (sdkTimeoutId) {
+          clearTimeout(sdkTimeoutId);
+          sdkTimeoutId = null;
+        }
+      }
       var script = document.createElement('script');
       script.src = TOSS_SDK_URL;
       script.async = true;
       script.setAttribute('data-toss-sdk', '1');
-      script.onload = function() { initToss(); };
+      script.onload = function() {
+        sdkLoaded = true;
+        clearSdkLoadTimer();
+        initToss();
+      };
       script.onerror = function() {
+        sdkLoaded = true;
+        clearSdkLoadTimer();
         console.error("Failed to load Toss SDK");
-        if (typeof tossPostMessage === 'function') {
-          tossPostMessage({ source: 'dr-jewelry-toss', type: 'error', message: 'sdk_load_failed' });
-        }
+        notifyTossSdkLoadFailed();
       };
       document.head.appendChild(script);
     }

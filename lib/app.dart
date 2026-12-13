@@ -106,11 +106,22 @@ class _JewelrySunlightAppState extends State<JewelrySunlightApp> {
         feedbackController.load(),
         favoritesController.load(),
       ]);
+      ReferralLinkService.bindSession(
+        cart: cartController,
+        database: database,
+      );
       await cartController.load();
+      await ReferralLinkService.applyPendingSellerPromoToCart();
       if (profileController.isAuthenticated) {
         await ReferralLinkService.applyPendingIfEligible();
+        await ReferralLinkService.applyPendingSellerPromoIfEligible();
         await profileController.refreshWalletFromCloud();
         await cartController.syncBonusBalanceFromProfile();
+        final sellerFromProfile =
+            profileController.user.referredBySeller?.trim();
+        if (sellerFromProfile != null && sellerFromProfile.isNotEmpty) {
+          await cartController.syncSavedSellerPromo(sellerFromProfile);
+        }
       }
       if (!mounted) return;
       setState(() {

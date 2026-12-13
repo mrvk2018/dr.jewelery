@@ -8,6 +8,7 @@ import '../../../../core/theme/seasonal_palette.dart';
 import '../../../../core/theme/seasonal_theme_controller.dart';
 import '../../../cart/presentation/pages/cart_screen.dart';
 import '../../../catalog/presentation/pages/catalog_screen.dart';
+import '../../../../shared/providers/cart_scope.dart';
 import '../../../../shared/providers/catalog_scope.dart';
 import '../../../favorites/presentation/pages/favorites_screen.dart';
 import '../../../home/presentation/pages/home_screen.dart';
@@ -56,6 +57,30 @@ class _MainScreenState extends State<MainScreen> {
     );
   }
 
+  Widget _navIcon(
+    IconData icon, {
+    required int index,
+    required int cartCount,
+  }) {
+  if (index != NavConstants.cartTabIndex || cartCount <= 0) {
+      return Icon(icon);
+    }
+    final label = cartCount > 99 ? '99+' : '$cartCount';
+    return Badge(
+      isLabelVisible: true,
+      label: Text(
+        label,
+        style: const TextStyle(
+          fontSize: 10,
+          fontWeight: FontWeight.w700,
+          color: Colors.white,
+        ),
+      ),
+      backgroundColor: const Color(0xFFE53935),
+      child: Icon(icon),
+    );
+  }
+
   void _onRootBackInvoked(bool didPop) {
     if (didPop) return;
 
@@ -95,6 +120,7 @@ class _MainScreenState extends State<MainScreen> {
         ),
         bottomNavigationBar: Builder(
           builder: (context) {
+            final cartCount = CartScope.of(context).itemCount;
             final newYear = SeasonalThemeScope.isNewYear(context);
             return Container(
           decoration: BoxDecoration(
@@ -121,8 +147,16 @@ class _MainScreenState extends State<MainScreen> {
             items: [
               for (var index = 0; index < NavConstants.tabs.length; index++)
                 BottomNavigationBarItem(
-                  icon: Icon(NavConstants.tabs[index].icon),
-                  activeIcon: Icon(NavConstants.tabs[index].activeIcon),
+                  icon: _navIcon(
+                    NavConstants.tabs[index].icon,
+                    index: index,
+                    cartCount: cartCount,
+                  ),
+                  activeIcon: _navIcon(
+                    NavConstants.tabs[index].activeIcon,
+                    index: index,
+                    cartCount: cartCount,
+                  ),
                   label: tabLabels[index],
                 ),
             ],

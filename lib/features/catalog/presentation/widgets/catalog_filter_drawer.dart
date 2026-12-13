@@ -72,13 +72,6 @@ class CatalogFilterDrawer extends StatelessWidget {
                     draftFilters: draftFilters,
                     onChanged: onDraftChanged,
                   ),
-                  const SizedBox(height: 12),
-                  CatalogSortChips(
-                    browseSort: draftFilters.browseSort,
-                    onChanged: (sort) => onDraftChanged(
-                      draftFilters.copyWith(browseSort: sort),
-                    ),
-                  ),
                   const SizedBox(height: 8),
                   _FilterExpansionSection(
                     title: catalogUiTr(CatalogUiStringKeys.price, lang),
@@ -143,26 +136,11 @@ class CatalogFilterDrawer extends StatelessWidget {
                       },
                     ),
                   ),
-                  const SizedBox(height: 8),
-                  _FilterExpansionSection(
-                    title: catalogUiTr(CatalogUiStringKeys.insert, lang),
-                    initiallyExpanded: true,
-                    child: _OptionWrap(
-                      options: CatalogInserts.items,
-                      selected: draftFilters.selectedInserts,
-                      onToggle: (value) {
-                        final updated = Set<String>.from(
-                          draftFilters.selectedInserts,
-                        );
-                        if (updated.contains(value)) {
-                          updated.remove(value);
-                        } else {
-                          updated.add(value);
-                        }
-                        onDraftChanged(
-                          draftFilters.copyWith(selectedInserts: updated),
-                        );
-                      },
+                  const SizedBox(height: 12),
+                  CatalogSortChips(
+                    browseSort: draftFilters.browseSort,
+                    onChanged: (sort) => onDraftChanged(
+                      draftFilters.copyWith(browseSort: sort),
                     ),
                   ),
                 ],

@@ -173,12 +173,6 @@ class _CatalogDesktopFilterSidebarState extends State<CatalogDesktopFilterSideba
                       draftFilters: draftFilters,
                       onChanged: (next) => _emit(next),
                     ),
-                    const SizedBox(height: 16),
-                    CatalogSortChips(
-                      browseSort: draftFilters.browseSort,
-                      onChanged: (sort) =>
-                          _emit(draftFilters.copyWith(browseSort: sort)),
-                    ),
                     const SizedBox(height: 20),
                     Text(
                       catalogUiTr(CatalogUiStringKeys.metal, lang),
@@ -316,6 +310,12 @@ class _CatalogDesktopFilterSidebarState extends State<CatalogDesktopFilterSideba
                         );
                         _emit(next, previewClient: true);
                       },
+                    ),
+                    const SizedBox(height: 20),
+                    CatalogSortChips(
+                      browseSort: draftFilters.browseSort,
+                      onChanged: (sort) =>
+                          _emit(draftFilters.copyWith(browseSort: sort)),
                     ),
                   ],
                 ),

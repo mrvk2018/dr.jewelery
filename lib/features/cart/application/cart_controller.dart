@@ -271,6 +271,29 @@ class CartController extends ChangeNotifier {
     _schedulePromoResolve();
   }
 
+  /// Постоянная привязка к продавцу из профиля или deep link (?ref=промокод).
+  Future<void> syncSavedSellerPromo(String? sellerCode) async {
+    final saved = SellerItem.normalizePromoCode(sellerCode ?? '');
+    if (saved.isEmpty) return;
+    final current = SellerItem.normalizePromoCode(promoCode);
+    if (_isBuiltinPromo(current)) return;
+    if (promoStatus == CartPromoStatus.sellerApplied &&
+        current.isNotEmpty &&
+        current != saved) {
+      return;
+    }
+    if (promoStatus == CartPromoStatus.builtinApplied) return;
+    if (current == saved &&
+        (promoStatus == CartPromoStatus.sellerApplied ||
+            promoStatus == CartPromoStatus.checking)) {
+      return;
+    }
+    promoCode = saved;
+    promoStatus = CartPromoStatus.idle;
+    _notifyAndPersist();
+    _schedulePromoResolve();
+  }
+
   void _clearSellerPromo() {
     sellerPromoName = '';
     sellerGoldDiscountPercent = 0;

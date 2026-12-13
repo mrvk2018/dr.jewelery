@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:app_links/app_links.dart';
 import 'package:flutter/foundation.dart';
@@ -7,6 +8,7 @@ import 'package:url_launcher/url_launcher.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 import 'package:webview_flutter_android/webview_flutter_android.dart';
 
+import '../../../../core/constants/toss_payments_config.dart';
 import '../../../../core/extensions/context_extensions.dart';
 import '../../../../core/l10n/payment_localizations.dart';
 import '../../../../core/theme/app_colors.dart';
@@ -127,11 +129,7 @@ class _TossWebViewMobilePageState extends State<_TossWebViewMobilePage> {
       })
       ..addJavaScriptChannel(
         'TossBridge',
-        onMessageReceived: (message) {
-          if (message.message == 'ready' && mounted) {
-            setState(() => _tossWidgetsReady = true);
-          }
-        },
+        onMessageReceived: (message) => _onTossBridgeMessage(message.message),
       )
       ..setNavigationDelegate(
         NavigationDelegate(
@@ -178,7 +176,10 @@ class _TossWebViewMobilePageState extends State<_TossWebViewMobilePage> {
           },
         ),
       )
-      ..loadHtmlString(html, baseUrl: TossPaymentWidgetHtml.documentBaseUrl);
+      ..loadHtmlString(
+        html,
+        baseUrl: TossPaymentWidgetHtml.mobileDocumentBaseUrl,
+      );
 
     unawaited(_configurePlatformWebView(_controller));
   }
@@ -186,16 +187,59 @@ class _TossWebViewMobilePageState extends State<_TossWebViewMobilePage> {
   Future<void> _subscribePaymentDeepLinks() async {
     if (kIsWeb) return;
     try {
-      final initial = await _appLinks.getInitialLink();
-      if (initial != null) {
-        _handleRedirectUrl(initial.toString());
-      }
       _deepLinkSubscription = _appLinks.uriLinkStream.listen((uri) {
-        _handleRedirectUrl(uri.toString());
+        final url = uri.toString();
+        if (!_shouldAcceptPaymentRedirect(url)) return;
+        _handleRedirectUrl(url);
       });
     } catch (error, stackTrace) {
       debugPrint('[TossWebView] app_links subscribe failed: $error');
       debugPrint('$stackTrace');
+    }
+  }
+
+  bool _shouldAcceptPaymentRedirect(String url) {
+    final uri = Uri.tryParse(url);
+    if (uri == null) return true;
+    final orderIdParam = uri.queryParameters['orderId']?.trim();
+    if (orderIdParam == null || orderIdParam.isEmpty) return true;
+    return orderIdParam == widget.orderId;
+  }
+
+  void _onTossBridgeMessage(String text) {
+    if (!mounted) return;
+    if (text == 'ready') {
+      setState(() => _tossWidgetsReady = true);
+      return;
+    }
+
+    Map<String, dynamic>? data;
+    try {
+      final decoded = jsonDecode(text);
+      if (decoded is Map<String, dynamic>) {
+        data = decoded;
+      } else if (decoded is Map) {
+        data = Map<String, dynamic>.from(decoded);
+      }
+    } catch (_) {
+      return;
+    }
+
+    final type = data?['type']?.toString();
+    if (type == 'ready') {
+      setState(() => _tossWidgetsReady = true);
+      return;
+    }
+    if (type == 'request-error' || type == 'error') {
+      final code = data!['code']?.toString().trim();
+      final message = data['message']?.toString().trim();
+      _complete(
+        TossPaymentWebViewPopResult(
+          result: TossPaymentWebViewResult.failed,
+          errorCode: code != null && code.isNotEmpty ? code : null,
+          errorMessage: message != null && message.isNotEmpty ? message : null,
+        ),
+      );
     }
   }
 
@@ -353,19 +397,26 @@ class _TossWebViewMobilePageState extends State<_TossWebViewMobilePage> {
     }
     setState(() => _isLoading = false);
     _complete(
-      const TossPaymentWebViewPopResult(
+      TossPaymentWebViewPopResult(
         result: TossPaymentWebViewResult.failed,
+        errorMessage: reason,
       ),
     );
   }
 
   bool _handleRedirectUrl(String url) {
     if (_isCompleting) return true;
+    if (!_shouldAcceptPaymentRedirect(url)) return false;
 
-    final popResult = TossPaymentRedirect.resultFromRedirectUrl(
+    var popResult = TossPaymentRedirect.resultFromRedirectUrl(
       url: url,
       successUrl: widget.successUrl,
       failUrl: widget.failUrl,
+    );
+    popResult ??= TossPaymentRedirect.resultFromRedirectUrl(
+      url: url,
+      successUrl: TossPaymentsConfig.nativeAppSchemeSuccessUrl,
+      failUrl: TossPaymentsConfig.nativeAppSchemeFailUrl,
     );
     if (popResult == null) {
       return false;

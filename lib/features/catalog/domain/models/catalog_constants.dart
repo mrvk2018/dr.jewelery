@@ -5,6 +5,9 @@ abstract final class CatalogCategories {
   static const earrings = 'Серьги';
   static const chains = 'Цепи';
   static const pendants = 'Подвески';
+  static const crosses = 'Кресты';
+  static const necklaces = 'Колье';
+  static const piercing = 'Пирсинг';
   static const bracelets = 'Браслеты';
 
   static const List<String> items = [
@@ -12,6 +15,9 @@ abstract final class CatalogCategories {
     earrings,
     chains,
     pendants,
+    crosses,
+    necklaces,
+    piercing,
     bracelets,
   ];
 }
@@ -42,12 +48,13 @@ enum CatalogSizeGridKind { hidden, ringsAndBracelets, chains, both }
 CatalogSizeGridKind catalogSizeGridKind(Set<String> categories) {
   final ringsOrBracelets = categories.contains(CatalogCategories.rings) ||
       categories.contains(CatalogCategories.bracelets);
-  final chains = categories.contains(CatalogCategories.chains);
-  if (categories.isEmpty || (ringsOrBracelets && chains)) {
+  final chainsOrNecklaces = categories.contains(CatalogCategories.chains) ||
+      categories.contains(CatalogCategories.necklaces);
+  if (categories.isEmpty || (ringsOrBracelets && chainsOrNecklaces)) {
     return CatalogSizeGridKind.both;
   }
   if (ringsOrBracelets) return CatalogSizeGridKind.ringsAndBracelets;
-  if (chains) return CatalogSizeGridKind.chains;
+  if (chainsOrNecklaces) return CatalogSizeGridKind.chains;
   return CatalogSizeGridKind.hidden;
 }
 

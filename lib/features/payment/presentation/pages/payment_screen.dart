@@ -185,6 +185,17 @@ class _PaymentScreenState extends State<PaymentScreen> {
     }
   }
 
+  String _tossWebViewFailureMessage(TossPaymentWebViewPopResult pop) {
+    final code = pop.errorCode?.trim();
+    final msg = pop.errorMessage?.trim();
+    if (code != null && code.isNotEmpty && msg != null && msg.isNotEmpty) {
+      return '[$code] $msg';
+    }
+    if (msg != null && msg.isNotEmpty) return msg;
+    if (code != null && code.isNotEmpty) return '[$code]';
+    return tr(PaymentStringKeys.paymentFailed);
+  }
+
   Future<void> _returnToCartAfterPaymentFailure(String message) async {
     await _releaseReservedCart();
     if (!mounted) return;
@@ -345,9 +356,7 @@ class _PaymentScreenState extends State<PaymentScreen> {
       }
 
       if (pop.result == TossPaymentWebViewResult.failed) {
-        await _returnToCartAfterPaymentFailure(
-          tr(PaymentStringKeys.paymentFailed),
-        );
+        await _returnToCartAfterPaymentFailure(_tossWebViewFailureMessage(pop));
         return;
       }
 

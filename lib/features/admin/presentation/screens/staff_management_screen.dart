@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
+import '../../../../core/constants/app_constants.dart';
 import '../../../../core/services/database_service.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_typography.dart';
@@ -118,6 +120,21 @@ class _StaffManagementScreenState extends State<StaffManagementScreen>
       ),
     );
   }
+}
+
+Future<void> _copySellerReferralLink(
+  BuildContext context,
+  String promoCode,
+) async {
+  final link = AppConstants.sellerReferralLink(promoCode);
+  await Clipboard.setData(ClipboardData(text: link));
+  if (!context.mounted) return;
+  ScaffoldMessenger.of(context).showSnackBar(
+    SnackBar(
+      content: Text('Ссылка скопирована: $link'),
+      behavior: SnackBarBehavior.floating,
+    ),
+  );
 }
 
 class _StaffListTab extends StatelessWidget {
@@ -253,14 +270,39 @@ class _StaffListTab extends StatelessWidget {
                                 ),
                                 isThreeLine: true,
                                 trailing: narrow
-                                    ? IconButton(
-                                        tooltip: 'Редактировать',
-                                        onPressed: () => onEdit(seller),
-                                        icon: const Icon(Icons.edit_outlined),
+                                    ? Row(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          if (seller.isActive)
+                                            IconButton(
+                                              tooltip: 'Реф. ссылка',
+                                              onPressed: () =>
+                                                  _copySellerReferralLink(
+                                                context,
+                                                seller.promoCode,
+                                              ),
+                                              icon: const Icon(Icons.link),
+                                            ),
+                                          IconButton(
+                                            tooltip: 'Редактировать',
+                                            onPressed: () => onEdit(seller),
+                                            icon:
+                                                const Icon(Icons.edit_outlined),
+                                          ),
+                                        ],
                                       )
                                     : Row(
                                   mainAxisSize: MainAxisSize.min,
                                   children: [
+                                    if (seller.isActive)
+                                      IconButton(
+                                        tooltip: 'Реф. ссылка',
+                                        onPressed: () => _copySellerReferralLink(
+                                          context,
+                                          seller.promoCode,
+                                        ),
+                                        icon: const Icon(Icons.copy),
+                                      ),
                                     Chip(
                                       label: Text(
                                         seller.isActive ? 'Активен' : 'Отключён',

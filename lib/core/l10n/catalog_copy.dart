@@ -164,6 +164,13 @@ const catalogAttributeTranslations = <String, Map<String, String>>{
     AppLocaleCodes.en: 'Pendants',
     AppLocaleCodes.uz: 'Osmalar',
   },
+  'Кресты': {
+    AppLocaleCodes.ru: 'Кресты',
+    AppLocaleCodes.kk: 'Крестер',
+    AppLocaleCodes.ko: '십자가',
+    AppLocaleCodes.en: 'Crosses',
+    AppLocaleCodes.uz: 'Xochlar',
+  },
   'Браслеты': {
     AppLocaleCodes.ru: 'Браслеты',
     AppLocaleCodes.kk: 'Білезіктер',

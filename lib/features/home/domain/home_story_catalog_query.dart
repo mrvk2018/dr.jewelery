@@ -43,7 +43,8 @@ class HomeStoryCatalogQuery {
         );
       case 'chains':
         return const HomeStoryCatalogQuery(
-          categoryIlikePatterns: ['%Цеп%', '%Chain%'],
+          categories: [CatalogCategories.chains],
+          categoryIlikePatterns: ['%Цеп%', '%Chain%', '%Гайтан%'],
         );
       case 'gold':
         return const HomeStoryCatalogQuery(

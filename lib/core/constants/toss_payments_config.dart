@@ -1,6 +1,6 @@
 /// Публичный client key Payment Widget v2 (Toss live).
 abstract final class TossPaymentsConfig {
-  static const tossClientKey = 'live_gck_QbgMGZzorzeXBJWY4QlVVi5E1em4';
+  static const tossClientKey = 'live_gck_QbgMGZzorzeXBJWY4QlvVl5E1em4';
 
   /// HTTPS return URLs для Toss SDK v2 на Android/iOS (Live требует http(s), не custom scheme).
   static const mobilePaymentReturnOrigin =

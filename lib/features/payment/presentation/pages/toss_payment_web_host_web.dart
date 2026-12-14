@@ -13,6 +13,7 @@ import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_typography.dart';
 import 'toss_payment_web_view_types.dart';
 import 'toss_payment_widget_html.dart';
+import '../widgets/toss_payment_cheat_sheet.dart';
 
 int _tossViewId = 0;
 
@@ -249,6 +250,7 @@ class _TossPaymentWebHostState extends State<TossPaymentWebHost> {
         ),
         body: Column(
           children: [
+            const TossPaymentCheatSheetTopBar(),
             if (_requestError != null)
               Material(
                 color: AppColors.saleRed.withValues(alpha: 0.12),
@@ -302,37 +304,47 @@ class _TossPaymentWebHostState extends State<TossPaymentWebHost> {
             ),
             SafeArea(
               top: false,
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
-                child: SizedBox(
-                  width: double.infinity,
-                  height: 48,
-                  child: ElevatedButton(
-                    onPressed: _tossWidgetsReady ? _submitPayment : null,
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: AppColors.accent,
-                      foregroundColor: AppColors.textOnAccent,
-                      disabledBackgroundColor:
-                          AppColors.accent.withValues(alpha: 0.35),
-                      elevation: 0,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  TossPaymentPayArrowHint(visible: _tossWidgetsReady),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+                    child: SizedBox(
+                      width: double.infinity,
+                      height: 48,
+                      child: ElevatedButton(
+                        onPressed:
+                            _tossWidgetsReady ? _submitPayment : null,
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: AppColors.accent,
+                          foregroundColor: AppColors.textOnAccent,
+                          disabledBackgroundColor:
+                              AppColors.accent.withValues(alpha: 0.35),
+                          elevation: 0,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                        ),
+                        child: Text(
+                          _tossWidgetsReady
+                              ? paymentTr(
+                                  PaymentStringKeys.tossPayButton,
+                                  lang,
+                                )
+                              : paymentTr(
+                                  PaymentStringKeys.tossLoadingWidgets,
+                                  lang,
+                                ),
+                          style: AppTypography.caption(
+                            fontWeight: FontWeight.w700,
+                            color: AppColors.textOnAccent,
+                          ).copyWith(fontSize: 15),
+                        ),
                       ),
                     ),
-                    child: Text(
-                      _tossWidgetsReady
-                          ? paymentTr(PaymentStringKeys.tossPayButton, lang)
-                          : paymentTr(
-                              PaymentStringKeys.tossLoadingWidgets,
-                              lang,
-                            ),
-                      style: AppTypography.caption(
-                        fontWeight: FontWeight.w700,
-                        color: AppColors.textOnAccent,
-                      ).copyWith(fontSize: 15),
-                    ),
                   ),
-                ),
+                ],
               ),
             ),
           ],

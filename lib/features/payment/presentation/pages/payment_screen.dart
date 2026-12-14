@@ -23,6 +23,7 @@ import '../../domain/models/payment_models.dart';
 import '../../domain/utils/order_draft_payload_builder.dart';
 import '../../domain/models/toss_payment_request.dart';
 import '../widgets/payment_loading_overlay.dart';
+import '../widgets/toss_payment_cheat_sheet.dart';
 import 'payment_failure_screen.dart';
 import 'payment_success_screen.dart';
 import 'toss_web_view_page.dart';
@@ -561,15 +562,8 @@ class _PaymentScreenState extends State<PaymentScreen>
                         ),
                       ),
                     ),
-                    const SizedBox(height: 24),
-                    Text(
-                      tr(PaymentStringKeys.tossMethodHint),
-                      textAlign: TextAlign.center,
-                      style: AppTypography.productMeta().copyWith(
-                        fontSize: 14,
-                        height: 1.45,
-                      ),
-                    ),
+                    const SizedBox(height: 20),
+                    const TossPaymentCheatSheet(),
                   ],
                 ),
               ),

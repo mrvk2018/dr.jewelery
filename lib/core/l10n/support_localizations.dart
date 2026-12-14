@@ -13,6 +13,14 @@ abstract final class SupportStringKeys {
   static const contactSellerFallback = 'contact_seller_fallback';
   static const contactCopied = 'contact_copied';
   static const contactUnavailable = 'contact_unavailable';
+  static const contactBrandSupportTitle = 'contact_brand_support_title';
+  static const contactYourConsultant = 'contact_your_consultant';
+  static const contactPhoneLabel = 'contact_phone_label';
+  static const contactCallAction = 'contact_call_action';
+  static const contactSmsAction = 'contact_sms_action';
+  static const contactWhatsAppAction = 'contact_whatsapp_action';
+  static const contactCopyForTgKakao = 'contact_copy_for_tg_kakao';
+  static const contactOpenMessengerAction = 'contact_open_messenger_action';
   static const installAppTitle = 'install_app_title';
   static const installAppAndroid = 'install_app_android';
   static const installAppAndroidHint = 'install_app_android_hint';
@@ -103,6 +111,62 @@ const supportLocalizations = <String, Map<String, String>>{
     'ko': '지원 연락처를 불러올 수 없습니다.',
     'en': 'Support contact is temporarily unavailable.',
     'uz': 'Qo\'llab-quvvatlash kontakti mavjud emas.',
+  },
+  SupportStringKeys.contactBrandSupportTitle: {
+    'ru': 'Поддержка Dr. Jewelry',
+    'kk': 'Dr. Jewelry қолдауы',
+    'ko': '닥터 유벨리르카 고객지원',
+    'en': 'Dr. Jewelry Support',
+    'uz': 'Dr. Jewelry qo\'llab-quvvatlash',
+  },
+  SupportStringKeys.contactYourConsultant: {
+    'ru': 'Ваш консультант: {name}',
+    'kk': 'Кеңесшіңіз: {name}',
+    'ko': '담당 상담원: {name}',
+    'en': 'Your consultant: {name}',
+    'uz': 'Sizning maslahatchingiz: {name}',
+  },
+  SupportStringKeys.contactPhoneLabel: {
+    'ru': 'Телефон',
+    'kk': 'Телефон',
+    'ko': '전화번호',
+    'en': 'Phone',
+    'uz': 'Telefon',
+  },
+  SupportStringKeys.contactCallAction: {
+    'ru': 'Позвонить',
+    'kk': 'Қоңырау шалу',
+    'ko': '전화 걸기',
+    'en': 'Call',
+    'uz': 'Qo\'ng\'iroq qilish',
+  },
+  SupportStringKeys.contactSmsAction: {
+    'ru': 'SMS',
+    'kk': 'SMS',
+    'ko': '문자(SMS)',
+    'en': 'SMS',
+    'uz': 'SMS',
+  },
+  SupportStringKeys.contactWhatsAppAction: {
+    'ru': 'WhatsApp',
+    'kk': 'WhatsApp',
+    'ko': 'WhatsApp',
+    'en': 'WhatsApp',
+    'uz': 'WhatsApp',
+  },
+  SupportStringKeys.contactCopyForTgKakao: {
+    'ru': 'Скопировать номер (для Telegram / KakaoTalk)',
+    'kk': 'Нөмірді көшіру (Telegram / KakaoTalk)',
+    'ko': '번호 복사 (텔레그램 / 카카오톡용)',
+    'en': 'Copy number (for Telegram / KakaoTalk)',
+    'uz': 'Raqamni nusxalash (Telegram / KakaoTalk)',
+  },
+  SupportStringKeys.contactOpenMessengerAction: {
+    'ru': 'Открыть мессенджер',
+    'kk': 'Мессенджерді ашу',
+    'ko': '메신저 열기',
+    'en': 'Open messenger',
+    'uz': 'Messengerni ochish',
   },
   SupportStringKeys.installAppTitle: {
     'ru': 'Установить приложение',

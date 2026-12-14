@@ -18,6 +18,7 @@ import 'toss_payment_web_host_stub.dart'
     if (dart.library.html) 'toss_payment_web_host_web.dart';
 import 'toss_payment_web_view_types.dart';
 import 'toss_payment_widget_html.dart';
+import '../widgets/toss_payment_cheat_sheet.dart';
 
 export 'toss_payment_web_view_types.dart';
 
@@ -460,6 +461,7 @@ class _TossWebViewMobilePageState extends State<_TossWebViewMobilePage> {
         ),
         body: Column(
           children: [
+            const TossPaymentCheatSheetTopBar(),
             Expanded(
               child: Stack(
                 children: [
@@ -473,40 +475,47 @@ class _TossWebViewMobilePageState extends State<_TossWebViewMobilePage> {
             ),
             SafeArea(
               top: false,
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
-                child: SizedBox(
-                  width: double.infinity,
-                  height: 48,
-                  child: ElevatedButton(
-                    onPressed: _tossWidgetsReady ? _submitPayment : null,
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: AppColors.accent,
-                      foregroundColor: AppColors.textOnAccent,
-                      disabledBackgroundColor:
-                          AppColors.accent.withValues(alpha: 0.35),
-                      elevation: 0,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  TossPaymentPayArrowHint(visible: _tossWidgetsReady),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+                    child: SizedBox(
+                      width: double.infinity,
+                      height: 48,
+                      child: ElevatedButton(
+                        onPressed:
+                            _tossWidgetsReady ? _submitPayment : null,
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: AppColors.accent,
+                          foregroundColor: AppColors.textOnAccent,
+                          disabledBackgroundColor:
+                              AppColors.accent.withValues(alpha: 0.35),
+                          elevation: 0,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                        ),
+                        child: Text(
+                          _tossWidgetsReady
+                              ? paymentTr(
+                                  PaymentStringKeys.tossPayButton,
+                                  context.langCode,
+                                )
+                              : paymentTr(
+                                  PaymentStringKeys.tossLoadingWidgets,
+                                  context.langCode,
+                                ),
+                          style: AppTypography.caption(
+                            fontWeight: FontWeight.w700,
+                            color: AppColors.textOnAccent,
+                          ).copyWith(fontSize: 15),
+                        ),
                       ),
                     ),
-                    child: Text(
-                      _tossWidgetsReady
-                          ? paymentTr(
-                              PaymentStringKeys.tossPayButton,
-                              context.langCode,
-                            )
-                          : paymentTr(
-                              PaymentStringKeys.tossLoadingWidgets,
-                              context.langCode,
-                            ),
-                      style: AppTypography.caption(
-                        fontWeight: FontWeight.w700,
-                        color: AppColors.textOnAccent,
-                      ).copyWith(fontSize: 15),
-                    ),
                   ),
-                ),
+                ],
               ),
             ),
           ],

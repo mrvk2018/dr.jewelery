@@ -51,6 +51,11 @@ class HomeStoriesSection extends StatelessWidget {
         icon: Icons.tonality_outlined,
       ),
       story(
+        filterKey: 'giltSilver',
+        title: l10n.filterGiltSilver,
+        icon: Icons.auto_awesome_outlined,
+      ),
+      story(
         filterKey: 'all',
         title: l10n.filterAll,
         icon: Icons.grid_view_rounded,

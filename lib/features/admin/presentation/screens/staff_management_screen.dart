@@ -1,3 +1,4 @@
+import 'package:barcode/barcode.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -133,6 +134,43 @@ Future<void> _copySellerReferralLink(
     SnackBar(
       content: Text('Ссылка скопирована: $link'),
       behavior: SnackBarBehavior.floating,
+    ),
+  );
+}
+
+Future<void> _showSellerReferralQrDialog(
+  BuildContext context,
+  String promoCode,
+) async {
+  final link = AppConstants.sellerReferralLink(promoCode);
+  await showDialog<void>(
+    context: context,
+    builder: (dialogContext) => AlertDialog(
+      title: const Text('QR-код реферальной ссылки'),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          _SellerReferralQrImage(data: link, size: 220),
+          const SizedBox(height: 12),
+          SelectableText(link, style: AppTypography.productMeta()),
+          const SizedBox(height: 10),
+          Text(
+            'Единая ссылка и QR для iPhone (Safari) и Android — '
+            'открывает витрину сразу в браузере без скачивания.',
+            style: AppTypography.productMeta().copyWith(height: 1.4),
+          ),
+        ],
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => _copySellerReferralLink(dialogContext, promoCode),
+          child: const Text('Скопировать ссылку'),
+        ),
+        FilledButton(
+          onPressed: () => Navigator.pop(dialogContext),
+          child: const Text('Готово'),
+        ),
+      ],
     ),
   );
 }
@@ -273,7 +311,16 @@ class _StaffListTab extends StatelessWidget {
                                     ? Row(
                                         mainAxisSize: MainAxisSize.min,
                                         children: [
-                                          if (seller.isActive)
+                                          if (seller.isActive) ...[
+                                            IconButton(
+                                              tooltip: 'QR-код',
+                                              onPressed: () =>
+                                                  _showSellerReferralQrDialog(
+                                                context,
+                                                seller.promoCode,
+                                              ),
+                                              icon: const Icon(Icons.qr_code),
+                                            ),
                                             IconButton(
                                               tooltip: 'Реф. ссылка',
                                               onPressed: () =>
@@ -283,6 +330,7 @@ class _StaffListTab extends StatelessWidget {
                                               ),
                                               icon: const Icon(Icons.link),
                                             ),
+                                          ],
                                           IconButton(
                                             tooltip: 'Редактировать',
                                             onPressed: () => onEdit(seller),
@@ -294,7 +342,16 @@ class _StaffListTab extends StatelessWidget {
                                     : Row(
                                   mainAxisSize: MainAxisSize.min,
                                   children: [
-                                    if (seller.isActive)
+                                    if (seller.isActive) ...[
+                                      IconButton(
+                                        tooltip: 'QR-код',
+                                        onPressed: () =>
+                                            _showSellerReferralQrDialog(
+                                          context,
+                                          seller.promoCode,
+                                        ),
+                                        icon: const Icon(Icons.qr_code),
+                                      ),
                                       IconButton(
                                         tooltip: 'Реф. ссылка',
                                         onPressed: () => _copySellerReferralLink(
@@ -303,6 +360,7 @@ class _StaffListTab extends StatelessWidget {
                                         ),
                                         icon: const Icon(Icons.copy),
                                       ),
+                                    ],
                                     Chip(
                                       label: Text(
                                         seller.isActive ? 'Активен' : 'Отключён',
@@ -873,6 +931,8 @@ class _StaffUpsertDialogState extends State<_StaffUpsertDialog> {
   late final TextEditingController _appSilverCommissionController;
   late final TextEditingController _appGoldDiscountController;
   late final TextEditingController _appSilverDiscountController;
+  late final TextEditingController _phoneController;
+  late final TextEditingController _messengerController;
   late bool _isActive;
   bool _resetPin = false;
   final _loginPasswordController = TextEditingController();
@@ -912,6 +972,9 @@ class _StaffUpsertDialogState extends State<_StaffUpsertDialog> {
       text:
           existing != null ? '${existing.appSilverBuyerDiscountPercent}' : '0',
     );
+    _phoneController = TextEditingController(text: existing?.phone ?? '');
+    _messengerController =
+        TextEditingController(text: existing?.messengerContact ?? '');
     _isActive = existing?.isActive ?? true;
   }
 
@@ -925,6 +988,8 @@ class _StaffUpsertDialogState extends State<_StaffUpsertDialog> {
     _appSilverCommissionController.dispose();
     _appGoldDiscountController.dispose();
     _appSilverDiscountController.dispose();
+    _phoneController.dispose();
+    _messengerController.dispose();
     _loginPasswordController.dispose();
     super.dispose();
   }
@@ -992,6 +1057,8 @@ class _StaffUpsertDialogState extends State<_StaffUpsertDialog> {
         appSilverBuyerDiscountPercent: appSilverDisc!,
         loginPassword: loginPassword.isEmpty ? null : loginPassword,
         resetPin: _resetPin,
+        phone: _phoneController.text.trim(),
+        messengerContact: _messengerController.text.trim(),
       );
       if (!mounted) return;
       Navigator.pop(context, true);
@@ -1041,6 +1108,23 @@ class _StaffUpsertDialogState extends State<_StaffUpsertDialog> {
               ),
               textCapitalization: TextCapitalization.characters,
               maxLength: 6,
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: _phoneController,
+              decoration: const InputDecoration(
+                labelText: 'Телефон (поддержка клиентов)',
+                border: OutlineInputBorder(),
+              ),
+              keyboardType: TextInputType.phone,
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: _messengerController,
+              decoration: const InputDecoration(
+                labelText: 'Контакт мессенджера (WhatsApp / Kakao)',
+                border: OutlineInputBorder(),
+              ),
             ),
             const SizedBox(height: 16),
             Text(
@@ -1176,4 +1260,47 @@ class _StaffUpsertDialogState extends State<_StaffUpsertDialog> {
       ],
     );
   }
+}
+
+class _SellerReferralQrImage extends StatelessWidget {
+  const _SellerReferralQrImage({required this.data, required this.size});
+
+  final String data;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    final value = data.trim();
+    if (value.isEmpty) return SizedBox(width: size, height: size);
+    final bars = Barcode.qrCode()
+        .make(value, width: size, height: size, drawText: false)
+        .whereType<BarcodeBar>()
+        .toList(growable: false);
+    return CustomPaint(
+      size: Size(size, size),
+      painter: _SellerReferralQrPainter(bars),
+    );
+  }
+}
+
+class _SellerReferralQrPainter extends CustomPainter {
+  const _SellerReferralQrPainter(this.bars);
+
+  final List<BarcodeBar> bars;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()..color = const Color(0xFF111111);
+    for (final bar in bars) {
+      if (!bar.black) continue;
+      canvas.drawRect(
+        Rect.fromLTWH(bar.left, bar.top, bar.width, bar.height),
+        paint,
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _SellerReferralQrPainter oldDelegate) =>
+      oldDelegate.bars != bars;
 }

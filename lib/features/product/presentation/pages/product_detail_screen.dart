@@ -16,6 +16,7 @@ import '../../../../shared/providers/cart_scope.dart';
 import '../../../../shared/providers/favorites_scope.dart';
 import '../../../../shared/widgets/out_of_stock_plaque.dart';
 import '../widgets/product_gallery.dart';
+import '../../../support/presentation/widgets/customer_support_contact_button.dart';
 import '../widgets/product_size_selector.dart';
 
 /// Детальная карточка ювелирного изделия.
@@ -310,6 +311,8 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                           ),
                         ],
                         if (!widget.sellerPosMode) ...[
+                          const SizedBox(height: 16),
+                          const CustomerSupportContactButton(),
                           const SizedBox(height: 20),
                           ProductSizeSelector(
                             sizes: _sizes,

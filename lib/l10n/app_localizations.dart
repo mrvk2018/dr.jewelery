@@ -332,6 +332,12 @@ abstract class AppLocalizations {
   /// **'Серебро'**
   String get filterSilver;
 
+  /// No description provided for @filterGiltSilver.
+  ///
+  /// In ru, this message translates to:
+  /// **'Позолоченное серебро'**
+  String get filterGiltSilver;
+
   /// No description provided for @productAddedToCart.
   ///
   /// In ru, this message translates to:

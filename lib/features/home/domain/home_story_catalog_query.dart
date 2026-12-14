@@ -54,6 +54,10 @@ class HomeStoryCatalogQuery {
         return const HomeStoryCatalogQuery(
           metalIlikePatterns: ['%серебр%', '%925%'],
         );
+      case 'giltSilver':
+        return const HomeStoryCatalogQuery(
+          metalIlikePatterns: ['%позолоч%'],
+        );
       case 'gifts':
         return const HomeStoryCatalogQuery(searchQuery: 'подар');
       case 'all':

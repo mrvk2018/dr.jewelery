@@ -15,6 +15,8 @@ class SellerItem {
     this.appSilverCommissionPercent = 0,
     this.appGoldBuyerDiscountPercent = 0,
     this.appSilverBuyerDiscountPercent = 0,
+    this.phone,
+    this.messengerContact,
     DateTime? createdAt,
   }) : createdAt = createdAt ?? DateTime.now();
 
@@ -29,6 +31,8 @@ class SellerItem {
   final double appSilverCommissionPercent;
   final double appGoldBuyerDiscountPercent;
   final double appSilverBuyerDiscountPercent;
+  final String? phone;
+  final String? messengerContact;
   final DateTime createdAt;
 
   bool get isSystemAdmin =>
@@ -46,6 +50,8 @@ class SellerItem {
     double? appSilverCommissionPercent,
     double? appGoldBuyerDiscountPercent,
     double? appSilverBuyerDiscountPercent,
+    String? phone,
+    String? messengerContact,
     DateTime? createdAt,
   }) {
     return SellerItem(
@@ -66,6 +72,8 @@ class SellerItem {
           appGoldBuyerDiscountPercent ?? this.appGoldBuyerDiscountPercent,
       appSilverBuyerDiscountPercent:
           appSilverBuyerDiscountPercent ?? this.appSilverBuyerDiscountPercent,
+      phone: phone ?? this.phone,
+      messengerContact: messengerContact ?? this.messengerContact,
       createdAt: createdAt ?? this.createdAt,
     );
   }
@@ -82,6 +90,8 @@ class SellerItem {
         'appSilverCommissionPercent': appSilverCommissionPercent,
         'appGoldBuyerDiscountPercent': appGoldBuyerDiscountPercent,
         'appSilverBuyerDiscountPercent': appSilverBuyerDiscountPercent,
+        if (phone != null) 'phone': phone,
+        if (messengerContact != null) 'messengerContact': messengerContact,
         'createdAt': createdAt.toIso8601String(),
       };
 
@@ -104,6 +114,8 @@ class SellerItem {
           (json['appGoldBuyerDiscountPercent'] as num?)?.toDouble() ?? 0,
       appSilverBuyerDiscountPercent:
           (json['appSilverBuyerDiscountPercent'] as num?)?.toDouble() ?? 0,
+      phone: json['phone'] as String?,
+      messengerContact: json['messengerContact'] as String?,
       createdAt: DateTime.parse(json['createdAt'] as String),
     );
   }

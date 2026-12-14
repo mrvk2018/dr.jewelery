@@ -76,4 +76,47 @@ class TossPaymentConfirmationService {
 
   bool isSuccessful(Map<String, dynamic> response) =>
       response['success'] == true;
+
+  bool isNotPaid(Map<String, dynamic> response) => response['notPaid'] == true;
+
+  /// Восстановление оплаты по `order_drafts.id`, когда нет `paymentKey` в return URL.
+  Future<Map<String, dynamic>> reconcilePaymentViaEdgeFunction({
+    required String orderId,
+  }) async {
+    if (orderId.trim().isEmpty) {
+      throw ArgumentError.value(orderId, 'orderId', 'must not be empty');
+    }
+
+    final response = await _client.functions
+        .invoke(
+          edgeFunctionName,
+          body: {
+            'orderId': orderId.trim(),
+            'action': 'reconcile',
+          },
+        )
+        .timeout(
+          confirmTimeout,
+          onTimeout: () {
+            throw TimeoutException(
+              'Проверка оплаты заняла слишком много времени. '
+              'Попробуйте «Я уже оплатил — проверить оплату».',
+            );
+          },
+        );
+
+    final data = response.data;
+    if (data is Map<String, dynamic>) {
+      return data;
+    }
+    if (data is Map) {
+      return Map<String, dynamic>.from(data);
+    }
+
+    return {
+      'success': response.status >= 200 && response.status < 300,
+      'status': response.status,
+      'data': data,
+    };
+  }
 }

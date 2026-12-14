@@ -38,6 +38,7 @@
   "filterAll": "Все",
   "filterGold": "Золото",
   "filterSilver": "Серебро",
+  "filterGiltSilver": "Позолоченное серебро",
   "productAddedToCart": "Товар добавлен в корзину",
   "productWeightGrams": "{weight} г",
   "@productWeightGrams": {

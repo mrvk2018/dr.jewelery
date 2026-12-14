@@ -95,6 +95,7 @@ abstract final class CatalogMetals {
   static const yellowGold = 'Жёлтое золото';
   static const whiteGold = 'Белое золото';
   static const silver = 'Серебро';
+  static const giltSilver = 'Позолоченное серебро';
   static const platinum = 'Платина';
 
   static const List<String> items = [
@@ -103,6 +104,7 @@ abstract final class CatalogMetals {
     yellowGold,
     whiteGold,
     silver,
+    giltSilver,
   ];
 }
 

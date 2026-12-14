@@ -56,6 +56,8 @@ abstract final class PaymentStringKeys {
   static const tossConfirmError = 'toss_confirm_error_prefix';
   static const tossClientKeyMissing = 'toss_client_key_missing';
   static const guestCustomer = 'guest_customer';
+  static const alreadyPaidRecheck = 'already_paid_recheck';
+  static const reconcilingPayment = 'reconciling_payment';
 }
 
 const paymentLocalizations = <String, Map<String, String>>{
@@ -438,6 +440,20 @@ const paymentLocalizations = <String, Map<String, String>>{
     'ko': '게스트',
     'en': 'Guest',
     'uz': 'Mehmon',
+  },
+  PaymentStringKeys.alreadyPaidRecheck: {
+    'ru': 'Я уже оплатил — проверить оплату',
+    'kk': 'Төледім — төлемді тексеру',
+    'ko': '이미 결제했습니다 — 확인',
+    'en': 'I already paid — verify payment',
+    'uz': 'To\'ladim — to\'lovni tekshirish',
+  },
+  PaymentStringKeys.reconcilingPayment: {
+    'ru': 'Проверяем статус оплаты в Toss…',
+    'kk': 'Toss-та төлем мәртебесін тексеру…',
+    'ko': 'Toss 결제 상태 확인 중…',
+    'en': 'Checking payment status with Toss…',
+    'uz': 'Toss to\'lov holatini tekshirish…',
   },
 };
 

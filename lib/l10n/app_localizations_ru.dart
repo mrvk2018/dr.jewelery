@@ -125,6 +125,9 @@ class AppLocalizationsRu extends AppLocalizations {
   String get filterSilver => 'Серебро';
 
   @override
+  String get filterGiltSilver => 'Позолоченное серебро';
+
+  @override
   String get productAddedToCart => 'Товар добавлен в корзину';
 
   @override

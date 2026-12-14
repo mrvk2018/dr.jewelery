@@ -1,3 +1,5 @@
+import 'l10n_format.dart';
+
 /// Ключи строк обратной связи.
 abstract final class SupportStringKeys {
   static const feedbackButton = 'feedback_button';
@@ -6,6 +8,17 @@ abstract final class SupportStringKeys {
   static const feedbackSend = 'feedback_send';
   static const feedbackSuccess = 'feedback_success';
   static const feedbackEmpty = 'feedback_empty';
+  static const contactSellerSupport = 'contact_seller_support';
+  static const contactAdminFallback = 'contact_admin_fallback';
+  static const contactSellerFallback = 'contact_seller_fallback';
+  static const contactCopied = 'contact_copied';
+  static const contactUnavailable = 'contact_unavailable';
+  static const installAppTitle = 'install_app_title';
+  static const installAppAndroid = 'install_app_android';
+  static const installAppAndroidHint = 'install_app_android_hint';
+  static const installAppIosTitle = 'install_app_ios_title';
+  static const installAppIosStepShare = 'install_app_ios_step_share';
+  static const installAppIosStepHome = 'install_app_ios_step_home';
 }
 
 const supportLocalizations = <String, Map<String, String>>{
@@ -56,10 +69,95 @@ const supportLocalizations = <String, Map<String, String>>{
     'en': 'Please enter your message.',
     'uz': 'Iltimos, xabar matnini kiriting.',
   },
+  SupportStringKeys.contactSellerSupport: {
+    'ru': 'Связаться с продавцом / Поддержка',
+    'kk': 'Сатушымен / қолдау',
+    'ko': '판매자 / 고객지원 문의',
+    'en': 'Contact seller / Support',
+    'uz': 'Sotuvchi / qo\'llab-quvvatlash',
+  },
+  SupportStringKeys.contactAdminFallback: {
+    'ru': 'Администратор магазина',
+    'kk': 'Дүкен әкімшісі',
+    'ko': '매장 관리자',
+    'en': 'Store admin',
+    'uz': 'Do\'kon admini',
+  },
+  SupportStringKeys.contactSellerFallback: {
+    'ru': 'Ваш продавец',
+    'kk': 'Сатушыңыз',
+    'ko': '담당 판매자',
+    'en': 'Your seller',
+    'uz': 'Sotuvchingiz',
+  },
+  SupportStringKeys.contactCopied: {
+    'ru': 'Контакт {name} скопирован: {contact}',
+    'kk': '{name} байланысы көшірілді: {contact}',
+    'ko': '{name} 연락처가 복사되었습니다: {contact}',
+    'en': 'Copied {name} contact: {contact}',
+    'uz': '{name} kontakti nusxalandi: {contact}',
+  },
+  SupportStringKeys.contactUnavailable: {
+    'ru': 'Контакт поддержки временно недоступен.',
+    'kk': 'Қолдау байланысы уақытша қолжетімсіз.',
+    'ko': '지원 연락처를 불러올 수 없습니다.',
+    'en': 'Support contact is temporarily unavailable.',
+    'uz': 'Qo\'llab-quvvatlash kontakti mavjud emas.',
+  },
+  SupportStringKeys.installAppTitle: {
+    'ru': 'Установить приложение',
+    'kk': 'Қолданбаны орнату',
+    'ko': '앱 설치',
+    'en': 'Install the app',
+    'uz': 'Ilovani o\'rnatish',
+  },
+  SupportStringKeys.installAppAndroid: {
+    'ru': 'Android',
+    'kk': 'Android',
+    'ko': 'Android',
+    'en': 'Android',
+    'uz': 'Android',
+  },
+  SupportStringKeys.installAppAndroidHint: {
+    'ru': 'Google Play — код продавца сохранится при входе',
+    'kk': 'Google Play — сатушы коды сақталады',
+    'ko': 'Google Play — 판매자 코드가 자동 저장됩니다',
+    'en': 'Google Play — your seller code is kept when you sign in',
+    'uz': 'Google Play — sotuvchi kodi saqlanadi',
+  },
+  SupportStringKeys.installAppIosTitle: {
+    'ru': 'iPhone (Safari)',
+    'kk': 'iPhone (Safari)',
+    'ko': 'iPhone (Safari)',
+    'en': 'iPhone (Safari)',
+    'uz': 'iPhone (Safari)',
+  },
+  SupportStringKeys.installAppIosStepShare: {
+    'ru': 'Нажмите «Поделиться»',
+    'kk': '«Бөлісу» батырмасын басыңыз',
+    'ko': '«공유»를 탭하세요',
+    'en': 'Tap Share',
+    'uz': '«Ulashish» ni bosing',
+  },
+  SupportStringKeys.installAppIosStepHome: {
+    'ru': 'Выберите «На экран Домой» — код продавца сохраняется автоматически',
+    'kk': '«Үй экранына» — сатушы коды автоматты сақталады',
+    'ko': '«홈 화면에 추가» — 판매자 코드가 자동 저장됩니다',
+    'en': 'Add to Home Screen — seller code is saved automatically',
+    'uz': '«Uy ekraniga» — sotuvchi kodi avtomatik saqlanadi',
+  },
 };
 
 String supportTr(String key, String languageCode) {
   return supportLocalizations[key]?[languageCode] ??
       supportLocalizations[key]?['en'] ??
       key;
+}
+
+String supportTrFormat(
+  String key,
+  String languageCode,
+  Map<String, Object?> params,
+) {
+  return formatL10n(supportTr(key, languageCode), params);
 }

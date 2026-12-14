@@ -13,6 +13,7 @@ import '../widgets/home_promo_banner.dart';
 import '../widgets/home_recommended_grid.dart';
 import '../widgets/home_stories_section.dart';
 import '../../../../shared/providers/catalog_scope.dart';
+import '../../../../shared/widgets/install_app_promo_card.dart';
 import '../../../../shared/widgets/merchant_legal_widgets.dart';
 
 /// Главный экран в стиле Dr. Jewelry: истории, баннер, рекомендации.
@@ -103,6 +104,13 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
             const SliverToBoxAdapter(child: SizedBox(height: 16)),
             SliverToBoxAdapter(child: HomeStoriesSection()),
+            const SliverToBoxAdapter(child: SizedBox(height: 12)),
+            const SliverToBoxAdapter(
+              child: Padding(
+                padding: EdgeInsets.symmetric(horizontal: 16),
+                child: InstallAppPromoCard(),
+              ),
+            ),
             const SliverToBoxAdapter(child: SizedBox(height: 20)),
             SliverToBoxAdapter(
               child: HomePromoBanner(

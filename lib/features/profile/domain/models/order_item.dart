@@ -31,6 +31,45 @@ enum OrderStatus {
   }
 }
 
+/// Позиция снимка заказа (`orders.items_snapshot`).
+class OrderLineSnapshot {
+  const OrderLineSnapshot({
+    required this.id,
+    required this.sku,
+    required this.title,
+    this.imageUrl,
+    this.weightGrams,
+    this.size,
+    this.insert,
+    this.metal,
+    this.priceKrw = 0,
+  });
+
+  final String id;
+  final String sku;
+  final String title;
+  final String? imageUrl;
+  final double? weightGrams;
+  final String? size;
+  final String? insert;
+  final String? metal;
+  final int priceKrw;
+
+  factory OrderLineSnapshot.fromJson(Map<String, dynamic> json) {
+    return OrderLineSnapshot(
+      id: json['id']?.toString() ?? '',
+      sku: json['sku']?.toString() ?? '',
+      title: json['title']?.toString() ?? '',
+      imageUrl: json['image_url']?.toString(),
+      weightGrams: (json['weight_grams'] as num?)?.toDouble(),
+      size: json['size']?.toString(),
+      insert: json['insert']?.toString(),
+      metal: json['metal']?.toString(),
+      priceKrw: (json['price_krw'] as num?)?.toInt() ?? 0,
+    );
+  }
+}
+
 /// Модель заказа для истории и админ-панели.
 class OrderItem {
   const OrderItem({
@@ -47,6 +86,16 @@ class OrderItem {
     this.recipientPhone = '',
     this.sellerCode = '',
     this.sellerName = '',
+    this.deliveryMethod = '',
+    this.customerPhone = '',
+    this.paymentMethod = '',
+    this.productsTotalKrw = 0,
+    this.discountKrw = 0,
+    this.bonusUsedKrw = 0,
+    this.itemsSnapshot = const [],
+    this.isPacked = false,
+    this.packedAt,
+    this.packedBy = '',
   });
 
   final String id;
@@ -62,6 +111,16 @@ class OrderItem {
   final String recipientPhone;
   final String sellerCode;
   final String sellerName;
+  final String deliveryMethod;
+  final String customerPhone;
+  final String paymentMethod;
+  final int productsTotalKrw;
+  final int discountKrw;
+  final int bonusUsedKrw;
+  final List<OrderLineSnapshot> itemsSnapshot;
+  final bool isPacked;
+  final DateTime? packedAt;
+  final String packedBy;
 
   bool get hasSellerAttribution =>
       sellerCode.trim().isNotEmpty || sellerName.trim().isNotEmpty;
@@ -81,6 +140,34 @@ class OrderItem {
       shippingRoadAddress.isNotEmpty ||
       shippingDetailAddress.isNotEmpty;
 
+  bool get isPickupDelivery {
+    final method = deliveryMethod.trim().toLowerCase();
+    if (method == 'pickup') return true;
+    return !hasShippingAddress && method.isEmpty;
+  }
+
+  String get displayCustomerPhone {
+    final phone = customerPhone.trim();
+    if (phone.isNotEmpty) return phone;
+    return recipientPhone.trim();
+  }
+
+  int get deliveryFeeKrw {
+    if (isPickupDelivery) return 0;
+    final products = productsTotalKrw > 0 ? productsTotalKrw : amount;
+    return (amount - products + bonusUsedKrw).clamp(0, amount);
+  }
+
+  String get packedAtLabel {
+    final at = packedAt;
+    if (at == null) return '';
+    return '${at.day.toString().padLeft(2, '0')}.'
+        '${at.month.toString().padLeft(2, '0')}.'
+        '${at.year} '
+        '${at.hour.toString().padLeft(2, '0')}:'
+        '${at.minute.toString().padLeft(2, '0')}';
+  }
+
   /// Формат для буфера обмена (админ «Скопировать адрес»).
   String get formattedShippingAddressKr {
     final lines = <String>[
@@ -95,6 +182,9 @@ class OrderItem {
 
   OrderItem copyWith({
     OrderStatus? status,
+    bool? isPacked,
+    DateTime? packedAt,
+    String? packedBy,
   }) {
     return OrderItem(
       id: id,
@@ -110,6 +200,16 @@ class OrderItem {
       recipientPhone: recipientPhone,
       sellerCode: sellerCode,
       sellerName: sellerName,
+      deliveryMethod: deliveryMethod,
+      customerPhone: customerPhone,
+      paymentMethod: paymentMethod,
+      productsTotalKrw: productsTotalKrw,
+      discountKrw: discountKrw,
+      bonusUsedKrw: bonusUsedKrw,
+      itemsSnapshot: itemsSnapshot,
+      isPacked: isPacked ?? this.isPacked,
+      packedAt: packedAt ?? this.packedAt,
+      packedBy: packedBy ?? this.packedBy,
     );
   }
 
@@ -151,12 +251,21 @@ class OrderItem {
     );
   }
 
+  static List<OrderLineSnapshot> _parseItemsSnapshot(dynamic raw) {
+    if (raw is! List) return const [];
+    return raw
+        .whereType<Map>()
+        .map((e) => OrderLineSnapshot.fromJson(Map<String, dynamic>.from(e)))
+        .toList();
+  }
+
   factory OrderItem.fromSupabase(Map<String, dynamic> json) {
     final createdAt = json['created_at'] != null
         ? DateTime.parse(json['created_at'].toString())
         : DateTime.now();
     final dateStr = '${createdAt.day}.${createdAt.month}.${createdAt.year}';
     final statusRaw = json['status'] as String? ?? '';
+    final packedAtRaw = json['packed_at'];
     return OrderItem(
       id: json['id'].toString(),
       productName: json['product_name'] as String? ?? 'Ювелирное изделие',
@@ -171,6 +280,18 @@ class OrderItem {
       recipientPhone: json['recipient_phone'] as String? ?? '',
       sellerCode: json['seller_code'] as String? ?? '',
       sellerName: json['seller_name'] as String? ?? '',
+      deliveryMethod: json['delivery_method'] as String? ?? '',
+      customerPhone: json['customer_phone'] as String? ?? '',
+      paymentMethod: json['payment_method'] as String? ?? '',
+      productsTotalKrw: (json['products_total_krw'] as num?)?.toInt() ?? 0,
+      discountKrw: (json['discount_krw'] as num?)?.toInt() ?? 0,
+      bonusUsedKrw: (json['bonus_used_krw'] as num?)?.toInt() ?? 0,
+      itemsSnapshot: _parseItemsSnapshot(json['items_snapshot']),
+      isPacked: json['is_packed'] == true,
+      packedAt: packedAtRaw != null
+          ? DateTime.tryParse(packedAtRaw.toString())
+          : null,
+      packedBy: json['packed_by'] as String? ?? '',
     );
   }
 

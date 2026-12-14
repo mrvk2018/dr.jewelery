@@ -10,9 +10,13 @@ class PaymentFailureScreen extends StatelessWidget {
   const PaymentFailureScreen({
     super.key,
     required this.message,
+    this.orderDraftId,
+    this.onRecheckPayment,
   });
 
   final String message;
+  final String? orderDraftId;
+  final Future<void> Function()? onRecheckPayment;
 
   @override
   Widget build(BuildContext context) {
@@ -57,6 +61,23 @@ class PaymentFailureScreen extends StatelessWidget {
                 ),
               ],
               const Spacer(),
+              if (onRecheckPayment != null) ...[
+                SizedBox(
+                  height: 48,
+                  child: OutlinedButton(
+                    onPressed: () => onRecheckPayment!(),
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: AppColors.primary,
+                      side: const BorderSide(color: AppColors.primary),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                    ),
+                    child: Text(tr(PaymentStringKeys.alreadyPaidRecheck)),
+                  ),
+                ),
+                const SizedBox(height: 10),
+              ],
               SizedBox(
                 height: 48,
                 child: ElevatedButton(

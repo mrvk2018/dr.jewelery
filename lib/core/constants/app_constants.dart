@@ -8,4 +8,7 @@ abstract final class AppConstants {
 
   static String sellerReferralLink(String promoCode) =>
       '$storefrontReferralBase?ref=${promoCode.trim()}';
+
+  static const String googlePlayStoreUrl =
+      'https://play.google.com/store/apps/details?id=com.jewelrysunlight.jewelry_sunlight_store';
 }

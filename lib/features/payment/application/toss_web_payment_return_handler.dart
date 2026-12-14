@@ -8,6 +8,7 @@ import '../../../core/l10n/payment_localizations.dart';
 import '../../../shared/providers/cart_scope.dart';
 import '../../../shared/providers/catalog_scope.dart';
 import '../../../shared/providers/profile_scope.dart';
+import 'toss_payment_reconcile_flow.dart';
 import 'toss_web_draft_checkout_release.dart';
 import '../data/toss_payment_confirmation_service.dart';
 import '../domain/models/payment_models.dart';
@@ -32,10 +33,23 @@ class TossWebPaymentReturnHandler {
     if (!context.mounted) return;
 
     final lang = context.langCode;
+    final orderId = snapshot.orderId?.trim() ?? '';
 
     if (!snapshot.isSuccess) {
-      await _releaseDraftIfPresent(context, snapshot.orderId);
       _markHandledAndStripUrl();
+      if (orderId.isNotEmpty) {
+        await TossPaymentReconcileFlow.reconcileAfterUncertainExit(
+          context: context,
+          orderDraftId: orderId,
+          confirmationService: _confirmationService,
+          releaseLineReservations: () => _releaseDraftIfPresent(context, orderId),
+          failureMessage: snapshot.failMessage?.trim().isNotEmpty == true
+              ? snapshot.failMessage!.trim()
+              : paymentTr(PaymentStringKeys.tossCancelledOrDeclined, lang),
+          replaceCurrentRoute: false,
+        );
+        return;
+      }
       final message = snapshot.failMessage?.trim();
       await Navigator.of(context).push<void>(
         MaterialPageRoute<void>(
@@ -50,13 +64,23 @@ class TossWebPaymentReturnHandler {
     }
 
     final paymentKey = snapshot.paymentKey?.trim() ?? '';
-    final orderId = snapshot.orderId?.trim() ?? '';
     final amount = snapshot.amount ?? 0;
     if (paymentKey.isEmpty || orderId.isEmpty || amount <= 0) {
       debugPrint(
         '[TossWebReturn] incomplete query paymentKey=$paymentKey orderId=$orderId amount=$amount',
       );
-      await _releaseDraftIfPresent(context, orderId.isNotEmpty ? orderId : null);
+      _markHandledAndStripUrl();
+      if (orderId.isNotEmpty) {
+        await TossPaymentReconcileFlow.reconcileAfterUncertainExit(
+          context: context,
+          orderDraftId: orderId,
+          confirmationService: _confirmationService,
+          releaseLineReservations: () => _releaseDraftIfPresent(context, orderId),
+          failureMessage: paymentTr(PaymentStringKeys.tossIncompleteReturn, lang),
+          replaceCurrentRoute: false,
+        );
+        return;
+      }
       if (!context.mounted) return;
       await Navigator.of(context).push<void>(
         MaterialPageRoute<void>(
@@ -65,7 +89,6 @@ class TossWebPaymentReturnHandler {
           ),
         ),
       );
-      _markHandledAndStripUrl();
       return;
     }
 
@@ -88,16 +111,15 @@ class TossWebPaymentReturnHandler {
 
       if (!_confirmationService.isSuccessful(confirmPayload)) {
         final serverError = confirmPayload['error']?.toString();
-        await _releaseDraftIfPresent(context, orderId);
-        if (!context.mounted) return;
-        await Navigator.of(context).push<void>(
-          MaterialPageRoute<void>(
-            builder: (_) => PaymentFailureScreen(
-              message:
-                  serverError ??
-                  paymentTr(PaymentStringKeys.tossConfirmFailed, lang),
-            ),
-          ),
+        await TossPaymentReconcileFlow.reconcileAfterUncertainExit(
+          context: context,
+          orderDraftId: orderId,
+          confirmationService: _confirmationService,
+          releaseLineReservations: () => _releaseDraftIfPresent(context, orderId),
+          failureMessage:
+              serverError ??
+              paymentTr(PaymentStringKeys.tossConfirmFailed, lang),
+          replaceCurrentRoute: false,
         );
         _markHandledAndStripUrl();
         return;
@@ -122,38 +144,42 @@ class TossWebPaymentReturnHandler {
         ),
       );
     } on TimeoutException {
-      await _releaseDraftIfPresent(context, orderId);
-      if (context.mounted) {
-        Navigator.of(context, rootNavigator: true).pop();
-        await Navigator.of(context).push<void>(
-          MaterialPageRoute<void>(
-            builder: (_) => PaymentFailureScreen(
-              message: paymentTr(PaymentStringKeys.tossConfirmTimeout, lang),
-            ),
-          ),
-        );
+      if (!context.mounted) {
+        _markHandledAndStripUrl();
+        return;
       }
+      Navigator.of(context, rootNavigator: true).pop();
+      await TossPaymentReconcileFlow.reconcileAfterUncertainExit(
+        context: context,
+        orderDraftId: orderId,
+        confirmationService: _confirmationService,
+        releaseLineReservations: () => _releaseDraftIfPresent(context, orderId),
+        failureMessage: paymentTr(PaymentStringKeys.tossConfirmTimeout, lang),
+        replaceCurrentRoute: false,
+      );
       _markHandledAndStripUrl();
     } catch (error, stackTrace) {
       debugPrint('[TossWebReturn] confirm failed: $error');
       debugPrint('$stackTrace');
-      await _releaseDraftIfPresent(context, orderId);
-      if (context.mounted) {
-        if (Navigator.of(context, rootNavigator: true).canPop()) {
-          Navigator.of(context, rootNavigator: true).pop();
-        }
-        await Navigator.of(context).push<void>(
-          MaterialPageRoute<void>(
-            builder: (_) => PaymentFailureScreen(
-              message: paymentTrFormat(
-                PaymentStringKeys.tossConfirmError,
-                lang,
-                {'error': error},
-              ),
-            ),
-          ),
-        );
+      if (!context.mounted) {
+        _markHandledAndStripUrl();
+        return;
       }
+      if (Navigator.of(context, rootNavigator: true).canPop()) {
+        Navigator.of(context, rootNavigator: true).pop();
+      }
+      await TossPaymentReconcileFlow.reconcileAfterUncertainExit(
+        context: context,
+        orderDraftId: orderId,
+        confirmationService: _confirmationService,
+        releaseLineReservations: () => _releaseDraftIfPresent(context, orderId),
+        failureMessage: paymentTrFormat(
+          PaymentStringKeys.tossConfirmError,
+          lang,
+          {'error': error},
+        ),
+        replaceCurrentRoute: false,
+      );
       _markHandledAndStripUrl();
     }
   }

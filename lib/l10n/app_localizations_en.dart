@@ -125,6 +125,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get filterSilver => 'Silver';
 
   @override
+  String get filterGiltSilver => 'Gilt silver';
+
+  @override
   String get productAddedToCart => 'Added to cart';
 
   @override

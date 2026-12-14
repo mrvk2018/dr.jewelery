@@ -38,6 +38,7 @@
   "filterAll": "All",
   "filterGold": "Gold",
   "filterSilver": "Silver",
+  "filterGiltSilver": "Gilt silver",
   "productAddedToCart": "Added to cart",
   "productWeightGrams": "{weight} g",
   "@productWeightGrams": {

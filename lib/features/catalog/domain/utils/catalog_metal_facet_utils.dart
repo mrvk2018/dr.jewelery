@@ -40,6 +40,8 @@ List<String> metalFacetLabelsToIlikePatterns(Set<String> facetLabels) {
         patterns.add('%бел%');
       case CatalogMetals.silver:
         patterns.addAll(['%серебр%', '%925%']);
+      case CatalogMetals.giltSilver:
+        patterns.add('%позолоч%');
       case CatalogMetals.platinum:
         patterns.addAll(['%платин%', '%pt%']);
       default:

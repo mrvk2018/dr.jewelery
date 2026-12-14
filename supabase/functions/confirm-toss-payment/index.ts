@@ -1,5 +1,5 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
-import { createClient } from "npm:@supabase/supabase-js@2";
+import { createClient, type SupabaseClient } from "npm:@supabase/supabase-js@2";
 
 const corsHeaders: Record<string, string> = {
   "Access-Control-Allow-Origin": "*",
@@ -12,10 +12,16 @@ const corsHeaders: Record<string, string> = {
 const TOSS_CONFIRM_URL =
   "https://api.tosspayments.com/v1/payments/confirm";
 
+function tossOrderPaymentsUrl(orderId: string): string {
+  return `https://api.tosspayments.com/v1/payments/orders/${encodeURIComponent(orderId)}`;
+}
+
 type ConfirmPaymentBody = {
   paymentKey?: string;
   orderId?: string;
   amount?: number;
+  /** `reconcile` — проверка оплаты по orderId без paymentKey */
+  action?: string;
 };
 
 /** Соответствует public.order_drafts (миграция 022). */
@@ -27,6 +33,8 @@ type OrderDraftRow = {
   status: string;
   payload?: Record<string, unknown> | null;
 };
+
+type SaleRpcResult = { ok?: boolean; error?: string } | null;
 
 function jsonResponse(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), {
@@ -51,22 +59,53 @@ function parseAmount(value: unknown): number | null {
   return null;
 }
 
-async function confirmWithToss(
+function asPaymentRecord(data: unknown): Record<string, unknown> | null {
+  if (!data || typeof data !== "object") return null;
+  return data as Record<string, unknown>;
+}
+
+/** Метка способа оплаты для orders.payment_method / payload.payment_method */
+function extractPaymentMethodLabel(data: unknown): string | null {
+  const payment = asPaymentRecord(data);
+  if (!payment) return null;
+
+  const method = String(payment.method ?? "").trim();
+  const easyPay = payment.easyPay as { provider?: string } | undefined;
+  const card = payment.card as { issuerCode?: string } | undefined;
+
+  const provider = easyPay?.provider?.trim();
+  if (
+    method === "간편결제" ||
+    method.toUpperCase() === "EASY_PAY" ||
+    provider
+  ) {
+    return provider ? `간편결제 (${provider})` : method || "간편결제";
+  }
+
+  if (method === "카드" || method.toUpperCase() === "CARD" || card) {
+    const issuer = card?.issuerCode?.trim();
+    return issuer ? `카드 (${issuer})` : "카드";
+  }
+
+  if (method) return method;
+  return null;
+}
+
+async function fetchTossJson(
+  url: string,
   secretKey: string,
-  paymentKey: string,
-  orderId: string,
-  amount: number,
+  init?: RequestInit,
 ): Promise<
   | { ok: true; data: unknown }
   | { ok: false; status: number; body: unknown }
 > {
-  const response = await fetch(TOSS_CONFIRM_URL, {
-    method: "POST",
+  const response = await fetch(url, {
+    ...init,
     headers: {
       "Content-Type": "application/json",
       Authorization: tossAuthorizationHeader(secretKey),
+      ...(init?.headers ?? {}),
     },
-    body: JSON.stringify({ paymentKey, orderId, amount }),
   });
 
   let body: unknown = null;
@@ -82,14 +121,55 @@ async function confirmWithToss(
   return { ok: true, data: body };
 }
 
+async function confirmWithToss(
+  secretKey: string,
+  paymentKey: string,
+  orderId: string,
+  amount: number,
+): Promise<
+  | { ok: true; data: unknown }
+  | { ok: false; status: number; body: unknown }
+> {
+  return fetchTossJson(TOSS_CONFIRM_URL, secretKey, {
+    method: "POST",
+    body: JSON.stringify({ paymentKey, orderId, amount }),
+  });
+}
+
+async function fetchTossPaymentByOrderId(
+  secretKey: string,
+  orderId: string,
+): Promise<
+  | { ok: true; data: unknown }
+  | { ok: false; status: number; body: unknown }
+> {
+  return fetchTossJson(tossOrderPaymentsUrl(orderId), secretKey, {
+    method: "GET",
+  });
+}
+
 async function markDraftFailed(
-  supabase: ReturnType<typeof createClient>,
+  supabase: SupabaseClient,
   draftId: string,
 ) {
   await supabase
     .from("order_drafts")
     .update({ status: "failed" })
     .eq("id", draftId);
+}
+
+/** RPC confirm_toss_order_sale отклоняет draft со status `failed` (draft_failed). */
+async function ensureDraftPendingForSale(
+  supabase: SupabaseClient,
+  draftId: string,
+  currentStatus: string,
+): Promise<void> {
+  if (String(currentStatus).trim().toLowerCase() !== "failed") return;
+  await supabase
+    .from("order_drafts")
+    .update({ status: "pending" })
+    .eq("id", draftId)
+    .eq("status", "failed");
 }
 
 function isDraftAlreadyConfirmed(status: string): boolean {
@@ -111,6 +191,253 @@ function isAlreadyProcessedTossError(code: string | null): boolean {
     code === "ALREADY_PROCESSED" ||
     code === "PAYMENT_ALREADY_PROCESSED"
   );
+}
+
+async function mergeDraftPayloadPaymentMethod(
+  supabase: SupabaseClient,
+  draftId: string,
+  existingPayload: Record<string, unknown> | null | undefined,
+  paymentMethod: string,
+): Promise<void> {
+  const payload = {
+    ...(existingPayload ?? {}),
+    payment_method: paymentMethod,
+  };
+  const { error } = await supabase
+    .from("order_drafts")
+    .update({ payload })
+    .eq("id", draftId);
+  if (error) {
+    console.error("order_drafts payload payment_method update failed:", error.message);
+  }
+}
+
+/** RPC: confirm_toss_order_sale(p_order_draft_id uuid, p_payment_key text, p_toss_order_id text, p_amount numeric) */
+async function completeSaleViaRpc(
+  supabase: SupabaseClient,
+  orderId: string,
+  paymentKey: string,
+  paidAmount: number,
+): Promise<
+  | { ok: true; saleData: unknown }
+  | { ok: false; saleError?: string; saleData?: unknown }
+> {
+  const { data: saleData, error: saleError } = await supabase.rpc(
+    "confirm_toss_order_sale",
+    {
+      p_order_draft_id: orderId,
+      p_payment_key: paymentKey,
+      p_toss_order_id: orderId,
+      p_amount: paidAmount,
+    },
+  );
+
+  if (saleError) {
+    return { ok: false, saleError: saleError.message, saleData };
+  }
+
+  const saleResult = saleData as SaleRpcResult;
+  if (!saleResult || saleResult.ok !== true) {
+    return {
+      ok: false,
+      saleError: saleResult?.error ?? "confirm_toss_order_sale returned not ok",
+      saleData,
+    };
+  }
+
+  return { ok: true, saleData };
+}
+
+function tossPaymentDoneWithAmount(
+  data: unknown,
+  expectedAmount: number,
+): { done: boolean; paymentKey: string | null; totalAmount: number | null } {
+  const payment = asPaymentRecord(data);
+  if (!payment) {
+    return { done: false, paymentKey: null, totalAmount: null };
+  }
+  const status = String(payment.status ?? "").trim();
+  const totalAmount = parseAmount(payment.totalAmount);
+  const paymentKey = String(payment.paymentKey ?? "").trim() || null;
+  const done =
+    status === "DONE" &&
+    totalAmount !== null &&
+    totalAmount === expectedAmount &&
+    paymentKey !== null;
+  return { done, paymentKey, totalAmount };
+}
+
+async function tryFinalizeFromTossOrderLookup(
+  supabase: SupabaseClient,
+  tossSecret: string,
+  draft: OrderDraftRow,
+  expectedAmount: number,
+): Promise<Response | null> {
+  const lookup = await fetchTossPaymentByOrderId(tossSecret, draft.id);
+  if (!lookup.ok) {
+    return null;
+  }
+
+  const { done, paymentKey } = tossPaymentDoneWithAmount(
+    lookup.data,
+    expectedAmount,
+  );
+  if (!done || !paymentKey) {
+    return null;
+  }
+
+  const paymentMethod = extractPaymentMethodLabel(lookup.data);
+  if (paymentMethod) {
+    await mergeDraftPayloadPaymentMethod(
+      supabase,
+      draft.id,
+      draft.payload,
+      paymentMethod,
+    );
+  }
+
+  await ensureDraftPendingForSale(supabase, draft.id, draft.status);
+
+  const sale = await completeSaleViaRpc(
+    supabase,
+    draft.id,
+    paymentKey,
+    expectedAmount,
+  );
+  if (!sale.ok) {
+    await markDraftFailed(supabase, draft.id);
+    return jsonResponse(
+      {
+        success: false,
+        error: "Toss payment done but sale persist failed",
+        details: sale.saleError,
+        sale: sale.saleData,
+      },
+      500,
+    );
+  }
+
+  return jsonResponse({
+    success: true,
+    reconciled: true,
+    orderId: draft.id,
+    paymentMethod: paymentMethod ?? undefined,
+    toss: lookup.data,
+    sale: sale.saleData,
+  });
+}
+
+async function reconcileOrder(
+  supabase: SupabaseClient,
+  tossSecret: string,
+  orderId: string,
+): Promise<Response> {
+  const { data: draftRow, error: draftError } = await supabase
+    .from("order_drafts")
+    .select("*")
+    .eq("id", orderId)
+    .maybeSingle();
+
+  if (draftError) {
+    return jsonResponse({ success: false, error: draftError.message }, 500);
+  }
+  if (!draftRow) {
+    return jsonResponse({ success: false, error: "Order draft not found" }, 404);
+  }
+
+  const draft = draftRow as OrderDraftRow;
+  if (isDraftAlreadyConfirmed(draft.status)) {
+    return jsonResponse({
+      success: true,
+      alreadyConfirmed: true,
+      orderId: draft.id,
+      status: draft.status,
+    });
+  }
+
+  const expectedAmount = parseAmount(draft.calculated_amount);
+  if (expectedAmount === null || expectedAmount <= 0) {
+    return jsonResponse(
+      { success: false, error: "Draft has invalid calculated_amount" },
+      500,
+    );
+  }
+
+  const lookup = await fetchTossPaymentByOrderId(tossSecret, orderId);
+  if (!lookup.ok) {
+    const payment = asPaymentRecord(lookup.body);
+    const tossStatus = payment
+      ? String(payment.status ?? "NOT_FOUND")
+      : "NOT_FOUND";
+    return jsonResponse(
+      {
+        success: false,
+        notPaid: true,
+        tossPaymentStatus: tossStatus,
+        message: "Payment not found or not completed in Toss",
+        details: lookup.body,
+      },
+      lookup.status === 404 ? 200 : 409,
+    );
+  }
+
+  const payment = asPaymentRecord(lookup.data);
+  const tossStatus = String(payment?.status ?? "UNKNOWN");
+  const { done, paymentKey } = tossPaymentDoneWithAmount(
+    lookup.data,
+    expectedAmount,
+  );
+
+  if (!done || !paymentKey) {
+    return jsonResponse(
+      {
+        success: false,
+        notPaid: true,
+        tossPaymentStatus: tossStatus,
+        message: "Payment is not DONE or amount/paymentKey mismatch",
+      },
+      200,
+    );
+  }
+
+  const paymentMethod = extractPaymentMethodLabel(lookup.data);
+  if (paymentMethod) {
+    await mergeDraftPayloadPaymentMethod(
+      supabase,
+      draft.id,
+      draft.payload,
+      paymentMethod,
+    );
+  }
+
+  await ensureDraftPendingForSale(supabase, draft.id, draft.status);
+
+  const sale = await completeSaleViaRpc(
+    supabase,
+    draft.id,
+    paymentKey,
+    expectedAmount,
+  );
+  if (!sale.ok) {
+    return jsonResponse(
+      {
+        success: false,
+        error: sale.saleError,
+        details: sale.saleData,
+        reconciled: false,
+      },
+      500,
+    );
+  }
+
+  return jsonResponse({
+    success: true,
+    reconciled: true,
+    orderId: draft.id,
+    paymentMethod: paymentMethod ?? undefined,
+    toss: lookup.data,
+    sale: sale.saleData,
+  });
 }
 
 Deno.serve(async (req: Request): Promise<Response> => {
@@ -143,23 +470,36 @@ Deno.serve(async (req: Request): Promise<Response> => {
     return jsonResponse({ success: false, error: "Invalid JSON body" }, 400);
   }
 
-  const paymentKey = body.paymentKey?.trim();
   const orderId = body.orderId?.trim();
+  const paymentKey = body.paymentKey?.trim();
+  const action = body.action?.trim().toLowerCase();
   const paidAmount = parseAmount(body.amount);
 
-  if (!paymentKey || !orderId || paidAmount === null || paidAmount <= 0) {
-    return jsonResponse(
-      {
-        success: false,
-        error: "paymentKey, orderId and positive amount are required",
-      },
-      400,
-    );
+  if (!orderId) {
+    return jsonResponse({ success: false, error: "orderId is required" }, 400);
   }
 
   const supabase = createClient(supabaseUrl, serviceRoleKey, {
     auth: { persistSession: false, autoRefreshToken: false },
   });
+
+  const reconcileMode = action === "reconcile" || !paymentKey;
+
+  if (reconcileMode) {
+    try {
+      return await reconcileOrder(supabase, tossSecret, orderId);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      return jsonResponse({ success: false, error: message }, 500);
+    }
+  }
+
+  if (paidAmount === null || paidAmount <= 0) {
+    return jsonResponse(
+      { success: false, error: "positive amount is required" },
+      400,
+    );
+  }
 
   try {
     const { data: draftRow, error: draftError } = await supabase
@@ -213,7 +553,7 @@ Deno.serve(async (req: Request): Promise<Response> => {
 
     const tossResult = await confirmWithToss(
       tossSecret,
-      paymentKey,
+      paymentKey!,
       orderId,
       paidAmount,
     );
@@ -223,22 +563,28 @@ Deno.serve(async (req: Request): Promise<Response> => {
       if (isAlreadyProcessedTossError(tossCode)) {
         const { data: redraftRow, error: redraftError } = await supabase
           .from("order_drafts")
-          .select("id, status")
+          .select("*")
           .eq("id", orderId)
           .maybeSingle();
 
         if (!redraftError && redraftRow) {
-          const redraftStatus = String(
-            (redraftRow as { status?: string }).status ?? "",
-          );
-          if (isDraftAlreadyConfirmed(redraftStatus)) {
+          const redraft = redraftRow as OrderDraftRow;
+          if (isDraftAlreadyConfirmed(redraft.status)) {
             return jsonResponse({
               success: true,
               alreadyConfirmed: true,
-              orderId: (redraftRow as { id: string }).id,
-              status: redraftStatus,
+              orderId: redraft.id,
+              status: redraft.status,
             });
           }
+
+          const recovered = await tryFinalizeFromTossOrderLookup(
+            supabase,
+            tossSecret,
+            redraft,
+            expectedAmount,
+          );
+          if (recovered) return recovered;
         }
       }
 
@@ -256,43 +602,43 @@ Deno.serve(async (req: Request): Promise<Response> => {
       );
     }
 
-    const { data: saleData, error: saleError } = await supabase.rpc(
-      "confirm_toss_order_sale",
-      {
-        p_order_draft_id: orderId,
-        p_payment_key: paymentKey,
-        p_toss_order_id: orderId,
-        p_amount: paidAmount,
-      },
+    const paymentMethod = extractPaymentMethodLabel(tossResult.data);
+    if (paymentMethod) {
+      await mergeDraftPayloadPaymentMethod(
+        supabase,
+        orderId,
+        draft.payload,
+        paymentMethod,
+      );
+    }
+
+    const sale = await completeSaleViaRpc(
+      supabase,
+      orderId,
+      paymentKey!,
+      paidAmount,
     );
 
-    if (saleError) {
-      console.error("confirm_toss_order_sale failed:", saleError.message);
+    if (!sale.ok) {
+      console.error("confirm_toss_order_sale failed:", sale.saleError);
       await markDraftFailed(supabase, orderId);
       return jsonResponse(
         {
           success: false,
           error: "Payment confirmed but sale persist failed",
-          details: saleError.message,
+          details: sale.saleError,
+          sale: sale.saleData,
         },
         500,
       );
     }
 
-    const saleResult = saleData as { ok?: boolean; error?: string } | null;
-    if (!saleResult || saleResult.ok !== true) {
-      await markDraftFailed(supabase, orderId);
-      return jsonResponse(
-        {
-          success: false,
-          error: saleResult?.error ?? "confirm_toss_order_sale returned not ok",
-          details: saleData,
-        },
-        500,
-      );
-    }
-
-    return jsonResponse({ success: true, toss: tossResult.data, sale: saleData });
+    return jsonResponse({
+      success: true,
+      toss: tossResult.data,
+      sale: sale.saleData,
+      paymentMethod: paymentMethod ?? undefined,
+    });
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
     await markDraftFailed(supabase, orderId).catch(() => undefined);

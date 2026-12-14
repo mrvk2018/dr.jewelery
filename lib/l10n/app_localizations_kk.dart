@@ -125,6 +125,9 @@ class AppLocalizationsKk extends AppLocalizations {
   String get filterSilver => 'Күміс';
 
   @override
+  String get filterGiltSilver => 'Сусынды күміс';
+
+  @override
   String get productAddedToCart => 'Тауар себетке қосылды';
 
   @override

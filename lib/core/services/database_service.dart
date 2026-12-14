@@ -16,6 +16,7 @@ import '../../features/admin/domain/draft_activate_result.dart';
 import '../../features/admin/domain/product_delete_result.dart';
 import '../../features/admin/domain/draft_update_result.dart';
 import '../../features/admin/domain/admin_pos_sale_exception.dart';
+import '../../features/admin/domain/models/staff_toss_order_draft.dart';
 
 import '../auth/oauth_redirect_to.dart';
 import '../constants/supabase_config.dart';
@@ -193,6 +194,15 @@ abstract final class AdminCatalogRpc {
   static const additionalImagesParam = 'p_additional_images';
 }
 
+abstract final class StaffOnlineOrdersRpc {
+  static const getOnlineOrdersForStaff = 'get_online_orders_for_staff';
+  static const setOnlineOrderPacked = 'set_online_order_packed';
+  static const getRecentTossDraftsForStaff = 'get_recent_toss_drafts_for_staff';
+  static const orderIdParam = 'p_order_id';
+  static const isPackedParam = 'p_is_packed';
+  static const packedByParam = 'p_packed_by';
+}
+
 abstract final class SellerAdminRpc {
   static const upsertSellerByAdmin = 'upsert_seller_by_admin';
   static const getActiveSellersForLogin = 'get_active_sellers_for_login';
@@ -211,6 +221,8 @@ abstract final class SellerAdminRpc {
       'p_app_silver_buyer_discount_percent';
   static const loginPasswordParam = 'p_login_password';
   static const resetPinParam = 'p_reset_pin';
+  static const phoneParam = 'p_phone';
+  static const messengerContactParam = 'p_messenger_contact';
   static const loginPasswordField = 'p_password';
   static const loginPinField = 'p_pin';
 }
@@ -474,6 +486,8 @@ abstract class DatabaseService {
     double appSilverBuyerDiscountPercent = 0,
     String? loginPassword,
     bool resetPin = false,
+    String? phone,
+    String? messengerContact,
   });
 
   /// Активные продавцы для диалога входа (без паролей/PIN).
@@ -525,6 +539,22 @@ abstract class DatabaseService {
 
   /// Все заказы для админ-панели (`created_at` DESC).
   Future<List<OrderItem>> getAllOrders(UserRole actorRole);
+
+  /// Онлайн-заказы для staff RPC (`get_online_orders_for_staff`).
+  Future<List<OrderItem>> getOnlineOrdersForStaff();
+
+  /// Счётчик неупакованных онлайн-заказов (staff RPC).
+  Future<int> countUnpackedOnlineOrdersForStaff();
+
+  /// Отметка упаковки (`set_online_order_packed`).
+  Future<bool> setOnlineOrderPacked({
+    required String orderId,
+    required bool isPacked,
+    required String packedBy,
+  });
+
+  /// Черновики Toss 24ч (`get_recent_toss_drafts_for_staff`).
+  Future<List<StaffTossOrderDraft>> getRecentTossDraftsForStaff();
 
   /// Создание заказа после успешной оплаты.
   Future<void> createOrder(OrderItem order);
@@ -1663,6 +1693,8 @@ class CloudDatabaseService implements DatabaseService {
           (row['app_gold_buyer_discount_percent'] as num?)?.toDouble() ?? 0,
       appSilverBuyerDiscountPercent:
           (row['app_silver_buyer_discount_percent'] as num?)?.toDouble() ?? 0,
+      phone: row['phone']?.toString(),
+      messengerContact: row['messenger_contact']?.toString(),
       createdAt: createdAt,
     );
   }
@@ -1773,6 +1805,8 @@ class CloudDatabaseService implements DatabaseService {
     double appSilverBuyerDiscountPercent = 0,
     String? loginPassword,
     bool resetPin = false,
+    String? phone,
+    String? messengerContact,
   }) async {
     final code = SellerItem.normalizePromoCode(promoCode);
     final trimmedName = name.trim();
@@ -1804,6 +1838,8 @@ class CloudDatabaseService implements DatabaseService {
         SellerAdminRpc.appSilverBuyerDiscountPercentParam:
             appSilverBuyerDiscountPercent,
         SellerAdminRpc.resetPinParam: resetPin,
+        SellerAdminRpc.phoneParam: phone?.trim(),
+        SellerAdminRpc.messengerContactParam: messengerContact?.trim(),
       };
       if (pwd != null && pwd.isNotEmpty) {
         params[SellerAdminRpc.loginPasswordParam] = pwd;
@@ -2019,6 +2055,79 @@ class CloudDatabaseService implements DatabaseService {
           .toList();
     } catch (error, stackTrace) {
       debugPrint('CloudDatabaseService.getAllOrders failed: $error');
+      debugPrint('$stackTrace');
+      return [];
+    }
+  }
+
+  @override
+  Future<List<OrderItem>> getOnlineOrdersForStaff() async {
+    try {
+      final response = await _supabaseClient.rpc(
+        StaffOnlineOrdersRpc.getOnlineOrdersForStaff,
+      );
+      if (response is! List) return [];
+      return response
+          .map(
+            (row) => OrderItem.fromSupabase(
+              Map<String, dynamic>.from(row as Map),
+            ),
+          )
+          .toList();
+    } catch (error, stackTrace) {
+      debugPrint('CloudDatabaseService.getOnlineOrdersForStaff failed: $error');
+      debugPrint('$stackTrace');
+      return [];
+    }
+  }
+
+  @override
+  Future<int> countUnpackedOnlineOrdersForStaff() async {
+    final orders = await getOnlineOrdersForStaff();
+    return orders.where((o) => !o.isPacked).length;
+  }
+
+  @override
+  Future<bool> setOnlineOrderPacked({
+    required String orderId,
+    required bool isPacked,
+    required String packedBy,
+  }) async {
+    try {
+      final response = await _supabaseClient.rpc(
+        StaffOnlineOrdersRpc.setOnlineOrderPacked,
+        params: {
+          StaffOnlineOrdersRpc.orderIdParam: orderId.trim(),
+          StaffOnlineOrdersRpc.isPackedParam: isPacked,
+          StaffOnlineOrdersRpc.packedByParam: packedBy.trim(),
+        },
+      );
+      return response == true;
+    } catch (error, stackTrace) {
+      debugPrint('CloudDatabaseService.setOnlineOrderPacked failed: $error');
+      debugPrint('$stackTrace');
+      return false;
+    }
+  }
+
+  @override
+  Future<List<StaffTossOrderDraft>> getRecentTossDraftsForStaff() async {
+    try {
+      final response = await _supabaseClient.rpc(
+        StaffOnlineOrdersRpc.getRecentTossDraftsForStaff,
+      );
+      if (response is! List) return [];
+      return response
+          .map(
+            (row) => StaffTossOrderDraft.fromRpc(
+              Map<String, dynamic>.from(row as Map),
+            ),
+          )
+          .toList();
+    } catch (error, stackTrace) {
+      debugPrint(
+        'CloudDatabaseService.getRecentTossDraftsForStaff failed: $error',
+      );
       debugPrint('$stackTrace');
       return [];
     }

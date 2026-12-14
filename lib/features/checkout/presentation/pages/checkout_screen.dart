@@ -448,6 +448,17 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
           ? _appliedSellerCode.trim()
           : (profile.user.referredBySeller?.trim() ?? '');
 
+      final lineItemsForDiscount = lineItems;
+      var catalogLineDiscount = 0;
+      for (final item in lineItemsForDiscount) {
+        final product = item.loadedProduct;
+        catalogLineDiscount +=
+            (product.oldPrice - product.salePrice) * item.quantity;
+      }
+      final orderDiscountKrw = catalogLineDiscount +
+          _checkoutPromoDiscount +
+          _referralDiscountAmountKrw;
+
       if (!mounted) return;
       Navigator.of(context).push<void>(
         MaterialPageRoute<void>(
@@ -455,6 +466,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
             productsTotalKrw: _payableProductsTotal,
             deliveryFeeKrw: _deliveryFee,
             bonusUsedKrw: _checkoutBonusDeduction,
+            discountKrw: orderDiscountKrw,
             shippingAddress: shipping,
             checkoutItems: lineItems,
             sellerCode: sellerCode,

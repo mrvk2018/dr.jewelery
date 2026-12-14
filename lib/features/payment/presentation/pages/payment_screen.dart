@@ -17,8 +17,10 @@ import '../../../../shared/providers/cart_controller.dart';
 import '../../../../shared/providers/cart_scope.dart';
 import '../../../../shared/providers/catalog_scope.dart';
 import '../../../../shared/providers/profile_scope.dart';
+import '../../application/toss_payment_reconcile_flow.dart';
 import '../../data/toss_payment_confirmation_service.dart';
 import '../../domain/models/payment_models.dart';
+import '../../domain/utils/order_draft_payload_builder.dart';
 import '../../domain/models/toss_payment_request.dart';
 import '../widgets/payment_loading_overlay.dart';
 import 'payment_failure_screen.dart';
@@ -32,6 +34,7 @@ class PaymentScreen extends StatefulWidget {
     required this.productsTotalKrw,
     required this.deliveryFeeKrw,
     this.bonusUsedKrw = 0,
+    this.discountKrw = 0,
     required this.shippingAddress,
     this.checkoutItems,
     this.sellerCode = '',
@@ -42,6 +45,7 @@ class PaymentScreen extends StatefulWidget {
   final int productsTotalKrw;
   final int deliveryFeeKrw;
   final int bonusUsedKrw;
+  final int discountKrw;
   final ShippingAddress shippingAddress;
 
   /// Линии заказа для резерва склада и уведомлений. `null` → вся корзина.
@@ -60,13 +64,46 @@ class PaymentScreen extends StatefulWidget {
   State<PaymentScreen> createState() => _PaymentScreenState();
 }
 
-class _PaymentScreenState extends State<PaymentScreen> {
+class _PaymentScreenState extends State<PaymentScreen>
+    with WidgetsBindingObserver {
   String? _validationMessage;
   bool _isConfirmingPayment = false;
   bool _isTermsAccepted = false;
   bool _isLoadingOverlayShown = false;
+  String? _activeOrderDraftId;
+  bool _paymentWindowOpen = false;
+  bool _resolvingUncertainExit = false;
   final TossPaymentConfirmationService _tossConfirmationService =
       TossPaymentConfirmationService();
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state != AppLifecycleState.resumed) return;
+    if (!_paymentWindowOpen ||
+        _activeOrderDraftId == null ||
+        _isConfirmingPayment ||
+        _resolvingUncertainExit) {
+      return;
+    }
+    unawaited(
+      _handleUncertainPaymentExit(
+        orderId: _activeOrderDraftId!,
+        failureMessage: tr(PaymentStringKeys.paymentCancelled),
+      ),
+    );
+  }
 
   String tr(String key) => paymentTr(key, context.langCode);
 
@@ -208,6 +245,27 @@ class _PaymentScreenState extends State<PaymentScreen> {
     );
   }
 
+  Future<void> _handleUncertainPaymentExit({
+    required String orderId,
+    required String failureMessage,
+  }) async {
+    if (_resolvingUncertainExit) return;
+    _resolvingUncertainExit = true;
+    _paymentWindowOpen = false;
+    try {
+      await TossPaymentReconcileFlow.reconcileAfterUncertainExit(
+        context: context,
+        orderDraftId: orderId,
+        confirmationService: _tossConfirmationService,
+        releaseLineReservations: _releaseReservedCart,
+        failureMessage: failureMessage,
+      );
+    } finally {
+      _resolvingUncertainExit = false;
+      _activeOrderDraftId = null;
+    }
+  }
+
   Future<void> _confirmPayment() async {
     if (_isConfirmingPayment) return;
     if (!_isTermsAccepted) return;
@@ -279,6 +337,8 @@ class _PaymentScreenState extends State<PaymentScreen> {
               'product_name': productNames,
               'customer_name': _tossCustomerName,
               'customer_email': _tossCustomerEmail,
+              'customer_phone': shipping.phone.trim(),
+              'delivery_method': shipping.deliveryMethod.trim(),
               'toss_order_name': _tossOrderName,
               'client_order_ref': tossRequest.orderId,
               'shipping_postal_code': shipping.postalCode,
@@ -288,6 +348,10 @@ class _PaymentScreenState extends State<PaymentScreen> {
               'recipient_phone': shipping.phone,
               'line_item_ids':
                   lineItems.map((item) => item.productId).toList(),
+              'items_snapshot':
+                  buildOrderDraftItemsSnapshot(lineItems, languageCode),
+              'discount_krw':
+                  widget.discountKrw < 0 ? 0 : widget.discountKrw,
               'bonus_used_krw': widget.bonusUsedKrw < 0 ? 0 : widget.bonusUsedKrw,
               'products_total_krw': widget.productsTotalKrw < 0
                   ? 0
@@ -305,6 +369,7 @@ class _PaymentScreenState extends State<PaymentScreen> {
       if (orderId == null || orderId.isEmpty) {
         throw StateError('order_drafts: missing id');
       }
+      _activeOrderDraftId = orderId;
 
       final initialized = await paymentService.initializeTossPayment(
         orderId: orderId,
@@ -329,6 +394,7 @@ class _PaymentScreenState extends State<PaymentScreen> {
       }
 
       final launchConfig = paymentService.lastTossLaunchConfig!;
+      _paymentWindowOpen = true;
       final webViewResult =
           await Navigator.of(context).push<TossPaymentWebViewPopResult>(
         MaterialPageRoute<TossPaymentWebViewPopResult>(
@@ -348,21 +414,19 @@ class _PaymentScreenState extends State<PaymentScreen> {
       if (!mounted) return;
 
       final pop = webViewResult;
-      if (pop == null || pop.result == TossPaymentWebViewResult.cancelled) {
-        await _returnToCartAfterPaymentFailure(
-          tr(PaymentStringKeys.paymentCancelled),
-        );
-        return;
-      }
-
-      if (pop.result == TossPaymentWebViewResult.failed) {
-        await _returnToCartAfterPaymentFailure(_tossWebViewFailureMessage(pop));
-        return;
-      }
-
-      if (!pop.hasConfirmPayload) {
-        await _returnToCartAfterPaymentFailure(
-          tr(PaymentStringKeys.paymentFailed),
+      _paymentWindowOpen = false;
+      if (pop == null ||
+          pop.result == TossPaymentWebViewResult.cancelled ||
+          pop.result == TossPaymentWebViewResult.failed ||
+          !pop.hasConfirmPayload) {
+        final message = pop == null || pop.result == TossPaymentWebViewResult.cancelled
+            ? tr(PaymentStringKeys.paymentCancelled)
+            : pop.result == TossPaymentWebViewResult.failed
+                ? _tossWebViewFailureMessage(pop)
+                : tr(PaymentStringKeys.paymentFailed);
+        await _handleUncertainPaymentExit(
+          orderId: orderId,
+          failureMessage: message,
         );
         return;
       }
@@ -393,6 +457,7 @@ class _PaymentScreenState extends State<PaymentScreen> {
         await ProfileScope.of(context).load();
         if (!mounted) return;
 
+        _activeOrderDraftId = null;
         CartScope.of(context).clearCart();
         if (!mounted) return;
         Navigator.of(context).pushReplacement(

@@ -38,6 +38,7 @@
   "filterAll": "Hammasi",
   "filterGold": "Oltin",
   "filterSilver": "Kumush",
+  "filterGiltSilver": "Qoplama kumush",
   "productAddedToCart": "Mahsulot savatga qo'shildi",
   "productWeightGrams": "{weight} g",
   "@productWeightGrams": {

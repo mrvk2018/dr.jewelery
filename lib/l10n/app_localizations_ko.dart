@@ -123,6 +123,9 @@ class AppLocalizationsKo extends AppLocalizations {
   String get filterSilver => '실버';
 
   @override
+  String get filterGiltSilver => '도금 실버';
+
+  @override
   String get productAddedToCart => '장바구니에 담았습니다';
 
   @override

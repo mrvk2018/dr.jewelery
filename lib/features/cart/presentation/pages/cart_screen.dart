@@ -8,6 +8,7 @@ import '../../../../core/theme/app_typography.dart';
 import '../../../checkout/presentation/pages/checkout_screen.dart';
 import '../../../../shared/providers/cart_controller.dart';
 import '../../../../shared/providers/cart_scope.dart';
+import '../../../support/presentation/widgets/customer_support_contact_button.dart';
 import '../widgets/cart_widgets.dart';
 
 /// Экран корзины с расчётом и оформлением заказа.
@@ -185,6 +186,8 @@ class _CartScreenState extends State<CartScreen> {
                       onPromoChanged: cart.setPromoCode,
                       onUseBonusesChanged: cart.setUseBonuses,
                     ),
+                    const SizedBox(height: 12),
+                    const CustomerSupportContactButton(),
                     const SizedBox(height: 12),
                     CartSummarySection(
                       subtotal: selectedSubtotal,

@@ -38,6 +38,7 @@
   "filterAll": "전체",
   "filterGold": "골드",
   "filterSilver": "실버",
+  "filterGiltSilver": "도금 실버",
   "productAddedToCart": "장바구니에 담았습니다",
   "productWeightGrams": "{weight}g",
   "@productWeightGrams": {

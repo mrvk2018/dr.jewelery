@@ -38,6 +38,7 @@
   "filterAll": "Барлығы",
   "filterGold": "Алтын",
   "filterSilver": "Күміс",
+  "filterGiltSilver": "Сусынды күміс",
   "productAddedToCart": "Тауар себетке қосылды",
   "productWeightGrams": "{weight} г",
   "@productWeightGrams": {

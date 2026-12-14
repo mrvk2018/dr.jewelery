@@ -125,6 +125,9 @@ class AppLocalizationsUz extends AppLocalizations {
   String get filterSilver => 'Kumush';
 
   @override
+  String get filterGiltSilver => 'Qoplama kumush';
+
+  @override
   String get productAddedToCart => 'Mahsulot savatga qo\'shildi';
 
   @override

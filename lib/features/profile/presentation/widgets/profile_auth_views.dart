@@ -14,7 +14,9 @@ import '../../../../core/widgets/krw_text.dart';
 import '../../../../core/l10n/support_localizations.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_typography.dart';
+import '../../../support/presentation/widgets/customer_support_contact_button.dart';
 import '../../../support/presentation/widgets/feedback_bottom_sheet.dart';
+import '../../../../shared/widgets/install_app_promo_card.dart';
 import '../../domain/models/order_item.dart';
 import '../../domain/models/user_profile.dart';
 import 'loyalty_qr_card.dart';
@@ -62,6 +64,8 @@ class ProfileAuthenticatedView extends StatelessWidget {
       padding: const EdgeInsets.all(16),
       children: [
         _ProfileHeader(user: user, onSecretAdminTap: onSecretAdminTap),
+        const SizedBox(height: 16),
+        const InstallAppPromoCard(),
         const SizedBox(height: 16),
         _BonusBalanceCard(balance: user.bonusBalance),
         const SizedBox(height: 16),
@@ -151,6 +155,8 @@ class ProfileAuthenticatedView extends StatelessWidget {
             ),
           ),
         ],
+        const SizedBox(height: 12),
+        const CustomerSupportContactButton(),
         const SizedBox(height: 12),
         SizedBox(
           width: double.infinity,

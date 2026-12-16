@@ -8,6 +8,7 @@ import '../utils/checkout_unavailable_messages.dart';
 import '../../../../core/extensions/context_extensions.dart';
 import '../../../../core/l10n/checkout_localizations.dart';
 import '../../../../core/services/checkout_address_storage.dart';
+import '../../../../core/services/database_service.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_typography.dart';
 import '../../../../core/utils/korean_phone_formatter.dart';
@@ -75,6 +76,13 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
   void initState() {
     super.initState();
     unawaited(_loadCachedCheckoutAddress());
+    unawaited(CartController.refreshBonusCheckoutSettings(DatabaseService.create()));
+  }
+
+  String get _bonusPercentLabel {
+    final p = CartController.bonusCheckoutMaxPercent;
+    if (p % 1 == 0) return p.toInt().toString();
+    return p.toStringAsFixed(1);
   }
 
   @override
@@ -399,8 +407,11 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
             .round();
     if (_checkoutBonusDeduction > maxAllowedBonus) {
       setState(
-        () => _validationMessage =
-            checkoutTr(CheckoutStringKeys.bonusLimitError, context.langCode),
+        () => _validationMessage = checkoutTrFormat(
+          CheckoutStringKeys.bonusLimitError,
+          context.langCode,
+          {'percent': _bonusPercentLabel},
+        ),
       );
       return;
     }
@@ -781,7 +792,11 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                   if (_checkoutBonusDeduction > 0) ...[
                     const SizedBox(height: 8),
                     _SummaryRow(
-                      label: tr(CheckoutStringKeys.bonusSpendLabel),
+                      label: checkoutTrFormat(
+                        CheckoutStringKeys.bonusSpendLabel,
+                        context.langCode,
+                        {'percent': _bonusPercentLabel},
+                      ),
                       value: '- ${formatWon(_checkoutBonusDeduction)}',
                       valueColor: AppColors.accent,
                     ),

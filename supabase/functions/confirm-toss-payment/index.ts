@@ -31,7 +31,16 @@ type OrderDraftRow = {
   product_id: string;
   calculated_amount: number;
   status: string;
+  created_at?: string;
   payload?: Record<string, unknown> | null;
+};
+
+type TossDiagnosticsInput = {
+  toss_payment_status?: string | null;
+  toss_fail_code?: string | null;
+  toss_fail_message?: string | null;
+  markFailed?: boolean;
+  draftStatus?: string;
 };
 
 type SaleRpcResult = { ok?: boolean; error?: string } | null;
@@ -63,6 +72,28 @@ function asPaymentRecord(data: unknown): Record<string, unknown> | null {
   if (!data || typeof data !== "object") return null;
   return data as Record<string, unknown>;
 }
+
+function asRecord(data: unknown): Record<string, unknown> | null {
+  return asPaymentRecord(data);
+}
+
+function tossErrorMessage(body: unknown): string | null {
+  if (!body || typeof body !== "object") return null;
+  const message = (body as { message?: string }).message;
+  if (typeof message !== "string") return null;
+  const trimmed = message.trim();
+  return trimmed.length > 0 ? trimmed : null;
+}
+
+function draftAgeMs(draft: OrderDraftRow): number {
+  const raw = draft.created_at?.trim();
+  if (!raw) return Number.POSITIVE_INFINITY;
+  const created = Date.parse(raw);
+  if (!Number.isFinite(created)) return Number.POSITIVE_INFINITY;
+  return Math.max(0, Date.now() - created);
+}
+
+const RECENT_DRAFT_LOOKUP_GRACE_MS = 90_000;
 
 /** Метка способа оплаты для orders.payment_method / payload.payment_method */
 function extractPaymentMethodLabel(data: unknown): string | null {
@@ -156,6 +187,52 @@ async function markDraftFailed(
     .from("order_drafts")
     .update({ status: "failed" })
     .eq("id", draftId);
+}
+
+async function mergeDraftTossDiagnostics(
+  supabase: SupabaseClient,
+  draftId: string,
+  existingPayload: Record<string, unknown> | null | undefined,
+  diagnostics: TossDiagnosticsInput,
+): Promise<void> {
+  const payload: Record<string, unknown> = { ...(existingPayload ?? {}) };
+  const statusVal = diagnostics.toss_payment_status?.trim();
+  if (statusVal) {
+    payload.toss_payment_status = statusVal;
+  }
+  const codeVal = diagnostics.toss_fail_code?.trim();
+  if (codeVal) {
+    payload.toss_fail_code = codeVal;
+  }
+  const messageVal = diagnostics.toss_fail_message?.trim();
+  if (messageVal) {
+    payload.toss_fail_message = messageVal;
+  }
+  if (statusVal || codeVal || messageVal) {
+    payload.toss_fail_updated_at = new Date().toISOString();
+  }
+
+  const draftStatus = String(diagnostics.draftStatus ?? "").trim().toLowerCase();
+  const mayMarkFailed =
+    diagnostics.markFailed === true &&
+    draftStatus !== "confirmed" &&
+    draftStatus !== "fulfilled" &&
+    draftStatus !== "paid";
+
+  const update: { payload: Record<string, unknown>; status?: string } = {
+    payload,
+  };
+  if (mayMarkFailed) {
+    update.status = "failed";
+  }
+
+  const { error } = await supabase
+    .from("order_drafts")
+    .update(update)
+    .eq("id", draftId);
+  if (error) {
+    console.error("order_drafts toss diagnostics update failed:", error.message);
+  }
 }
 
 /** RPC confirm_toss_order_sale отклоняет draft со status `failed` (draft_failed). */
@@ -369,12 +446,33 @@ async function reconcileOrder(
     const tossStatus = payment
       ? String(payment.status ?? "NOT_FOUND")
       : "NOT_FOUND";
+    const failCode = tossErrorCode(lookup.body);
+    const failMessage = tossErrorMessage(lookup.body);
+    const recent404 =
+      lookup.status === 404 &&
+      draftAgeMs(draft) < RECENT_DRAFT_LOOKUP_GRACE_MS;
+    const markFailed =
+      !recent404 &&
+      (tossStatus === "EXPIRED" ||
+        tossStatus === "ABORTED" ||
+        tossStatus === "CANCELED");
+
+    await mergeDraftTossDiagnostics(supabase, draft.id, draft.payload, {
+      toss_payment_status: tossStatus,
+      toss_fail_code: failCode,
+      toss_fail_message: failMessage,
+      markFailed,
+      draftStatus: draft.status,
+    });
+
     return jsonResponse(
       {
         success: false,
         notPaid: true,
         tossPaymentStatus: tossStatus,
         message: "Payment not found or not completed in Toss",
+        failCode: failCode ?? undefined,
+        failMessage: failMessage ?? undefined,
         details: lookup.body,
       },
       lookup.status === 404 ? 200 : 409,
@@ -389,12 +487,43 @@ async function reconcileOrder(
   );
 
   if (!done || !paymentKey) {
+    const failureRecord = asRecord(
+      payment?.failure,
+    );
+    let failCode = failureRecord
+      ? String(failureRecord.code ?? "").trim() || null
+      : null;
+    let failMessage = failureRecord
+      ? String(failureRecord.message ?? "").trim() || null
+      : null;
+    if (!failCode) {
+      failCode = tossErrorCode(lookup.data);
+    }
+    if (!failMessage) {
+      failMessage = tossErrorMessage(lookup.data);
+    }
+    const markFailed =
+      tossStatus === "EXPIRED" ||
+      tossStatus === "ABORTED" ||
+      tossStatus === "CANCELED";
+
+    await mergeDraftTossDiagnostics(supabase, draft.id, draft.payload, {
+      toss_payment_status: tossStatus,
+      toss_fail_code: failCode,
+      toss_fail_message: failMessage,
+      markFailed,
+      draftStatus: draft.status,
+    });
+
     return jsonResponse(
       {
         success: false,
         notPaid: true,
         tossPaymentStatus: tossStatus,
         message: "Payment is not DONE or amount/paymentKey mismatch",
+        failure: failureRecord ?? null,
+        failCode: failCode ?? undefined,
+        failMessage: failMessage ?? undefined,
       },
       200,
     );
@@ -419,12 +548,24 @@ async function reconcileOrder(
     expectedAmount,
   );
   if (!sale.ok) {
+    const rpcError =
+      sale.saleError?.trim() || "confirm_toss_order_sale returned not ok";
+    await mergeDraftTossDiagnostics(supabase, draft.id, draft.payload, {
+      toss_payment_status: "RPC_FAILED",
+      toss_fail_code: "RPC_FAILED",
+      toss_fail_message: rpcError,
+      markFailed: true,
+      draftStatus: draft.status,
+    });
     return jsonResponse(
       {
         success: false,
         error: sale.saleError,
         details: sale.saleData,
         reconciled: false,
+        tossPaymentStatus: "RPC_FAILED",
+        failCode: "RPC_FAILED",
+        failMessage: rpcError,
       },
       500,
     );
@@ -531,12 +672,21 @@ Deno.serve(async (req: Request): Promise<Response> => {
     }
 
     if (paidAmount !== expectedAmount) {
-      await markDraftFailed(supabase, orderId);
+      await mergeDraftTossDiagnostics(supabase, orderId, draft.payload, {
+        toss_payment_status: "AMOUNT_MISMATCH",
+        toss_fail_code: "AMOUNT_MISMATCH",
+        toss_fail_message: "Попытка подмены цен!",
+        markFailed: true,
+        draftStatus: draft.status,
+      });
       return jsonResponse(
         {
           success: false,
           error: "Попытка подмены цен!",
           code: "AMOUNT_MISMATCH",
+          tossPaymentStatus: "AMOUNT_MISMATCH",
+          failCode: "AMOUNT_MISMATCH",
+          failMessage: "Попытка подмены цен!",
         },
         400,
       );
@@ -588,12 +738,23 @@ Deno.serve(async (req: Request): Promise<Response> => {
         }
       }
 
-      await markDraftFailed(supabase, orderId);
+      const confirmFailCode = tossErrorCode(tossResult.body);
+      const confirmFailMessage = tossErrorMessage(tossResult.body);
+      await mergeDraftTossDiagnostics(supabase, orderId, draft.payload, {
+        toss_payment_status: "CONFIRM_FAILED",
+        toss_fail_code: confirmFailCode,
+        toss_fail_message: confirmFailMessage,
+        markFailed: true,
+        draftStatus: draft.status,
+      });
       return jsonResponse(
         {
           success: false,
           error: "Toss payment confirmation failed",
           tossStatus: tossResult.status,
+          tossPaymentStatus: "CONFIRM_FAILED",
+          failCode: confirmFailCode ?? undefined,
+          failMessage: confirmFailMessage ?? undefined,
           details: tossResult.body,
         },
         tossResult.status >= 400 && tossResult.status < 600
@@ -621,13 +782,24 @@ Deno.serve(async (req: Request): Promise<Response> => {
 
     if (!sale.ok) {
       console.error("confirm_toss_order_sale failed:", sale.saleError);
-      await markDraftFailed(supabase, orderId);
+      const rpcError =
+        sale.saleError?.trim() || "confirm_toss_order_sale returned not ok";
+      await mergeDraftTossDiagnostics(supabase, orderId, draft.payload, {
+        toss_payment_status: "RPC_FAILED",
+        toss_fail_code: "RPC_FAILED",
+        toss_fail_message: rpcError,
+        markFailed: true,
+        draftStatus: draft.status,
+      });
       return jsonResponse(
         {
           success: false,
           error: "Payment confirmed but sale persist failed",
           details: sale.saleError,
           sale: sale.saleData,
+          tossPaymentStatus: "RPC_FAILED",
+          failCode: "RPC_FAILED",
+          failMessage: rpcError,
         },
         500,
       );

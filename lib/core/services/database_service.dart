@@ -18,6 +18,7 @@ import '../../features/admin/domain/draft_update_result.dart';
 import '../../features/admin/domain/admin_pos_sale_exception.dart';
 import '../../features/admin/domain/models/staff_toss_order_draft.dart';
 
+import '../auth/oauth_callback_bus.dart';
 import '../auth/oauth_redirect_to.dart';
 import '../constants/supabase_config.dart';
 import '../utils/product_gallery_urls.dart';
@@ -30,6 +31,8 @@ import '../../features/profile/domain/models/user_profile.dart';
 import '../../shared/models/feedback_item.dart';
 import '../../shared/models/product_item.dart';
 import '../../shared/models/app_marketing_settings.dart';
+import '../../shared/models/bonus_and_promo_stats.dart';
+import '../../shared/models/promo_banner_item.dart';
 import '../../shared/models/seller_item.dart';
 import '../../shared/models/seller_login_option.dart';
 import '../../shared/models/seller_referral_apply_result.dart';
@@ -61,6 +64,15 @@ abstract final class SkladAvailabilityRpc {
   static const confirmProductPaid = 'confirm_product_paid';
   static const skuParam = 'p_sku';
   static const productIdParam = 'p_id';
+}
+
+/// RPC бонусов checkout и promo-баннеров (migration 100).
+abstract final class BonusPromoRpc {
+  static const getBonusAndPromoStats = 'get_bonus_and_promo_stats';
+  static const updateBonusAndPromoSettings = 'update_bonus_and_promo_settings';
+  static const listAllPromoBannersForAdmin = 'list_all_promo_banners_for_admin';
+  static const upsertPromoBanner = 'upsert_promo_banner';
+  static const deletePromoBanner = 'delete_promo_banner';
 }
 
 /// Postgres RPC для профиля, реферала и маркетинга.
@@ -633,6 +645,30 @@ abstract class DatabaseService {
 
   /// Глобальные настройки welcome-акции (`app_settings`).
   Future<AppMarketingSettings> getAppMarketingSettings();
+
+  /// Лимит списания бонусов и статистика акции «первые 50».
+  Future<BonusAndPromoStats> getBonusAndPromoStats();
+
+  /// Сохранение лимита бонусов и параметров акции (админ RPC).
+  Future<bool> updateBonusAndPromoSettings({
+    required double bonusCheckoutMaxPercent,
+    required bool promoFirstSubscribersEnabled,
+    required int promoFirstSubscribersLimit,
+    required int promoFirstSubscribersAmount,
+  });
+
+  /// Активные баннеры витрины (`promo_banners`, RLS).
+  Future<List<PromoBannerItem>> fetchActivePromoBanners();
+
+  /// Все баннеры для админки (`list_all_promo_banners_for_admin`).
+  Future<List<PromoBannerItem>> listAllPromoBannersForAdmin();
+
+  Future<String> upsertPromoBanner(PromoBannerItem banner);
+
+  Future<bool> deletePromoBanner(String id);
+
+  /// Трансферы лома в пути на ICN (`scrap_metal_intakes`).
+  Future<int> countPendingScrapIntakeTransfers();
 
   /// Флаг новогодней темы витрины (`app_settings.new_year_theme_enabled`).
   Future<bool> fetchNewYearThemeEnabled();
@@ -2582,6 +2618,18 @@ class CloudDatabaseService implements DatabaseService {
       }
     });
 
+    OAuthCallbackBus.beginSession(
+      OAuthLinkWaitHandle(
+        sessionCompleter: completer,
+        runSignInOAuthFallback: () => _signInWithOAuthFallback(
+          oauthProvider: oauthProvider,
+          redirectTo: redirectTo,
+          launchMode: launchMode,
+          sessionCompleter: completer,
+        ),
+      ),
+    );
+
     try {
       try {
         await _launchOAuthAndWaitForSession(
@@ -2606,6 +2654,7 @@ class CloudDatabaseService implements DatabaseService {
         }
       }
     } finally {
+      OAuthCallbackBus.endSession();
       await subscription.cancel();
     }
 
@@ -2755,6 +2804,152 @@ class CloudDatabaseService implements DatabaseService {
       debugPrint('CloudDatabaseService.setNewYearThemeEnabled failed: $error');
       debugPrint('$stackTrace');
       rethrow;
+    }
+  }
+
+  @override
+  Future<BonusAndPromoStats> getBonusAndPromoStats() async {
+    try {
+      final result = await _supabaseClient.rpc(BonusPromoRpc.getBonusAndPromoStats);
+      if (result is Map) {
+        return BonusAndPromoStats.fromJson(Map<String, dynamic>.from(result));
+      }
+    } catch (error, stackTrace) {
+      debugPrint('CloudDatabaseService.getBonusAndPromoStats failed: $error');
+      debugPrint('$stackTrace');
+    }
+    return BonusAndPromoStats.defaults;
+  }
+
+  @override
+  Future<bool> updateBonusAndPromoSettings({
+    required double bonusCheckoutMaxPercent,
+    required bool promoFirstSubscribersEnabled,
+    required int promoFirstSubscribersLimit,
+    required int promoFirstSubscribersAmount,
+  }) async {
+    try {
+      final result = await _supabaseClient.rpc(
+        BonusPromoRpc.updateBonusAndPromoSettings,
+        params: {
+          'p_bonus_checkout_max_percent': bonusCheckoutMaxPercent,
+          'p_promo_enabled': promoFirstSubscribersEnabled,
+          'p_promo_limit': promoFirstSubscribersLimit,
+          'p_promo_amount': promoFirstSubscribersAmount,
+        },
+      );
+      return result == true;
+    } catch (error, stackTrace) {
+      debugPrint('CloudDatabaseService.updateBonusAndPromoSettings failed: $error');
+      debugPrint('$stackTrace');
+      rethrow;
+    }
+  }
+
+  @override
+  Future<List<PromoBannerItem>> fetchActivePromoBanners() async {
+    try {
+      final rows = await _supabaseClient
+          .from('promo_banners')
+          .select()
+          .eq('is_active', true)
+          .order('sort_order', ascending: true)
+          .order('created_at', ascending: true);
+      final list = rows
+          .map((row) => PromoBannerItem.fromRow(Map<String, dynamic>.from(row)))
+          .toList();
+      if (list.isNotEmpty) return list;
+    } catch (error, stackTrace) {
+      debugPrint('CloudDatabaseService.fetchActivePromoBanners failed: $error');
+      debugPrint('$stackTrace');
+    }
+    return PromoBannerItem.storefrontFallback;
+  }
+
+  @override
+  Future<List<PromoBannerItem>> listAllPromoBannersForAdmin() async {
+    try {
+      final response = await _supabaseClient.rpc(
+        BonusPromoRpc.listAllPromoBannersForAdmin,
+      );
+      if (response is! List) return const [];
+      return response
+          .map((row) => PromoBannerItem.fromRow(Map<String, dynamic>.from(row as Map)))
+          .toList();
+    } catch (error, stackTrace) {
+      debugPrint('CloudDatabaseService.listAllPromoBannersForAdmin failed: $error');
+      debugPrint('$stackTrace');
+      return const [];
+    }
+  }
+
+  static Map<String, dynamic> _promoBannerUpsertParams(PromoBannerItem banner) {
+    return {
+      'p_id': banner.id,
+      'p_sort_order': banner.sortOrder,
+      'p_is_active': banner.isActive,
+      'p_banner_kind': banner.bannerKind,
+      'p_badge_ru': banner.badgeRu,
+      'p_badge_ko': banner.badgeKo,
+      'p_badge_en': banner.badgeEn,
+      'p_badge_kk': banner.badgeKk,
+      'p_badge_uz': banner.badgeUz,
+      'p_title_ru': banner.titleRu,
+      'p_title_ko': banner.titleKo,
+      'p_title_en': banner.titleEn,
+      'p_title_kk': banner.titleKk,
+      'p_title_uz': banner.titleUz,
+      'p_subtitle_ru': banner.subtitleRu,
+      'p_subtitle_ko': banner.subtitleKo,
+      'p_subtitle_en': banner.subtitleEn,
+      'p_subtitle_kk': banner.subtitleKk,
+      'p_subtitle_uz': banner.subtitleUz,
+      'p_fine_print_ru': banner.finePrintRu,
+      'p_fine_print_ko': banner.finePrintKo,
+      'p_fine_print_en': banner.finePrintEn,
+      'p_fine_print_kk': banner.finePrintKk,
+      'p_fine_print_uz': banner.finePrintUz,
+    };
+  }
+
+  @override
+  Future<String> upsertPromoBanner(PromoBannerItem banner) async {
+    final result = await _supabaseClient.rpc(
+      BonusPromoRpc.upsertPromoBanner,
+      params: _promoBannerUpsertParams(banner),
+    );
+    if (result == null) throw StateError('upsert_promo_banner returned null');
+    return result.toString();
+  }
+
+  @override
+  Future<bool> deletePromoBanner(String id) async {
+    try {
+      final result = await _supabaseClient.rpc(
+        BonusPromoRpc.deletePromoBanner,
+        params: {'p_id': id},
+      );
+      return result == true;
+    } catch (error, stackTrace) {
+      debugPrint('CloudDatabaseService.deletePromoBanner failed: $error');
+      debugPrint('$stackTrace');
+      return false;
+    }
+  }
+
+  @override
+  Future<int> countPendingScrapIntakeTransfers() async {
+    try {
+      final rows = await _supabaseClient
+          .from('scrap_metal_intakes')
+          .select('id')
+          .eq('status', 'in_transfer')
+          .eq('transfer_to_store', 'ICN');
+      return rows.length;
+    } catch (error, stackTrace) {
+      debugPrint('CloudDatabaseService.countPendingScrapIntakeTransfers failed: $error');
+      debugPrint('$stackTrace');
+      return 0;
     }
   }
 

@@ -151,8 +151,14 @@ class AppLocalizationsKk extends AppLocalizations {
   String get exitAppCancel => 'Жоқ';
 
   @override
-  String get cartBonusLimitHint =>
-      'Бонустармен тапсырыс сомасының 10%-ға дейін төлеуге болады';
+  String cartBonusLimitHint(String percent) {
+    return 'Бонустармен тапсырыс сомасының $percent%-ға дейін төлеуге болады';
+  }
+
+  @override
+  String homePromoSpotsRemaining(int remaining, int limit) {
+    return 'Орын қалды: $limit ішінен $remaining';
+  }
 
   @override
   String get cartBonusDiscountLabel => 'Бонус жеңілдігі';

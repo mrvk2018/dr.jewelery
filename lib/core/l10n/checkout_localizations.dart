@@ -324,11 +324,11 @@ const checkoutLocalizations = <String, Map<String, String>>{
     'uz': 'Promokod',
   },
   CheckoutStringKeys.bonusSpendLabel: {
-    'ru': 'Списание бонусов (до 10%)',
-    'kk': 'Бонусты есептен шығару (10% дейін)',
-    'ko': '보너스 사용 (최대 10%)',
-    'en': 'Bonus deduction (up to 10%)',
-    'uz': 'Bonus yozish (10% gacha)',
+    'ru': 'Списание бонусов (до {percent}%)',
+    'kk': 'Бонусты есептен шығару ({percent}% дейін)',
+    'ko': '보너스 사용 (최대 {percent}%)',
+    'en': 'Bonus deduction (up to {percent}%)',
+    'uz': 'Bonus yozish ({percent}% gacha)',
   },
   CheckoutStringKeys.cashbackEarn: {
     'ru': 'Начислим бонусов за заказ',
@@ -360,11 +360,11 @@ const checkoutLocalizations = <String, Map<String, String>>{
     'uz': 'Daum ishlamasa, indeks va manzilni qo\'lda kiriting.',
   },
   CheckoutStringKeys.bonusLimitError: {
-    'ru': 'Ошибка: Превышен лимит списания бонусов (макс. 10%)',
-    'kk': 'Қате: бонус есептен шығару лимиті асып кетті (макс. 10%)',
-    'ko': '보너스 사용 한도(최대 10%)를 초과했습니다',
-    'en': 'Bonus deduction limit exceeded (max. 10%)',
-    'uz': 'Bonus yozish limiti oshib ketdi (maks. 10%)',
+    'ru': 'Ошибка: Превышен лимит списания бонусов (макс. {percent}%)',
+    'kk': 'Қате: бонус есептен шығару лимиті асып кетті (макс. {percent}%)',
+    'ko': '보너스 사용 한도(최대 {percent}%)를 초과했습니다',
+    'en': 'Bonus deduction limit exceeded (max. {percent}%)',
+    'uz': 'Bonus yozish limiti oshib ketdi (maks. {percent}%)',
   },
   CheckoutStringKeys.sellerPromoSignIn: {
     'ru': 'Войдите в профиль, чтобы применить промокод продавца.',

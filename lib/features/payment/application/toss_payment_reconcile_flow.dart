@@ -24,6 +24,8 @@ class TossPaymentReconcileFlow {
     required TossPaymentConfirmationService confirmationService,
     required Future<void> Function() releaseLineReservations,
     String? failureMessage,
+    String? failCode,
+    String? failMessage,
     bool replaceCurrentRoute = true,
   }) async {
     final lang = context.langCode;
@@ -81,6 +83,8 @@ class TossPaymentReconcileFlow {
             await releaseWebTossDraftCheckoutReservations(
               database: database,
               orderDraftId: draftId,
+              failCode: failCode,
+              failMessage: failMessage,
             );
             await CatalogScope.of(context).load();
           } catch (_) {}

@@ -105,6 +105,51 @@ class AdminOnlineOrdersScreenState extends State<AdminOnlineOrdersScreen>
     await _loadOrders();
   }
 
+  String _formatReconcileSnackBar(Map<String, dynamic> payload) {
+    if (!_tossConfirmation.isNotPaid(payload)) {
+      return payload['error']?.toString() ?? 'Не удалось проверить оплату';
+    }
+    final status = payload['tossPaymentStatus']?.toString().trim();
+    final failCode = payload['failCode']?.toString().trim() ??
+        _tossFailCodeFromDetails(payload['details']);
+    final failMessage = payload['failMessage']?.toString().trim() ??
+        _tossFailMessageFromDetails(payload['details']);
+
+    if (status != null && status.isNotEmpty) {
+      final buf = StringBuffer('Статус Toss: $status');
+      if (failCode != null && failCode.isNotEmpty) {
+        buf.write(' · [$failCode]');
+      }
+      if (failMessage != null && failMessage.isNotEmpty) {
+        buf.write(': $failMessage');
+      }
+      return buf.toString();
+    }
+    if (failCode != null && failCode.isNotEmpty) {
+      final msg = failMessage != null && failMessage.isNotEmpty
+          ? ': $failMessage'
+          : '';
+      return 'Отказ Toss [$failCode]$msg';
+    }
+    return 'Оплата в Toss не найдена';
+  }
+
+  String? _tossFailCodeFromDetails(Object? details) {
+    if (details is Map) {
+      final code = details['code']?.toString().trim();
+      if (code != null && code.isNotEmpty) return code;
+    }
+    return null;
+  }
+
+  String? _tossFailMessageFromDetails(Object? details) {
+    if (details is Map) {
+      final message = details['message']?.toString().trim();
+      if (message != null && message.isNotEmpty) return message;
+    }
+    return null;
+  }
+
   Future<void> _reconcileDraft(StaffTossOrderDraft draft) async {
     final id = draft.id.trim();
     if (id.isEmpty || _reconcilingDraftIds.contains(id)) return;
@@ -122,12 +167,11 @@ class AdminOnlineOrdersScreenState extends State<AdminOnlineOrdersScreen>
         await Future.wait([_loadOrders(), _loadDrafts()]);
         return;
       }
-      final message = _tossConfirmation.isNotPaid(payload)
-          ? 'Оплата в Toss не найдена'
-          : (payload['error']?.toString() ?? 'Не удалось проверить оплату');
+      final message = _formatReconcileSnackBar(payload);
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(message)),
       );
+      await _loadDrafts();
     } catch (error) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -598,6 +642,27 @@ class _TossDraftStaffCard extends StatelessWidget {
             _InfoRow(label: 'Клиент', value: draft.customerName),
           if (draft.customerPhone.isNotEmpty)
             _PhoneRow(phone: draft.customerPhone),
+          if (draft.tossDiagnosticsLabel != null) ...[
+            const SizedBox(height: 8),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+              decoration: BoxDecoration(
+                color: AppColors.background,
+                borderRadius: BorderRadius.circular(8),
+                border: Border.all(color: AppColors.border),
+              ),
+              child: Text(
+                draft.tossDiagnosticsLabel!,
+                style: AppTypography.caption(
+                  fontWeight: FontWeight.w600,
+                  color: draft.status == 'failed'
+                      ? AppColors.saleRed
+                      : AppColors.textSecondary,
+                ),
+              ),
+            ),
+          ],
           const SizedBox(height: 8),
           KrwText(
             amount: draft.calculatedAmount,

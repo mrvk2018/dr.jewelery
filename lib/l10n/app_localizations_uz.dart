@@ -151,8 +151,14 @@ class AppLocalizationsUz extends AppLocalizations {
   String get exitAppCancel => 'Yo\'q';
 
   @override
-  String get cartBonusLimitHint =>
-      'Bonuslar bilan buyurtma summasining 10% gacha to‘lash mumkin';
+  String cartBonusLimitHint(String percent) {
+    return 'Bonuslar bilan buyurtma summasining $percent% gacha to‘lash mumkin';
+  }
+
+  @override
+  String homePromoSpotsRemaining(int remaining, int limit) {
+    return 'Qolgan joylar: $limit tadan $remaining';
+  }
 
   @override
   String get cartBonusDiscountLabel => 'Bonus chegirmasi';

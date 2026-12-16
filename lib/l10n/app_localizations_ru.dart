@@ -151,8 +151,14 @@ class AppLocalizationsRu extends AppLocalizations {
   String get exitAppCancel => 'Нет';
 
   @override
-  String get cartBonusLimitHint =>
-      'Бонусами можно оплатить до 10% от стоимости товаров заказа';
+  String cartBonusLimitHint(String percent) {
+    return 'Бонусами можно оплатить до $percent% от стоимости товаров заказа';
+  }
+
+  @override
+  String homePromoSpotsRemaining(int remaining, int limit) {
+    return 'Осталось мест: $remaining из $limit';
+  }
 
   @override
   String get cartBonusDiscountLabel => 'Скидка за бонусы';

@@ -1,5 +1,3 @@
-import 'dart:async';
-
 import 'package:flutter/material.dart';
 
 import '../../../../core/constants/app_constants.dart';
@@ -18,26 +16,25 @@ import '../../../../shared/widgets/merchant_legal_widgets.dart';
 
 /// Главный экран в стиле Dr. Jewelry: истории, баннер, рекомендации.
 class HomeScreen extends StatefulWidget {
-  const HomeScreen({super.key, this.onOpenCatalog});
+  const HomeScreen({
+    super.key,
+    this.onOpenCatalog,
+    this.onOpenProfile,
+  });
 
   final VoidCallback? onOpenCatalog;
+  final VoidCallback? onOpenProfile;
 
   @override
   State<HomeScreen> createState() => _HomeScreenState();
 }
 
 class _HomeScreenState extends State<HomeScreen> {
-  static const _initialCountdown = Duration(hours: 2, minutes: 14, seconds: 10);
-
-  late Duration _remaining;
-  Timer? _countdownTimer;
   final _scrollController = ScrollController();
 
   @override
   void initState() {
     super.initState();
-    _remaining = _initialCountdown;
-    _startCountdown();
     WidgetsBinding.instance.addPostFrameCallback((_) => _bootstrapCatalog());
   }
 
@@ -49,25 +46,8 @@ class _HomeScreenState extends State<HomeScreen> {
     }
   }
 
-  void _startCountdown() {
-    _countdownTimer?.cancel();
-    _countdownTimer = Timer.periodic(const Duration(seconds: 1), (_) {
-      if (!mounted) return;
-
-      if (_remaining.inSeconds <= 0) {
-        _countdownTimer?.cancel();
-        return;
-      }
-
-      setState(() {
-        _remaining = Duration(seconds: _remaining.inSeconds - 1);
-      });
-    });
-  }
-
   @override
   void dispose() {
-    _countdownTimer?.cancel();
     _scrollController.dispose();
     super.dispose();
   }
@@ -114,7 +94,7 @@ class _HomeScreenState extends State<HomeScreen> {
             const SliverToBoxAdapter(child: SizedBox(height: 20)),
             SliverToBoxAdapter(
               child: HomePromoBanner(
-                countdownText: buildPromoCountdownLabel(context, _remaining),
+                onOpenProfile: widget.onOpenProfile,
               ),
             ),
             const SliverToBoxAdapter(child: SizedBox(height: 24)),

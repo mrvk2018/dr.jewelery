@@ -249,6 +249,8 @@ class _PaymentScreenState extends State<PaymentScreen>
   Future<void> _handleUncertainPaymentExit({
     required String orderId,
     required String failureMessage,
+    String? failCode,
+    String? failMessage,
   }) async {
     if (_resolvingUncertainExit) return;
     _resolvingUncertainExit = true;
@@ -260,6 +262,8 @@ class _PaymentScreenState extends State<PaymentScreen>
         confirmationService: _tossConfirmationService,
         releaseLineReservations: _releaseReservedCart,
         failureMessage: failureMessage,
+        failCode: failCode,
+        failMessage: failMessage,
       );
     } finally {
       _resolvingUncertainExit = false;
@@ -428,6 +432,8 @@ class _PaymentScreenState extends State<PaymentScreen>
         await _handleUncertainPaymentExit(
           orderId: orderId,
           failureMessage: message,
+          failCode: pop?.errorCode,
+          failMessage: pop?.errorMessage,
         );
         return;
       }

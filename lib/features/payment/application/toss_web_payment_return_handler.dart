@@ -46,6 +46,8 @@ class TossWebPaymentReturnHandler {
           failureMessage: snapshot.failMessage?.trim().isNotEmpty == true
               ? snapshot.failMessage!.trim()
               : paymentTr(PaymentStringKeys.tossCancelledOrDeclined, lang),
+          failCode: snapshot.failCode,
+          failMessage: snapshot.failMessage,
           replaceCurrentRoute: false,
         );
         return;

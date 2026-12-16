@@ -383,8 +383,14 @@ abstract class AppLocalizations {
   /// No description provided for @cartBonusLimitHint.
   ///
   /// In ru, this message translates to:
-  /// **'Бонусами можно оплатить до 10% от стоимости товаров заказа'**
-  String get cartBonusLimitHint;
+  /// **'Бонусами можно оплатить до {percent}% от стоимости товаров заказа'**
+  String cartBonusLimitHint(String percent);
+
+  /// No description provided for @homePromoSpotsRemaining.
+  ///
+  /// In ru, this message translates to:
+  /// **'Осталось мест: {remaining} из {limit}'**
+  String homePromoSpotsRemaining(int remaining, int limit);
 
   /// No description provided for @cartBonusDiscountLabel.
   ///

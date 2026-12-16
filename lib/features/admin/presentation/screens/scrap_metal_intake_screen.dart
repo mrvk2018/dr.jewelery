@@ -32,6 +32,7 @@ class ScrapMetalIntakeScreen extends StatefulWidget {
     this.initialStoreLocation,
     this.initialTradeInDraft,
     this.onCancelToDashboard,
+    this.onScrapIntakesMutated,
   }) : database = database ?? DatabaseService.create();
 
   final DatabaseService database;
@@ -50,6 +51,9 @@ class ScrapMetalIntakeScreen extends StatefulWidget {
   /// Вкладка в [AdminWebShell]: сброс формы и переход на «Рабочий стол».
   final VoidCallback? onCancelToDashboard;
 
+  /// Обновление бейджа «Приёмка лома» в админ-меню.
+  final VoidCallback? onScrapIntakesMutated;
+
   @override
   State<ScrapMetalIntakeScreen> createState() => _ScrapMetalIntakeScreenState();
 }
@@ -60,6 +64,10 @@ class _ScrapMetalIntakeScreenState extends State<ScrapMetalIntakeScreen>
 
   bool get _isScrapSuperAdmin =>
       widget.actorCode.trim().toUpperCase() == _adminAcceptKey;
+
+  void _notifyScrapIntakesMutated() {
+    widget.onScrapIntakesMutated?.call();
+  }
   static const _maxPhotos = 2;
   static const _wideLayoutMinWidth = 760.0;
 
@@ -718,6 +726,7 @@ class _ScrapMetalIntakeScreenState extends State<ScrapMetalIntakeScreen>
     _snack('В пути в Инчхон: $n');
     setState(() => _selectedJournalIds.clear());
     await _loadJournal();
+    _notifyScrapIntakesMutated();
   }
 
   Future<void> _batchReceiveAtIcn() async {
@@ -756,6 +765,7 @@ class _ScrapMetalIntakeScreenState extends State<ScrapMetalIntakeScreen>
     _snack('Принято в Инчхон: $n');
     setState(() => _selectedJournalIds.clear());
     await _loadJournal();
+    _notifyScrapIntakesMutated();
   }
 
   Future<void> _deleteAct(String id) async {
@@ -1829,6 +1839,7 @@ class _ScrapMetalIntakeScreenState extends State<ScrapMetalIntakeScreen>
     }
     _snack('Акт отправлен в пути в Инчхон');
     await _loadJournal();
+    _notifyScrapIntakesMutated();
   }
 
   Future<void> _completeScrapTransfer(Map<String, dynamic> row) async {
@@ -1844,6 +1855,7 @@ class _ScrapMetalIntakeScreenState extends State<ScrapMetalIntakeScreen>
     }
     _snack('Принято в Инчхон');
     await _loadJournal();
+    _notifyScrapIntakesMutated();
   }
 
   Future<void> _cancelScrapTransfer(Map<String, dynamic> row) async {
@@ -1867,6 +1879,7 @@ class _ScrapMetalIntakeScreenState extends State<ScrapMetalIntakeScreen>
     }
     _snack('Трансфер отменён');
     await _loadJournal();
+    _notifyScrapIntakesMutated();
   }
 
   String _journalStatusLabel(Map<String, dynamic> row) {

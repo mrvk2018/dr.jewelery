@@ -53,6 +53,24 @@
   "exitAppDialogMessage": "Haqiqatan ham chiqmoqchimisiz?",
   "exitAppConfirm": "Ha",
   "exitAppCancel": "Yo'q",
-  "cartBonusLimitHint": "Bonuslar bilan buyurtma summasining 10% gacha to‘lash mumkin",
+  "cartBonusLimitHint": "Bonuslar bilan buyurtma summasining {percent}% gacha to‘lash mumkin",
+  "@cartBonusLimitHint": {
+    "placeholders": {
+      "percent": {
+        "type": "String"
+      }
+    }
+  },
+  "homePromoSpotsRemaining": "Qolgan joylar: {limit} tadan {remaining}",
+  "@homePromoSpotsRemaining": {
+    "placeholders": {
+      "remaining": {
+        "type": "int"
+      },
+      "limit": {
+        "type": "int"
+      }
+    }
+  },
   "cartBonusDiscountLabel": "Bonus chegirmasi"
 }

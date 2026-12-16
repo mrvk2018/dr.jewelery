@@ -53,6 +53,24 @@
   "exitAppDialogMessage": "Вы действительно хотите выйти?",
   "exitAppConfirm": "Да",
   "exitAppCancel": "Нет",
-  "cartBonusLimitHint": "Бонусами можно оплатить до 10% от стоимости товаров заказа",
+  "cartBonusLimitHint": "Бонусами можно оплатить до {percent}% от стоимости товаров заказа",
+  "@cartBonusLimitHint": {
+    "placeholders": {
+      "percent": {
+        "type": "String"
+      }
+    }
+  },
+  "homePromoSpotsRemaining": "Осталось мест: {remaining} из {limit}",
+  "@homePromoSpotsRemaining": {
+    "placeholders": {
+      "remaining": {
+        "type": "int"
+      },
+      "limit": {
+        "type": "int"
+      }
+    }
+  },
   "cartBonusDiscountLabel": "Скидка за бонусы"
 }

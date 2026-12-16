@@ -7,6 +7,8 @@ import '../../../core/services/database_service.dart';
 Future<void> releaseWebTossDraftCheckoutReservations({
   required DatabaseService database,
   required String orderDraftId,
+  String? failCode,
+  String? failMessage,
 }) async {
   final draftId = orderDraftId.trim();
   if (draftId.isEmpty) return;
@@ -31,9 +33,18 @@ Future<void> releaseWebTossDraftCheckoutReservations({
 
     if (status == 'pending') {
       try {
+        final mergedPayload = _mergeClientTossFailIntoPayload(
+          row['payload'],
+          failCode: failCode,
+          failMessage: failMessage,
+        );
+        final update = <String, dynamic>{'status': 'failed'};
+        if (mergedPayload != null) {
+          update['payload'] = mergedPayload;
+        }
         await client
             .from('order_drafts')
-            .update({'status': 'failed'})
+            .update(update)
             .eq('id', draftId)
             .eq('status', 'pending');
       } catch (error, stackTrace) {
@@ -56,6 +67,36 @@ Future<void> releaseWebTossDraftCheckoutReservations({
     debugPrint('[TossWebReturn] release draft reservations: $error');
     debugPrint('$stackTrace');
   }
+}
+
+Map<String, dynamic>? _mergeClientTossFailIntoPayload(
+  Object? rawPayload, {
+  String? failCode,
+  String? failMessage,
+}) {
+  final code = failCode?.trim() ?? '';
+  final message = failMessage?.trim() ?? '';
+  if (code.isEmpty && message.isEmpty) {
+    return null;
+  }
+
+  final payload = rawPayload is Map
+      ? Map<String, dynamic>.from(rawPayload)
+      : <String, dynamic>{};
+
+  final existingCode = payload['toss_fail_code']?.toString().trim() ?? '';
+  if (existingCode.isNotEmpty) {
+    return null;
+  }
+
+  if (code.isNotEmpty) {
+    payload['toss_fail_code'] = code;
+  }
+  if (message.isNotEmpty) {
+    payload['toss_fail_message'] = message;
+  }
+  payload['toss_fail_updated_at'] = DateTime.now().toUtc().toIso8601String();
+  return payload;
 }
 
 List<String> _productIdsFromDraftRow(Map<String, dynamic> row) {

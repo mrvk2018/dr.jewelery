@@ -151,8 +151,14 @@ class AppLocalizationsEn extends AppLocalizations {
   String get exitAppCancel => 'No';
 
   @override
-  String get cartBonusLimitHint =>
-      'Bonuses can cover up to 10% of the product total';
+  String cartBonusLimitHint(String percent) {
+    return 'Bonuses can cover up to $percent% of the product total';
+  }
+
+  @override
+  String homePromoSpotsRemaining(int remaining, int limit) {
+    return 'Spots left: $remaining of $limit';
+  }
 
   @override
   String get cartBonusDiscountLabel => 'Bonus discount';

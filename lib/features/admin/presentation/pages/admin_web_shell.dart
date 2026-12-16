@@ -22,6 +22,7 @@ import '../../application/inventory_active_session_counter.dart';
 import '../../application/product_transfers_in_transit_counter.dart';
 import '../widgets/admin_nav_count_badge.dart';
 import '../../../../screens/inventory_revision_screen.dart';
+import 'admin_bonus_management_screen.dart';
 import 'admin_online_orders_screen.dart';
 import '../widgets/batch_label_print_dialog.dart';
 import '../../../seller/data/seller_shift_store_session.dart';
@@ -41,6 +42,8 @@ class _AdminWebShellState extends State<AdminWebShell> {
   static const _sellerSalesHistoryTabIndex = 3;
   static const _revisionNavLabel = 'Ревизия';
   static const _onlineOrdersNavLabel = 'Онлайн-заказы';
+  static const _bonusManagementNavLabel = 'Управление бонусами';
+  static const _scrapIntakeNavLabel = 'Приёмка лома';
   static const _wideNavBreakpoint = 900.0;
 
   final _scaffoldKey = GlobalKey<ScaffoldState>();
@@ -50,6 +53,7 @@ class _AdminWebShellState extends State<AdminWebShell> {
   final _onlineOrdersKey = GlobalKey<AdminOnlineOrdersScreenState>();
   late final DatabaseService _database = DatabaseService.create();
   int _unpackedOnlineOrdersCount = 0;
+  int _pendingScrapIntakeCount = 0;
   late final ProductTransfersInTransitCounter _transfersInTransitCounter;
   late final InventoryActiveSessionCounter _inventoryActiveCounter;
 
@@ -66,7 +70,15 @@ class _AdminWebShellState extends State<AdminWebShell> {
     _loadStaffSession();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       unawaited(_refreshOnlineOrdersBadge());
+      unawaited(_refreshScrapIntakeBadge());
     });
+  }
+
+  Future<void> _refreshScrapIntakeBadge() async {
+    try {
+      final count = await _database.countPendingScrapIntakeTransfers();
+      if (mounted) setState(() => _pendingScrapIntakeCount = count);
+    } catch (_) {}
   }
 
   Future<void> _refreshOnlineOrdersBadge() async {
@@ -145,9 +157,15 @@ class _AdminWebShellState extends State<AdminWebShell> {
           ),
         if (isSuperAdmin)
           (
+            icon: Icons.loyalty_outlined,
+            selectedIcon: Icons.loyalty,
+            label: _bonusManagementNavLabel,
+          ),
+        if (isSuperAdmin)
+          (
             icon: Icons.scale_outlined,
             selectedIcon: Icons.scale,
-            label: 'Приёмка лома',
+            label: _scrapIntakeNavLabel,
           ),
         if (isSuperAdmin)
           (
@@ -240,7 +258,8 @@ class _AdminWebShellState extends State<AdminWebShell> {
       3 => 'История продаж · KST / KRW',
       4 when isSuperAdmin => _onlineOrdersNavLabel,
       5 when isSuperAdmin => 'Управление персоналом',
-      6 when isSuperAdmin => 'Приёмка лома',
+      6 when isSuperAdmin => _bonusManagementNavLabel,
+      7 when isSuperAdmin => _scrapIntakeNavLabel,
       _ => 'Доктор Ювелирка',
     };
   }
@@ -290,10 +309,13 @@ class _AdminWebShellState extends State<AdminWebShell> {
           ),
         if (isSuperAdmin) StaffManagementScreen(database: _database),
         if (isSuperAdmin)
+          AdminBonusManagementScreen(database: _database),
+        if (isSuperAdmin)
           ScrapMetalIntakeScreen(
             database: _database,
             actorCode: _panelActorCode(session),
             onCancelToDashboard: () => setState(() => _selectedIndex = 0),
+            onScrapIntakesMutated: _refreshScrapIntakeBadge,
           ),
       ];
 
@@ -411,18 +433,24 @@ class _AdminWebShellState extends State<AdminWebShell> {
     required int transfersTabIndex,
     required int revisionTabIndex,
     required int onlineOrdersTabIndex,
+    required int scrapIntakeTabIndex,
     required bool revisionActive,
     required int inTransitCount,
     required int unpackedOnlineOrdersCount,
+    required int pendingScrapIntakeCount,
     required bool railExtended,
   }) {
     final isTransfers = index == transfersTabIndex;
     final isRevision = index == revisionTabIndex;
     final isOnlineOrders =
         onlineOrdersTabIndex >= 0 && index == onlineOrdersTabIndex;
+    final isScrapIntake =
+        scrapIntakeTabIndex >= 0 && index == scrapIntakeTabIndex;
     final badgeCount = isTransfers
         ? inTransitCount
-        : (isOnlineOrders ? unpackedOnlineOrdersCount : 0);
+        : (isOnlineOrders
+            ? unpackedOnlineOrdersCount
+            : (isScrapIntake ? pendingScrapIntakeCount : 0));
 
     Widget icon = Icon(dest.icon);
     Widget selectedIcon = Icon(dest.selectedIcon);
@@ -443,7 +471,7 @@ class _AdminWebShellState extends State<AdminWebShell> {
       );
     }
 
-    final label = (isTransfers || isOnlineOrders) && railExtended
+    final label = (isTransfers || isOnlineOrders || isScrapIntake) && railExtended
         ? Row(
             mainAxisSize: MainAxisSize.min,
             children: [
@@ -520,6 +548,9 @@ class _AdminWebShellState extends State<AdminWebShell> {
     if (index == transfersTabIndex) {
       _refreshTransfersBadge();
     }
+    if (destinations[index].label == _scrapIntakeNavLabel) {
+      unawaited(_refreshScrapIntakeBadge());
+    }
     if (closeDrawer) {
       Navigator.of(context).pop();
     }
@@ -533,7 +564,7 @@ class _AdminWebShellState extends State<AdminWebShell> {
       return const [0, 3, 2, 4];
     }
     if (isSuperAdmin) {
-      return const [0, 3, 6, 2];
+      return const [0, 3, 7, 2];
     }
     return const [0, 3, 2, 1];
   }
@@ -557,8 +588,10 @@ class _AdminWebShellState extends State<AdminWebShell> {
     required int transfersTabIndex,
     required int revisionTabIndex,
     required int onlineOrdersTabIndex,
+    required int scrapIntakeTabIndex,
     required int inTransitCount,
     required int unpackedOnlineOrdersCount,
+    required int pendingScrapIntakeCount,
     required bool revisionActive,
     required int pageCount,
   }) {
@@ -630,6 +663,8 @@ class _AdminWebShellState extends State<AdminWebShell> {
                   final isRevision = index == revisionTabIndex;
                   final isOnlineOrders = onlineOrdersTabIndex >= 0 &&
                       index == onlineOrdersTabIndex;
+                  final isScrapIntake = scrapIntakeTabIndex >= 0 &&
+                      index == scrapIntakeTabIndex;
 
                   Widget? trailing;
                   if (isTransfers && inTransitCount > 0) {
@@ -637,6 +672,9 @@ class _AdminWebShellState extends State<AdminWebShell> {
                   } else if (isOnlineOrders && unpackedOnlineOrdersCount > 0) {
                     trailing =
                         AdminNavCountBadge(count: unpackedOnlineOrdersCount);
+                  } else if (isScrapIntake && pendingScrapIntakeCount > 0) {
+                    trailing =
+                        AdminNavCountBadge(count: pendingScrapIntakeCount);
                   } else if (isRevision && revisionActive) {
                     trailing = Text(
                       'Идёт',
@@ -796,6 +834,8 @@ class _AdminWebShellState extends State<AdminWebShell> {
         destinations.indexWhere((d) => d.label == _revisionNavLabel);
     final onlineOrdersTabIndex =
         destinations.indexWhere((d) => d.label == _onlineOrdersNavLabel);
+    final scrapIntakeTabIndex =
+        destinations.indexWhere((d) => d.label == _scrapIntakeNavLabel);
 
     return Scaffold(
       key: _scaffoldKey,
@@ -816,8 +856,10 @@ class _AdminWebShellState extends State<AdminWebShell> {
                   transfersTabIndex: transfersTabIndex,
                   revisionTabIndex: revisionTabIndex,
                   onlineOrdersTabIndex: onlineOrdersTabIndex,
+                  scrapIntakeTabIndex: scrapIntakeTabIndex,
                   inTransitCount: _transfersInTransitCounter.count,
                   unpackedOnlineOrdersCount: _unpackedOnlineOrdersCount,
+                  pendingScrapIntakeCount: _pendingScrapIntakeCount,
                   revisionActive: _inventoryActiveCounter.hasActiveSession,
                   pageCount: pageCount,
                 );
@@ -937,9 +979,11 @@ class _AdminWebShellState extends State<AdminWebShell> {
                         transfersTabIndex: transfersTabIndex,
                         revisionTabIndex: revisionTabIndex,
                         onlineOrdersTabIndex: onlineOrdersTabIndex,
+                        scrapIntakeTabIndex: scrapIntakeTabIndex,
                         revisionActive: revisionActive,
                         inTransitCount: inTransitCount,
                         unpackedOnlineOrdersCount: _unpackedOnlineOrdersCount,
+                        pendingScrapIntakeCount: _pendingScrapIntakeCount,
                         railExtended: railExtended,
                       ),
                   ],

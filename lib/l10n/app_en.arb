@@ -53,6 +53,24 @@
   "exitAppDialogMessage": "Are you sure you want to exit?",
   "exitAppConfirm": "Yes",
   "exitAppCancel": "No",
-  "cartBonusLimitHint": "Bonuses can cover up to 10% of the product total",
+  "cartBonusLimitHint": "Bonuses can cover up to {percent}% of the product total",
+  "@cartBonusLimitHint": {
+    "placeholders": {
+      "percent": {
+        "type": "String"
+      }
+    }
+  },
+  "homePromoSpotsRemaining": "Spots left: {remaining} of {limit}",
+  "@homePromoSpotsRemaining": {
+    "placeholders": {
+      "remaining": {
+        "type": "int"
+      },
+      "limit": {
+        "type": "int"
+      }
+    }
+  },
   "cartBonusDiscountLabel": "Bonus discount"
 }

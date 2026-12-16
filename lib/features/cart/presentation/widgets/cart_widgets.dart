@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../../core/extensions/context_extensions.dart';
+import '../../application/cart_controller.dart';
 import '../../../../core/l10n/cart_localizations.dart';
 import '../../../../core/utils/product_size_utils.dart';
 import '../../../../core/theme/app_colors.dart';
@@ -224,6 +225,12 @@ class _QtyIconButton extends StatelessWidget {
   }
 }
 
+String _cartBonusPercentLabel() {
+  final p = CartController.bonusCheckoutMaxPercent;
+  if (p % 1 == 0) return p.toInt().toString();
+  return p.toStringAsFixed(1);
+}
+
 class CartLoyaltySection extends StatelessWidget {
   const CartLoyaltySection({
     super.key,
@@ -298,7 +305,7 @@ class CartLoyaltySection extends StatelessWidget {
           ],
           const SizedBox(height: 12),
           Text(
-            context.l10n.cartBonusLimitHint,
+            context.l10n.cartBonusLimitHint(_cartBonusPercentLabel()),
             style: AppTypography.productMeta().copyWith(
               fontSize: 12,
               height: 1.35,

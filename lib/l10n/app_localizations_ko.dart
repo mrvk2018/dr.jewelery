@@ -149,7 +149,14 @@ class AppLocalizationsKo extends AppLocalizations {
   String get exitAppCancel => '아니요';
 
   @override
-  String get cartBonusLimitHint => '보너스로 상품 금액의 최대 10%까지 결제할 수 있습니다';
+  String cartBonusLimitHint(String percent) {
+    return '보너스로 상품 금액의 최대 $percent%까지 결제할 수 있습니다';
+  }
+
+  @override
+  String homePromoSpotsRemaining(int remaining, int limit) {
+    return '남은 자리: $limit명 중 $remaining';
+  }
 
   @override
   String get cartBonusDiscountLabel => '보너스 할인';

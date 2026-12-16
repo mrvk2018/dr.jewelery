@@ -53,6 +53,24 @@
   "exitAppDialogMessage": "Шынымен шығыңыз келе ме?",
   "exitAppConfirm": "Иә",
   "exitAppCancel": "Жоқ",
-  "cartBonusLimitHint": "Бонустармен тапсырыс сомасының 10%-ға дейін төлеуге болады",
+  "cartBonusLimitHint": "Бонустармен тапсырыс сомасының {percent}%-ға дейін төлеуге болады",
+  "@cartBonusLimitHint": {
+    "placeholders": {
+      "percent": {
+        "type": "String"
+      }
+    }
+  },
+  "homePromoSpotsRemaining": "Орын қалды: {limit} ішінен {remaining}",
+  "@homePromoSpotsRemaining": {
+    "placeholders": {
+      "remaining": {
+        "type": "int"
+      },
+      "limit": {
+        "type": "int"
+      }
+    }
+  },
   "cartBonusDiscountLabel": "Бонус жеңілдігі"
 }

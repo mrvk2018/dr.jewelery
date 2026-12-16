@@ -7,6 +7,7 @@ import 'app.dart';
 import 'core/constants/supabase_config.dart';
 import 'core/services/app_update_service.dart';
 import 'core/services/payment_service.dart';
+import 'core/auth/mobile_oauth_deep_link_handler.dart';
 import 'core/services/referral_link_service.dart';
 
 Future<void> main() async {
@@ -30,6 +31,7 @@ Future<void> main() async {
 
   PaymentService.configure();
   await ReferralLinkService.captureAndListen();
+  await MobileOAuthDeepLinkHandler.install();
   ReferralLinkService.listenForSignIn();
 
   runApp(const JewelrySunlightApp());

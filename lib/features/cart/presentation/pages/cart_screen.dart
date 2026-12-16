@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../../../../core/extensions/context_extensions.dart';
@@ -6,6 +8,7 @@ import '../../../../core/l10n/cart_localizations.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_typography.dart';
 import '../../../checkout/presentation/pages/checkout_screen.dart';
+import '../../../../core/services/database_service.dart';
 import '../../../../shared/providers/cart_controller.dart';
 import '../../../../shared/providers/cart_scope.dart';
 import '../../../support/presentation/widgets/customer_support_contact_button.dart';
@@ -28,6 +31,9 @@ class _CartScreenState extends State<CartScreen> {
   void initState() {
     super.initState();
     _promoController = TextEditingController();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      unawaited(CartController.refreshBonusCheckoutSettings(DatabaseService.create()));
+    });
   }
 
   @override

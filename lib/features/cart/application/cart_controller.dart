@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 
 import '../../../core/services/database_service.dart';
+import '../../../shared/models/bonus_and_promo_stats.dart';
 import '../../../core/utils/round_krw_up_1000.dart';
 import '../../../shared/models/product_item.dart';
 import '../../../shared/models/seller_item.dart';
@@ -24,7 +25,15 @@ enum CartPromoStatus {
 
 /// Глобальное состояние корзины с автосохранением на устройстве.
 class CartController extends ChangeNotifier {
-  static const bonusCheckoutMaxFraction = 0.10;
+  static double bonusCheckoutMaxPercent =
+      BonusAndPromoStats.defaults.bonusCheckoutMaxPercent;
+
+  static double get bonusCheckoutMaxFraction => bonusCheckoutMaxPercent / 100.0;
+
+  static Future<void> refreshBonusCheckoutSettings(DatabaseService database) async {
+    final stats = await database.getBonusAndPromoStats();
+    bonusCheckoutMaxPercent = stats.bonusCheckoutMaxPercent;
+  }
 
   static const _blockedCatalogStatuses = {'sold', 'reserved', 'hidden'};
 
@@ -143,6 +152,7 @@ class CartController extends ChangeNotifier {
   }
 
   Future<void> load() async {
+    await refreshBonusCheckoutSettings(_database);
     final snapshot = await _localCart.loadSnapshot();
     if (snapshot == null) {
       final legacy = await _database.loadCartSnapshot();

@@ -2,25 +2,54 @@ import 'dart:async';
 
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+
 /// Горизонтальная карусель графических промо-баннеров (assets).
 class HomePromoBanner extends StatefulWidget {
   const HomePromoBanner({
     super.key,
     this.onOpenProfile,
+    this.onOpenCatalog,
   });
 
   final VoidCallback? onOpenProfile;
+  final VoidCallback? onOpenCatalog;
 
-  static const _slides = <String>[
-    'assets/images/promo_first_50.jpg',
-    'assets/images/promo_invite_friend.jpg',
-  ];
-
-  /// Соотношение сторон исходных баннеров заказчицы (~3407×2005).
   static const _bannerAspectRatio = 3407 / 2005;
+
+  static const _slides = <_PromoSlide>[
+    _PromoSlide(
+      assetPath: 'assets/images/promo_first_50.jpg',
+      action: _PromoTapAction.profile,
+    ),
+    _PromoSlide(
+      assetPath: 'assets/images/promo_invite_friend.jpg',
+      action: _PromoTapAction.profile,
+    ),
+    _PromoSlide(
+      assetPath: 'assets/images/promo_banner_3.jpg',
+      action: _PromoTapAction.profile,
+    ),
+    _PromoSlide(
+      assetPath: 'assets/images/promo_banner_4.jpg',
+      action: _PromoTapAction.catalog,
+    ),
+    _PromoSlide(
+      assetPath: 'assets/images/promo_banner_5.jpg',
+      action: _PromoTapAction.profile,
+    ),
+  ];
 
   @override
   State<HomePromoBanner> createState() => _HomePromoBannerState();
+}
+
+enum _PromoTapAction { profile, catalog, none }
+
+class _PromoSlide {
+  const _PromoSlide({required this.assetPath, required this.action});
+
+  final String assetPath;
+  final _PromoTapAction action;
 }
 
 class _HomePromoBannerState extends State<HomePromoBanner> {
@@ -45,7 +74,13 @@ class _HomePromoBannerState extends State<HomePromoBanner> {
     );
   }
 
-  void _openProfile() => widget.onOpenProfile?.call();
+  VoidCallback? _onTapForSlide(_PromoSlide slide) {
+    return switch (slide.action) {
+      _PromoTapAction.profile => widget.onOpenProfile,
+      _PromoTapAction.catalog => widget.onOpenCatalog,
+      _PromoTapAction.none => null,
+    };
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -79,9 +114,10 @@ class _HomePromoBannerState extends State<HomePromoBanner> {
                   itemCount: slides.length,
                   onPageChanged: (index) => setState(() => _pageIndex = index),
                   itemBuilder: (context, index) {
+                    final slide = slides[index];
                     return _GraphicPromoSlide(
-                      assetPath: slides[index],
-                      onTap: _openProfile,
+                      assetPath: slide.assetPath,
+                      onTap: _onTapForSlide(slide),
                     );
                   },
                 ),
@@ -122,14 +158,16 @@ class _GraphicPromoSlide extends StatelessWidget {
   });
 
   final String assetPath;
-  final VoidCallback onTap;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
+    final tappable = onTap != null;
+
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 4),
       child: MouseRegion(
-        cursor: SystemMouseCursors.click,
+        cursor: tappable ? SystemMouseCursors.click : SystemMouseCursors.basic,
         child: Material(
           color: Colors.transparent,
           child: InkWell(

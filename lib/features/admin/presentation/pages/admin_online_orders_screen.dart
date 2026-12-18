@@ -1,5 +1,8 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:intl/intl.dart';
 
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_typography.dart';
@@ -9,7 +12,36 @@ import '../../../payment/data/toss_payment_confirmation_service.dart';
 import '../../../profile/domain/models/order_item.dart';
 import '../../../../core/services/database_service.dart';
 import '../../domain/models/staff_toss_order_draft.dart';
+import '../../domain/models/online_sales_report_models.dart';
+import '../widgets/admin_product_photo_preview.dart';
 import '../theme/online_order_packed_palette.dart';
+
+DateTime _onlineReportKstNow() =>
+    DateTime.now().toUtc().add(const Duration(hours: 9));
+
+DateTimeRange _onlineReportDefaultRangeKst() {
+  final kst = _onlineReportKstNow();
+  final day = DateTime(kst.year, kst.month, kst.day);
+  return DateTimeRange(start: day, end: day);
+}
+
+String _onlineReportRangeLabel(DateTimeRange range) {
+  final fmt = DateFormat('d MMM y', 'ru');
+  return '${fmt.format(range.start)} — ${fmt.format(range.end)}';
+}
+
+String _formatSoldAtKstLine(DateTime? utc) {
+  if (utc == null) return '—';
+  final kst = utc.toUtc().add(const Duration(hours: 9));
+  return DateFormat('yyyy-MM-dd HH:mm').format(kst);
+}
+
+String? _metalBadgeLabel(String? category) {
+  final raw = category?.trim().toLowerCase() ?? '';
+  if (raw == 'gold') return 'Золото';
+  if (raw == 'silver') return 'Серебро';
+  return null;
+}
 
 class AdminOnlineOrdersScreen extends StatefulWidget {
   const AdminOnlineOrdersScreen({
@@ -44,7 +76,7 @@ class AdminOnlineOrdersScreenState extends State<AdminOnlineOrdersScreen>
   @override
   void initState() {
     super.initState();
-    _tabController = TabController(length: 2, vsync: this);
+    _tabController = TabController(length: 3, vsync: this);
     WidgetsBinding.instance.addPostFrameCallback((_) => reload());
   }
 
@@ -193,10 +225,12 @@ class AdminOnlineOrdersScreenState extends State<AdminOnlineOrdersScreen>
           color: AppColors.cardBackground,
           child: TabBar(
             controller: _tabController,
+            isScrollable: true,
             labelStyle: AppTypography.caption(fontWeight: FontWeight.w700),
             tabs: const [
               Tab(text: 'Онлайн-заказы'),
               Tab(text: 'Ожидают подтверждения Toss'),
+              Tab(text: 'Отчёт по продажам'),
             ],
           ),
         ),
@@ -212,6 +246,7 @@ class AdminOnlineOrdersScreenState extends State<AdminOnlineOrdersScreen>
                 onRefresh: _loadDrafts,
                 child: _buildDraftsTab(),
               ),
+              _OnlineSalesReportTab(database: _database),
             ],
           ),
         ),
@@ -283,6 +318,457 @@ class AdminOnlineOrdersScreenState extends State<AdminOnlineOrdersScreen>
           onReconcile: () => _reconcileDraft(draft),
         );
       },
+    );
+  }
+}
+
+class _OnlineSalesReportTab extends StatefulWidget {
+  const _OnlineSalesReportTab({required this.database});
+
+  final DatabaseService database;
+
+  @override
+  State<_OnlineSalesReportTab> createState() => _OnlineSalesReportTabState();
+}
+
+class _OnlineSalesReportTabState extends State<_OnlineSalesReportTab> {
+  late DateTimeRange _range = _onlineReportDefaultRangeKst();
+  OnlineSalesReportSummary _summary = OnlineSalesReportSummary.empty;
+  List<OnlineSalesReportLine> _lines = const [];
+  bool _loading = false;
+  String? _sellerFilterCode;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) => unawaited(_reload()));
+  }
+
+  Future<void> _reload() async {
+    if (!mounted) return;
+    setState(() => _loading = true);
+    try {
+      final summary = await widget.database.getOnlineSalesReportSummary(
+        dateFrom: _range.start,
+        dateTo: _range.end,
+      );
+      final lines = await widget.database.listOnlineSalesReport(
+        dateFrom: _range.start,
+        dateTo: _range.end,
+        sellerQuery: _sellerFilterCode,
+      );
+      if (!mounted) return;
+      setState(() {
+        _summary = summary;
+        _lines = lines;
+        _loading = false;
+      });
+    } catch (_) {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  Future<void> _pickRange() async {
+    final picked = await showDateRangePicker(
+      context: context,
+      firstDate: DateTime(2024),
+      lastDate: DateTime.now().add(const Duration(days: 1)),
+      initialDateRange: _range,
+      locale: const Locale('ru', 'RU'),
+      helpText: 'Период онлайн-продаж (KST)',
+    );
+    if (picked == null || !mounted) return;
+    setState(() => _range = picked);
+    await _reload();
+  }
+
+  void _setToday() {
+    setState(() => _range = _onlineReportDefaultRangeKst());
+    unawaited(_reload());
+  }
+
+  void _setThisMonth() {
+    final kst = _onlineReportKstNow();
+    setState(() {
+      _range = DateTimeRange(
+        start: DateTime(kst.year, kst.month, 1),
+        end: DateTime(kst.year, kst.month, kst.day),
+      );
+    });
+    unawaited(_reload());
+  }
+
+  void _toggleSellerFilter(OnlineSalesReportSellerRow seller) {
+    setState(() {
+      if (_sellerFilterCode == seller.sellerCode) {
+        _sellerFilterCode = null;
+      } else {
+        _sellerFilterCode = seller.sellerCode;
+      }
+    });
+    unawaited(_reload());
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return RefreshIndicator(
+      onRefresh: _reload,
+      child: CustomScrollView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        slivers: [
+          SliverToBoxAdapter(child: _buildFilters()),
+          SliverToBoxAdapter(child: _buildKpiHeader()),
+          SliverToBoxAdapter(child: _buildSellersSection()),
+          if (_sellerFilterCode != null)
+            SliverToBoxAdapter(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                child: Text(
+                  'Фильтр продавца: $_sellerFilterCode (нажмите карточку ещё раз, чтобы сбросить)',
+                  style: AppTypography.caption().copyWith(fontSize: 12),
+                ),
+              ),
+            ),
+          if (_loading && _lines.isEmpty)
+            const SliverFillRemaining(
+              hasScrollBody: false,
+              child: Center(child: CircularProgressIndicator()),
+            )
+          else if (_lines.isEmpty)
+            SliverFillRemaining(
+              hasScrollBody: false,
+              child: Center(
+                child: Text(
+                  'Нет онлайн-продаж за выбранный период',
+                  style: AppTypography.productMeta(),
+                ),
+              ),
+            )
+          else
+            SliverList.separated(
+              itemCount: _lines.length,
+              separatorBuilder: (_, _) => const SizedBox(height: 8),
+              itemBuilder: (context, index) {
+                final line = _lines[index];
+                return Padding(
+                  padding: EdgeInsets.fromLTRB(
+                    12,
+                    index == 0 ? 8 : 0,
+                    12,
+                    index == _lines.length - 1 ? 24 : 0,
+                  ),
+                  child: _OnlineSalesReportLineCard(line: line),
+                );
+              },
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildFilters() {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(12, 12, 12, 0),
+      child: Wrap(
+        spacing: 8,
+        runSpacing: 8,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: [
+          OutlinedButton.icon(
+            onPressed: _loading ? null : _pickRange,
+            icon: const Icon(Icons.date_range_outlined, size: 18),
+            label: Text(_onlineReportRangeLabel(_range)),
+          ),
+          TextButton(onPressed: _loading ? null : _setToday, child: const Text('Сегодня')),
+          TextButton(
+            onPressed: _loading ? null : _setThisMonth,
+            child: const Text('Этот месяц'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildKpiHeader() {
+    final s = _summary;
+    return Container(
+      margin: const EdgeInsets.all(16),
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          colors: [
+            AppColors.primary.withValues(alpha: 0.92),
+            AppColors.accent.withValues(alpha: 0.85),
+          ],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ),
+        borderRadius: BorderRadius.circular(16),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            'Онлайн-продажи (KST)',
+            style: AppTypography.caption(
+              color: AppColors.textOnPrimary,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+          const SizedBox(height: 8),
+          if (_loading)
+            const SizedBox(
+              height: 48,
+              child: Center(
+                child: SizedBox(
+                  width: 28,
+                  height: 28,
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2,
+                    color: Colors.white,
+                  ),
+                ),
+              ),
+            )
+          else ...[
+            KrwText(
+              amount: s.totalKrw,
+              style: AppTypography.heading(fontSize: 28).copyWith(
+                color: AppColors.textOnPrimary,
+              ),
+              digitStyle: AppTypography.heading(fontSize: 28).copyWith(
+                color: AppColors.textOnPrimary,
+              ),
+              currencyColor: AppColors.textOnPrimary,
+            ),
+            Text(
+              'Выручка · ${s.totalCount} поз.',
+              style: AppTypography.productMeta().copyWith(
+                color: AppColors.textOnPrimary.withValues(alpha: 0.88),
+                fontSize: 12,
+              ),
+            ),
+            const SizedBox(height: 12),
+            _OnlineReportMetalLine(
+              title: 'Золото',
+              weightGrams: s.goldWeightGrams,
+              sumKrw: s.goldAmountKrw,
+              count: s.goldCount,
+            ),
+            const SizedBox(height: 6),
+            _OnlineReportMetalLine(
+              title: 'Серебро',
+              weightGrams: s.silverWeightGrams,
+              sumKrw: s.silverAmountKrw,
+              count: s.silverCount,
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _buildSellersSection() {
+    final sellers = _summary.bySellers;
+    if (sellers.isEmpty) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text('Продажи по продавцам', style: AppTypography.heading(fontSize: 16)),
+          const SizedBox(height: 8),
+          ...sellers.map((seller) {
+            final selected = _sellerFilterCode == seller.sellerCode;
+            return Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: Material(
+                color: selected
+                    ? AppColors.primary.withValues(alpha: 0.08)
+                    : AppColors.cardBackground,
+                borderRadius: BorderRadius.circular(10),
+                child: InkWell(
+                  onTap: () => _toggleSellerFilter(seller),
+                  borderRadius: BorderRadius.circular(10),
+                  child: Container(
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(
+                        color: selected ? AppColors.primary : AppColors.border,
+                      ),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          seller.sellerName.isNotEmpty
+                              ? seller.sellerName
+                              : seller.sellerCode,
+                          style: AppTypography.heading(fontSize: 14),
+                        ),
+                        Text(
+                          '${seller.sellerCode} · ${seller.itemsCount} шт. · ${formatWon(seller.totalKrw)}',
+                          style: AppTypography.productMeta(),
+                        ),
+                        Text(
+                          'Золото: ${seller.goldCount} шт. · ${formatWon(seller.goldAmountKrw)} · '
+                          '${seller.goldWeightGrams.toStringAsFixed(2)} г',
+                          style: AppTypography.productMeta().copyWith(fontSize: 12),
+                        ),
+                        Text(
+                          'Серебро: ${seller.silverCount} шт. · ${formatWon(seller.silverAmountKrw)} · '
+                          '${seller.silverWeightGrams.toStringAsFixed(2)} г',
+                          style: AppTypography.productMeta().copyWith(fontSize: 12),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            );
+          }),
+        ],
+      ),
+    );
+  }
+}
+
+class _OnlineReportMetalLine extends StatelessWidget {
+  const _OnlineReportMetalLine({
+    required this.title,
+    required this.weightGrams,
+    required this.sumKrw,
+    required this.count,
+  });
+
+  final String title;
+  final double weightGrams;
+  final int sumKrw;
+  final int count;
+
+  @override
+  Widget build(BuildContext context) {
+    final weightText =
+        weightGrams > 0 ? '${weightGrams.toStringAsFixed(2)} г · ' : '';
+    return Text(
+      '$title: $weightText${formatWon(sumKrw)} · $count шт.',
+      style: AppTypography.productMeta().copyWith(
+        color: AppColors.textOnPrimary.withValues(alpha: 0.92),
+        fontSize: 13,
+      ),
+    );
+  }
+}
+
+class _OnlineSalesReportLineCard extends StatelessWidget {
+  const _OnlineSalesReportLineCard({required this.line});
+
+  final OnlineSalesReportLine line;
+
+  Future<void> _openPhoto(BuildContext context) async {
+    final url = line.imageUrl?.trim();
+    if (url == null || url.isEmpty) return;
+    await showAdminProductPhotoPreview(
+      context,
+      title: line.sku,
+      subtitle: line.productName,
+      imageUrls: [url],
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final metal = _metalBadgeLabel(line.metalCategory);
+    final url = line.imageUrl?.trim();
+    final hasUrl = url != null && url.isNotEmpty;
+
+    Widget thumb;
+    if (!hasUrl) {
+      thumb = Container(
+        color: AppColors.background,
+        alignment: Alignment.center,
+        child: Icon(
+          Icons.image_not_supported_outlined,
+          color: AppColors.textSecondary.withValues(alpha: 0.5),
+        ),
+      );
+    } else {
+      thumb = Image.network(
+        url,
+        fit: BoxFit.cover,
+        errorBuilder: (_, _, _) => const Icon(Icons.broken_image_outlined),
+      );
+    }
+
+    return Card(
+      elevation: 0,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(10),
+        side: const BorderSide(color: AppColors.border),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Material(
+              color: AppColors.background,
+              borderRadius: BorderRadius.circular(8),
+              clipBehavior: Clip.antiAlias,
+              child: InkWell(
+                onTap: hasUrl ? () => _openPhoto(context) : null,
+                child: SizedBox(
+                  width: 60,
+                  height: 60,
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      border: Border.all(color: AppColors.border),
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(7),
+                      child: thumb,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text(
+                    line.productName ?? line.sku,
+                    style: AppTypography.heading(fontSize: 14),
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  Text('SKU: ${line.sku}', style: AppTypography.productMeta()),
+                  if (metal != null)
+                    Text(metal, style: AppTypography.productMeta()),
+                  if (line.weightGrams != null && line.weightGrams! > 0)
+                    Text(
+                      'Вес: ${line.weightGrams!.toStringAsFixed(2)} г',
+                      style: AppTypography.productMeta(),
+                    ),
+                  Text(formatWon(line.priceKrw), style: AppTypography.productMeta()),
+                  Text(
+                    'Продажа (KST): ${_formatSoldAtKstLine(line.soldAt)}',
+                    style: AppTypography.productMeta(),
+                  ),
+                  if (line.sellerName != null && line.sellerName!.isNotEmpty)
+                    Text(
+                      'Продавец: ${line.sellerName}',
+                      style: AppTypography.productMeta(),
+                    ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }

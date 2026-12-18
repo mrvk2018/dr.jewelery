@@ -105,7 +105,7 @@ class CustomerSupportContactUi {
     if (messenger.isEmpty) return null;
     if (_looksLikeUrl(messenger) || messenger.startsWith('@')) return null;
 
-    final digits = _digitsOnly(messenger);
+    final digits = _firstPhoneDigits(messenger);
     if (digits != null && digits.length >= 8) {
       return _formatKrPhone(digits);
     }
@@ -119,7 +119,7 @@ class CustomerSupportContactUi {
     final messenger = contact.messengerContact?.trim() ?? '';
     if (messenger.isEmpty) return null;
     if (_looksLikeUrl(messenger) || messenger.startsWith('@')) return null;
-    return _digitsOnly(messenger);
+    return _firstPhoneDigits(messenger);
   }
 
   static Uri? resolveMessengerUri(CustomerSupportContact contact) {
@@ -149,11 +149,22 @@ class CustomerSupportContactUi {
     return null;
   }
 
+  static final RegExp _krPhoneSnippet = RegExp(
+    r'(?:\+?82[\s-]?)?0\d{1,2}[\s-]?\d{3,4}[\s-]?\d{4}',
+  );
+
   static String? _firstPhoneDigits(String? raw) {
     if (raw == null) return null;
     final trimmed = raw.trim();
     if (trimmed.isEmpty) return null;
-    final first = trimmed.split(RegExp(r'[/|,]')).first.trim();
+
+    final match = _krPhoneSnippet.firstMatch(trimmed);
+    if (match != null) {
+      return _digitsOnly(match.group(0)!);
+    }
+
+    final first = trimmed.split(RegExp(r'[/|,\s]+')).first.trim();
+    if (first.isEmpty) return null;
     return _digitsOnly(first);
   }
 

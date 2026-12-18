@@ -7,6 +7,7 @@ import '../../../../core/services/database_service.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_typography.dart';
 import '../../../../core/utils/won_format.dart';
+import '../../../admin/presentation/widgets/admin_product_photo_preview.dart';
 
 /// Поиск проданных позиций (RPC) и возврат на витрину.
 class ProductReturnDialog extends StatefulWidget {
@@ -339,6 +340,7 @@ class _ProductReturnDialogState extends State<ProductReturnDialog> {
                           weight: _field(row, 'weight_grams'),
                           price: _priceLine(row),
                           soldAt: _soldAtLine(row),
+                          imageUrl: row['image_url']?.toString().trim(),
                           busy: _returnBusy,
                           onReturn: () => _processReturn(row),
                         );
@@ -386,6 +388,7 @@ class _SoldProductReturnCard extends StatelessWidget {
     required this.weight,
     required this.price,
     required this.soldAt,
+    required this.imageUrl,
     required this.busy,
     required this.onReturn,
   });
@@ -395,8 +398,21 @@ class _SoldProductReturnCard extends StatelessWidget {
   final String weight;
   final String price;
   final String soldAt;
+  final String? imageUrl;
   final bool busy;
   final VoidCallback onReturn;
+
+  Future<void> _openPhotoPreview(BuildContext context) async {
+    final url = imageUrl?.trim();
+    if (url == null || url.isEmpty) return;
+    final title = sku != '—' ? sku : name;
+    await showAdminProductPhotoPreview(
+      context,
+      title: title,
+      subtitle: name != '—' ? name : null,
+      imageUrls: [url],
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -411,16 +427,38 @@ class _SoldProductReturnCard extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text(name, style: AppTypography.heading(fontSize: 15)),
-            const SizedBox(height: 4),
-            Text('SKU: $sku', style: AppTypography.productMeta()),
-            Text(
-              'Вес: $weight г · $price',
-              style: AppTypography.productMeta(),
-            ),
-            Text(
-              'Продажа: $soldAt',
-              style: AppTypography.productMeta(),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                _ReturnProductThumb(
+                  imageUrl: imageUrl,
+                  onTap: () => _openPhotoPreview(context),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Text(
+                        name,
+                        style: AppTypography.heading(fontSize: 15),
+                        maxLines: 3,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      const SizedBox(height: 4),
+                      Text('SKU: $sku', style: AppTypography.productMeta()),
+                      Text(
+                        'Вес: $weight г · $price',
+                        style: AppTypography.productMeta(),
+                      ),
+                      Text(
+                        'Продажа: $soldAt',
+                        style: AppTypography.productMeta(),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
             ),
             const SizedBox(height: 8),
             FilledButton.icon(
@@ -429,6 +467,81 @@ class _SoldProductReturnCard extends StatelessWidget {
               label: const Text('Оформить возврат'),
             ),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+class _ReturnProductThumb extends StatelessWidget {
+  const _ReturnProductThumb({
+    required this.imageUrl,
+    required this.onTap,
+  });
+
+  final String? imageUrl;
+  final VoidCallback onTap;
+
+  static const double _size = 64;
+
+  @override
+  Widget build(BuildContext context) {
+    final url = imageUrl?.trim();
+    final hasUrl = url != null && url.isNotEmpty;
+
+    Widget child;
+    if (!hasUrl) {
+      child = Container(
+        color: AppColors.background,
+        alignment: Alignment.center,
+        child: Icon(
+          Icons.image_not_supported_outlined,
+          color: AppColors.textSecondary.withValues(alpha: 0.5),
+        ),
+      );
+    } else {
+      child = Image.network(
+        url,
+        fit: BoxFit.cover,
+        loadingBuilder: (context, child, progress) {
+          if (progress == null) return child;
+          return Container(
+            color: AppColors.background,
+            alignment: Alignment.center,
+            child: const SizedBox(
+              width: 22,
+              height: 22,
+              child: CircularProgressIndicator(strokeWidth: 2),
+            ),
+          );
+        },
+        errorBuilder: (_, _, _) => Container(
+          color: AppColors.background,
+          alignment: Alignment.center,
+          child: const Icon(Icons.broken_image_outlined, size: 22),
+        ),
+      );
+    }
+
+    return Material(
+      color: AppColors.background,
+      borderRadius: BorderRadius.circular(10),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: hasUrl ? onTap : null,
+        child: SizedBox(
+          width: _size,
+          height: _size,
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              border: Border.all(color: AppColors.border),
+              borderRadius: BorderRadius.circular(10),
+            ),
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(9),
+              child: child,
+            ),
+          ),
         ),
       ),
     );

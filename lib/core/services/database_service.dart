@@ -17,6 +17,7 @@ import '../../features/admin/domain/product_delete_result.dart';
 import '../../features/admin/domain/draft_update_result.dart';
 import '../../features/admin/domain/admin_pos_sale_exception.dart';
 import '../../features/admin/domain/models/staff_toss_order_draft.dart';
+import '../../features/admin/domain/models/online_sales_report_models.dart';
 
 import '../auth/oauth_callback_bus.dart';
 import '../auth/oauth_redirect_to.dart';
@@ -32,6 +33,7 @@ import '../../shared/models/feedback_item.dart';
 import '../../shared/models/product_item.dart';
 import '../../shared/models/app_marketing_settings.dart';
 import '../../shared/models/bonus_and_promo_stats.dart';
+import '../../shared/models/google_play_installs_stats.dart';
 import '../../shared/models/promo_banner_item.dart';
 import '../../shared/models/seller_item.dart';
 import '../../shared/models/seller_login_option.dart';
@@ -67,6 +69,20 @@ abstract final class SkladAvailabilityRpc {
 }
 
 /// RPC бонусов checkout и promo-баннеров (migration 100).
+abstract final class AppSettingsRpc {
+  static const getGooglePlayInstallsStats = 'get_google_play_installs_stats';
+}
+
+abstract final class OnlineSalesReportRpc {
+  static const getOnlineSalesReportSummary = 'get_online_sales_report_summary';
+  static const listOnlineSalesReport = 'list_online_sales_report';
+  static const dateFrom = 'p_date_from';
+  static const dateTo = 'p_date_to';
+  static const sellerQuery = 'p_seller_query';
+  static const limit = 'p_limit';
+  static const offset = 'p_offset';
+}
+
 abstract final class BonusPromoRpc {
   static const getBonusAndPromoStats = 'get_bonus_and_promo_stats';
   static const updateBonusAndPromoSettings = 'update_bonus_and_promo_settings';
@@ -648,6 +664,24 @@ abstract class DatabaseService {
 
   /// Лимит списания бонусов и статистика акции «первые 50».
   Future<BonusAndPromoStats> getBonusAndPromoStats();
+
+  /// Установки Google Play (`get_google_play_installs_stats`).
+  Future<GooglePlayInstallsStats> fetchGooglePlayInstallsStats();
+
+  /// Сводка онлайн-продаж за период KST (`get_online_sales_report_summary`).
+  Future<OnlineSalesReportSummary> getOnlineSalesReportSummary({
+    required DateTime dateFrom,
+    required DateTime dateTo,
+  });
+
+  /// Строки онлайн-продаж за период (`list_online_sales_report`).
+  Future<List<OnlineSalesReportLine>> listOnlineSalesReport({
+    required DateTime dateFrom,
+    required DateTime dateTo,
+    String? sellerQuery,
+    int limit = 200,
+    int offset = 0,
+  });
 
   /// Сохранение лимита бонусов и параметров акции (админ RPC).
   Future<bool> updateBonusAndPromoSettings({
@@ -2819,6 +2853,116 @@ class CloudDatabaseService implements DatabaseService {
       debugPrint('$stackTrace');
     }
     return BonusAndPromoStats.defaults;
+  }
+
+  @override
+  Future<GooglePlayInstallsStats> fetchGooglePlayInstallsStats() async {
+    try {
+      final result = await _supabaseClient.rpc(
+        AppSettingsRpc.getGooglePlayInstallsStats,
+      );
+      if (result is Map) {
+        return GooglePlayInstallsStats.fromJson(
+          Map<String, dynamic>.from(result),
+        );
+      }
+    } catch (error, stackTrace) {
+      debugPrint(
+        'CloudDatabaseService.fetchGooglePlayInstallsStats rpc failed: $error',
+      );
+      debugPrint('$stackTrace');
+    }
+
+    try {
+      final row = await _supabaseClient
+          .from('app_settings')
+          .select('google_play_installs_count, google_play_installs_synced_at')
+          .eq('id', 1)
+          .maybeSingle();
+      if (row != null) {
+        final map = Map<String, dynamic>.from(row);
+        return GooglePlayInstallsStats.fromJson({
+          'count': map['google_play_installs_count'],
+          'synced_at': map['google_play_installs_synced_at'],
+        });
+      }
+    } catch (error, stackTrace) {
+      debugPrint(
+        'CloudDatabaseService.fetchGooglePlayInstallsStats select failed: $error',
+      );
+      debugPrint('$stackTrace');
+    }
+    return GooglePlayInstallsStats.empty;
+  }
+
+  static String _kstIsoDate(DateTime date) {
+    final y = date.year.toString().padLeft(4, '0');
+    final m = date.month.toString().padLeft(2, '0');
+    final d = date.day.toString().padLeft(2, '0');
+    return '$y-$m-$d';
+  }
+
+  @override
+  Future<OnlineSalesReportSummary> getOnlineSalesReportSummary({
+    required DateTime dateFrom,
+    required DateTime dateTo,
+  }) async {
+    try {
+      final result = await _supabaseClient.rpc(
+        OnlineSalesReportRpc.getOnlineSalesReportSummary,
+        params: {
+          OnlineSalesReportRpc.dateFrom: _kstIsoDate(dateFrom),
+          OnlineSalesReportRpc.dateTo: _kstIsoDate(dateTo),
+        },
+      );
+      if (result is Map) {
+        return OnlineSalesReportSummary.fromJson(
+          Map<String, dynamic>.from(result),
+        );
+      }
+    } catch (error, stackTrace) {
+      debugPrint(
+        'CloudDatabaseService.getOnlineSalesReportSummary failed: $error',
+      );
+      debugPrint('$stackTrace');
+    }
+    return OnlineSalesReportSummary.empty;
+  }
+
+  @override
+  Future<List<OnlineSalesReportLine>> listOnlineSalesReport({
+    required DateTime dateFrom,
+    required DateTime dateTo,
+    String? sellerQuery,
+    int limit = 200,
+    int offset = 0,
+  }) async {
+    try {
+      final q = sellerQuery?.trim();
+      final response = await _supabaseClient.rpc(
+        OnlineSalesReportRpc.listOnlineSalesReport,
+        params: {
+          OnlineSalesReportRpc.dateFrom: _kstIsoDate(dateFrom),
+          OnlineSalesReportRpc.dateTo: _kstIsoDate(dateTo),
+          OnlineSalesReportRpc.sellerQuery:
+              (q == null || q.isEmpty) ? null : q,
+          OnlineSalesReportRpc.limit: limit,
+          OnlineSalesReportRpc.offset: offset,
+        },
+      );
+      if (response is! List) return const [];
+      return response
+          .map(
+            (row) => OnlineSalesReportLine.fromRpc(
+              Map<String, dynamic>.from(row as Map),
+            ),
+          )
+          .toList();
+    } catch (error, stackTrace) {
+      debugPrint('CloudDatabaseService.listOnlineSalesReport failed: $error');
+      debugPrint('$stackTrace');
+      rethrow;
+    }
   }
 
   @override

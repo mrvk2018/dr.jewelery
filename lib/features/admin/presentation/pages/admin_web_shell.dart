@@ -8,6 +8,7 @@ import '../../../../core/admin/admin_access.dart';
 import '../../../../core/admin/admin_staff_session_store.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/seasonal_theme_controller.dart';
+import '../../../../shared/models/google_play_installs_stats.dart';
 import '../../../../shared/providers/profile_scope.dart';
 import '../../../../core/theme/app_typography.dart';
 import '../../../../core/services/database_service.dart';
@@ -54,6 +55,7 @@ class _AdminWebShellState extends State<AdminWebShell> {
   late final DatabaseService _database = DatabaseService.create();
   int _unpackedOnlineOrdersCount = 0;
   int _pendingScrapIntakeCount = 0;
+  GooglePlayInstallsStats _googlePlayInstallsStats = GooglePlayInstallsStats.empty;
   late final ProductTransfersInTransitCounter _transfersInTransitCounter;
   late final InventoryActiveSessionCounter _inventoryActiveCounter;
 
@@ -86,6 +88,23 @@ class _AdminWebShellState extends State<AdminWebShell> {
       final count = await _database.countUnpackedOnlineOrdersForStaff();
       if (mounted) setState(() => _unpackedOnlineOrdersCount = count);
     } catch (_) {}
+  }
+
+  Future<void> _refreshGooglePlayInstallsStats() async {
+    try {
+      final stats = await _database.fetchGooglePlayInstallsStats();
+      if (mounted) setState(() => _googlePlayInstallsStats = stats);
+    } catch (_) {}
+  }
+
+  static String _formatGooglePlaySyncKst(DateTime? syncedAtUtc) {
+    if (syncedAtUtc == null) return '';
+    final kst = syncedAtUtc.toUtc().add(const Duration(hours: 9));
+    final d = kst.day.toString().padLeft(2, '0');
+    final m = kst.month.toString().padLeft(2, '0');
+    final h = kst.hour.toString().padLeft(2, '0');
+    final min = kst.minute.toString().padLeft(2, '0');
+    return 'обн. $d.$m $h:$min KST';
   }
 
   String _packedByLabel(AdminStaffSession? session, bool isSuperAdmin) =>
@@ -539,6 +558,7 @@ class _AdminWebShellState extends State<AdminWebShell> {
     setState(() => _selectedIndex = index);
     if (destinations[index].label == _onlineOrdersNavLabel) {
       unawaited(_refreshOnlineOrdersBadge());
+      unawaited(_refreshGooglePlayInstallsStats());
       _onlineOrdersKey.currentState?.reload();
     }
     if ((!sellerMode && index == _salesHistoryTabIndex) ||
@@ -836,6 +856,10 @@ class _AdminWebShellState extends State<AdminWebShell> {
         destinations.indexWhere((d) => d.label == _onlineOrdersNavLabel);
     final scrapIntakeTabIndex =
         destinations.indexWhere((d) => d.label == _scrapIntakeNavLabel);
+    final showGooglePlayBadge = isSuperAdmin &&
+        !sellerMode &&
+        onlineOrdersTabIndex >= 0 &&
+        safeIndex == onlineOrdersTabIndex;
 
     return Scaffold(
       key: _scaffoldKey,
@@ -880,6 +904,19 @@ class _AdminWebShellState extends State<AdminWebShell> {
           overflow: TextOverflow.ellipsis,
         ),
         actions: [
+          if (showGooglePlayBadge)
+            Padding(
+              padding: const EdgeInsets.only(right: 4),
+              child: Center(
+                child: _GooglePlayInstallsAppBarBadge(
+                  count: _googlePlayInstallsStats.count,
+                  syncLabel: _formatGooglePlaySyncKst(
+                    _googlePlayInstallsStats.syncedAt,
+                  ),
+                  compact: width < 520,
+                ),
+              ),
+            ),
           if (sellerMode && session != null) ...[
             if (width >= 520)
               Padding(
@@ -1022,6 +1059,80 @@ class _AdminWebShellState extends State<AdminWebShell> {
         );
         return buildShell(destinations: destinations);
       },
+    );
+  }
+}
+
+class _GooglePlayInstallsAppBarBadge extends StatelessWidget {
+  const _GooglePlayInstallsAppBarBadge({
+    required this.count,
+    required this.syncLabel,
+    required this.compact,
+  });
+
+  final int? count;
+  final String syncLabel;
+  final bool compact;
+
+  @override
+  Widget build(BuildContext context) {
+    final countLabel = count != null ? '$count' : '—';
+    final titleStyle = AppTypography.caption(fontWeight: FontWeight.w700)
+        .copyWith(fontSize: compact ? 11 : 12);
+    final metaStyle = AppTypography.productMeta().copyWith(
+      fontSize: 10,
+      height: 1.1,
+      color: AppColors.textSecondary,
+    );
+
+    return Tooltip(
+      message: syncLabel.isNotEmpty ? syncLabel : 'Google Play installs',
+      child: ConstrainedBox(
+        constraints: BoxConstraints(maxWidth: compact ? 118 : 164),
+        child: Container(
+          padding: EdgeInsets.symmetric(
+            horizontal: compact ? 6 : 8,
+            vertical: compact ? 3 : 4,
+          ),
+          decoration: BoxDecoration(
+            color: AppColors.cardBackground,
+            borderRadius: BorderRadius.circular(8),
+            border: Border.all(color: AppColors.border),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(
+                Icons.shop_outlined,
+                size: compact ? 16 : 18,
+                color: AppColors.textSecondary,
+              ),
+              const SizedBox(width: 4),
+              Flexible(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      'Google Play: $countLabel',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: titleStyle,
+                    ),
+                    if (syncLabel.isNotEmpty && !compact)
+                      Text(
+                        syncLabel,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: metaStyle,
+                      ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }

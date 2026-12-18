@@ -33,7 +33,7 @@ class CustomerSupportContactService {
     isAdminFallback: true,
     sellerName: 'Администратор',
     promoCode: 'ADMIN',
-    phone: '010-2303-8257 / 010-2337-7069',
+    phone: '010-2303-8257',
   );
 
   Future<CustomerSupportContact> loadForCurrentUser() async {

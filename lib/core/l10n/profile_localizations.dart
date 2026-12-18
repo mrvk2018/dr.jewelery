@@ -41,6 +41,7 @@ abstract final class ProfileStringKeys {
   static const referralHasOrders = 'profile_referral_has_orders';
   static const referralSelf = 'profile_referral_self';
   static const referralFailed = 'profile_referral_failed';
+  static const referralAccountLinkRequired = 'profile_referral_account_link_required';
 }
 
 const _profileStrings = <String, Map<String, String>>{
@@ -356,6 +357,23 @@ const _profileStrings = <String, Map<String, String>>{
     'ko': '코드를 적용하지 못했습니다',
     'en': 'Could not apply the code',
     'uz': 'Kodni qo\'llab bo\'lmadi',
+  },
+  ProfileStringKeys.referralAccountLinkRequired: {
+    'ru':
+        'Сначала войдите через Google или Apple — так можно активировать код '
+        'друга и получить 10 000 ₩ на бонусный счёт.',
+    'kk':
+        'Алдымен Google немесе Apple арқылы кіріңіз — достың кодын '
+        'белсендіріп, бонус шотына 10 000 ₩ алу үшін.',
+    'ko':
+        '먼저 Google 또는 Apple로 로그인하세요. 친구 추천 코드를 적용하고 '
+        '보너스 10,000₩을 받으려면 계정 연결이 필요합니다.',
+    'en':
+        'Sign in with Google or Apple first to activate a friend\'s referral '
+        'code and receive ₩10,000 in bonus balance.',
+    'uz':
+        'Avval Google yoki Apple orqali kiring — do\'st kodingizni faollashtirib '
+        'va bonus hisobiga 10 000 ₩ olish uchun.',
   },
 };
 

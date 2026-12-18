@@ -695,11 +695,18 @@ class _ReferralInviteCardState extends State<_ReferralInviteCard> {
   Future<void> _activate() async {
     final code = _codeController.text.trim();
     if (code.isEmpty || _busy) return;
+    final lang = context.langCode;
+    if (ProfileScope.of(context).isAnonymousAccount) {
+      setState(() => _message = profileTr(
+            ProfileStringKeys.referralAccountLinkRequired,
+            lang,
+          ));
+      return;
+    }
     setState(() {
       _busy = true;
       _message = null;
     });
-    final lang = context.langCode;
     try {
       final result =
           await CatalogScope.of(context).database.applyUserReferralCode(code);
@@ -726,6 +733,10 @@ class _ReferralInviteCardState extends State<_ReferralInviteCard> {
       'already_has_orders' =>
         profileTr(ProfileStringKeys.referralHasOrders, lang),
       'self_referral' => profileTr(ProfileStringKeys.referralSelf, lang),
+      'account_link_required' => profileTr(
+        ProfileStringKeys.referralAccountLinkRequired,
+        lang,
+      ),
       _ => profileTr(ProfileStringKeys.referralFailed, lang),
     };
   }
@@ -733,6 +744,7 @@ class _ReferralInviteCardState extends State<_ReferralInviteCard> {
   @override
   Widget build(BuildContext context) {
     final lang = context.langCode;
+    final isAnonymous = ProfileScope.of(context).isAnonymousAccount;
     final linked = widget.user.referredByUserId != null &&
         widget.user.referredByUserId!.isNotEmpty;
     return Container(
@@ -791,6 +803,17 @@ class _ReferralInviteCardState extends State<_ReferralInviteCard> {
                 ),
               ),
             ),
+            if (isAnonymous) ...[
+              const SizedBox(height: 8),
+              Text(
+                profileTr(ProfileStringKeys.referralAccountLinkRequired, lang),
+                style: AppTypography.caption().copyWith(
+                  fontSize: 13,
+                  height: 1.35,
+                  color: AppColors.textSecondary,
+                ),
+              ),
+            ],
             const SizedBox(height: 8),
             SizedBox(
               width: double.infinity,

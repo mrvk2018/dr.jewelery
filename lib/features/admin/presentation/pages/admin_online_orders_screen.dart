@@ -21,8 +21,10 @@ DateTime _onlineReportKstNow() =>
 
 DateTimeRange _onlineReportDefaultRangeKst() {
   final kst = _onlineReportKstNow();
-  final day = DateTime(kst.year, kst.month, kst.day);
-  return DateTimeRange(start: day, end: day);
+  return DateTimeRange(
+    start: DateTime(kst.year, kst.month, 1),
+    end: DateTime(kst.year, kst.month, kst.day),
+  );
 }
 
 String _onlineReportRangeLabel(DateTimeRange range) {
@@ -753,7 +755,37 @@ class _OnlineSalesReportLineCard extends StatelessWidget {
                       'Вес: ${line.weightGrams!.toStringAsFixed(2)} г',
                       style: AppTypography.productMeta(),
                     ),
-                  Text(formatWon(line.priceKrw), style: AppTypography.productMeta()),
+                  Row(
+                    children: [
+                      Text(
+                        formatWon(line.priceKrw),
+                        style: AppTypography.productMeta(),
+                      ),
+                      if (line.isReturned) ...[
+                        const SizedBox(width: 8),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 2,
+                          ),
+                          decoration: BoxDecoration(
+                            color: AppColors.saleRed.withValues(alpha: 0.12),
+                            borderRadius: BorderRadius.circular(6),
+                            border: Border.all(
+                              color: AppColors.saleRed.withValues(alpha: 0.45),
+                            ),
+                          ),
+                          child: Text(
+                            'Возврат',
+                            style: AppTypography.caption(
+                              color: AppColors.saleRed,
+                              fontWeight: FontWeight.w600,
+                            ).copyWith(fontSize: 11),
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
                   Text(
                     'Продажа (KST): ${_formatSoldAtKstLine(line.soldAt)}',
                     style: AppTypography.productMeta(),

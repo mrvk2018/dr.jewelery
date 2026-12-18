@@ -213,6 +213,7 @@ abstract final class AdminCatalogRpc {
   static const setDraftStoreLocation = 'set_draft_product_store_location';
   static const updateDraftProduct = 'update_draft_product';
   static const adminUpdateManualProduct = 'admin_update_manual_product';
+  static const adminInsertManualProduct = 'admin_insert_manual_product';
   static const draftStoreLocationParam = 'p_store_location';
   static const draftPayloadParam = 'p_payload';
   static const draftProductIdParam = 'p_id';
@@ -3865,8 +3866,15 @@ class CloudDatabaseService implements DatabaseService {
       if (qr != null && qr.isNotEmpty) {
         payload['qr_code_payload'] = qr;
       }
-      await _supabaseClient.from('products').insert(payload);
-      return true;
+      final rpcResult = await _supabaseClient.rpc(
+        AdminCatalogRpc.adminInsertManualProduct,
+        params: {AdminCatalogRpc.draftPayloadParam: payload},
+      );
+      if (_manualProductUpdateRpcOk(rpcResult)) {
+        return true;
+      }
+      final err = _manualProductUpdateRpcError(rpcResult);
+      throw StateError(err ?? 'Не удалось добавить товар');
     } catch (error, stackTrace) {
       _logPostgrestInsertFailure(error, stackTrace);
       rethrow;

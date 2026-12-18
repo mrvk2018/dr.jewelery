@@ -116,6 +116,7 @@ class OnlineSalesReportLine {
     this.sellerCode,
     this.sellerName,
     this.imageUrl,
+    this.isReturned = false,
   });
 
   final String saleId;
@@ -130,6 +131,7 @@ class OnlineSalesReportLine {
   final String? sellerCode;
   final String? sellerName;
   final String? imageUrl;
+  final bool isReturned;
 
   factory OnlineSalesReportLine.fromRpc(Map<String, dynamic> row) {
     DateTime? sold;
@@ -151,6 +153,7 @@ class OnlineSalesReportLine {
       sellerCode: row['seller_code']?.toString(),
       sellerName: row['seller_name']?.toString(),
       imageUrl: row['image_url']?.toString(),
+      isReturned: row['is_returned'] == true,
     );
   }
 }

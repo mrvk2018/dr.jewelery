@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
@@ -191,10 +193,8 @@ class _ScrapMetalIntakeScreenState extends State<ScrapMetalIntakeScreen>
       if (!mounted) return;
       if (!restoringTradeIn) {
         setState(() => _storeLocation = storage.storeLocation);
-        _goldStdRate.text = '${storage.goldStandardRateKrw}';
-        _goldTradeRate.text = '${storage.goldTradeinRateKrw}';
-        _silverStdRate.text = '${storage.silverStandardRateKrw}';
-        _silverTradeRate.text = '${storage.silverTradeinRateKrw}';
+        _applyRatesFromStorageToFields(storage);
+        await _backfillMissingRatesFromRecentIntakes(storage);
       }
     } catch (_) {}
 
@@ -249,6 +249,102 @@ class _ScrapMetalIntakeScreenState extends State<ScrapMetalIntakeScreen>
 
   int _parseInt(TextEditingController c) =>
       int.tryParse(c.text.replaceAll(RegExp(r'[^\d]'), '')) ?? 0;
+
+  bool _rateFieldIsEmpty(TextEditingController c) {
+    if (c.text.trim().isEmpty) return true;
+    return _parseInt(c) <= 0;
+  }
+
+  void _applyRatesFromStorageToFields(ScrapMetalStorage storage) {
+    _goldStdRate.text = '${storage.goldStandardRateKrw}';
+    _goldTradeRate.text = '${storage.goldTradeinRateKrw}';
+    _silverStdRate.text = '${storage.silverStandardRateKrw}';
+    _silverTradeRate.text = '${storage.silverTradeinRateKrw}';
+  }
+
+  static int? _positiveRateFromRow(Map<String, dynamic> row, String key) {
+    final raw = row[key];
+    if (raw is num) {
+      final n = raw.round();
+      return n > 0 ? n : null;
+    }
+    if (raw == null) return null;
+    final n = int.tryParse(raw.toString().trim());
+    return n != null && n > 0 ? n : null;
+  }
+
+  static bool _storageRatesNeedCloudBackfill(ScrapMetalStorage storage) =>
+      storage.goldStandardRateKrw <= 0 ||
+      storage.goldTradeinRateKrw <= 0 ||
+      storage.silverStandardRateKrw <= 0 ||
+      storage.silverTradeinRateKrw <= 0;
+
+  Future<void> _backfillMissingRatesFromRecentIntakes(
+    ScrapMetalStorage storage,
+  ) async {
+    if (!_storageRatesNeedCloudBackfill(storage)) return;
+
+    final rows = await widget.database.listScrapMetalIntakes();
+    if (!mounted) return;
+
+    final sample = rows.length > 30 ? rows.sublist(0, 30) : rows;
+    int? fromActsGoldStd;
+    int? fromActsGoldTrade;
+    int? fromActsSilverStd;
+    int? fromActsSilverTrade;
+
+    for (final row in sample) {
+      fromActsGoldStd ??=
+          _positiveRateFromRow(row, 'gold_standard_rate_krw');
+      fromActsGoldTrade ??=
+          _positiveRateFromRow(row, 'gold_tradein_rate_krw');
+      fromActsSilverStd ??=
+          _positiveRateFromRow(row, 'silver_standard_rate_krw');
+      fromActsSilverTrade ??=
+          _positiveRateFromRow(row, 'silver_tradein_rate_krw');
+      if (fromActsGoldStd != null &&
+          fromActsGoldTrade != null &&
+          fromActsSilverStd != null &&
+          fromActsSilverTrade != null) {
+        break;
+      }
+    }
+
+    final goldStd = storage.goldStandardRateKrw > 0
+        ? storage.goldStandardRateKrw
+        : (fromActsGoldStd ?? 0);
+    final goldTrade = storage.goldTradeinRateKrw > 0
+        ? storage.goldTradeinRateKrw
+        : (fromActsGoldTrade ?? 0);
+    final silverStd = storage.silverStandardRateKrw > 0
+        ? storage.silverStandardRateKrw
+        : (fromActsSilverStd ?? 0);
+    final silverTrade = storage.silverTradeinRateKrw > 0
+        ? storage.silverTradeinRateKrw
+        : (fromActsSilverTrade ?? 0);
+
+    final storageChanged = goldStd != storage.goldStandardRateKrw ||
+        goldTrade != storage.goldTradeinRateKrw ||
+        silverStd != storage.silverStandardRateKrw ||
+        silverTrade != storage.silverTradeinRateKrw;
+
+    if (storageChanged) {
+      await storage.saveGoldRates(standard: goldStd, tradein: goldTrade);
+      await storage.saveSilverRates(standard: silverStd, tradein: silverTrade);
+    }
+
+    void applyIfEmpty(TextEditingController c, int value) {
+      if (value <= 0 || !_rateFieldIsEmpty(c)) return;
+      c.text = '$value';
+    }
+
+    applyIfEmpty(_goldStdRate, goldStd);
+    applyIfEmpty(_goldTradeRate, goldTrade);
+    applyIfEmpty(_silverStdRate, silverStd);
+    applyIfEmpty(_silverTradeRate, silverTrade);
+
+    if (storageChanged && mounted) setState(() {});
+  }
 
   double _parseDouble(TextEditingController c) =>
       double.tryParse(c.text.replaceAll(',', '.')) ?? 0;
@@ -326,19 +422,35 @@ class _ScrapMetalIntakeScreenState extends State<ScrapMetalIntakeScreen>
       );
       _highlightPayout = 'Итого: ${formatWon(total)}';
     });
+    unawaited(_persistRates());
   }
 
   Future<void> _persistRates() async {
     final storage = await ScrapMetalStorage.create();
     await storage.saveStoreLocation(_storeLocation);
-    await storage.saveGoldRates(
-      standard: _parseInt(_goldStdRate),
-      tradein: _parseInt(_goldTradeRate),
+
+    int mergeEntered(int entered, int previous) =>
+        entered > 0 ? entered : previous;
+
+    final goldStd = mergeEntered(
+      _parseInt(_goldStdRate),
+      storage.goldStandardRateKrw,
     );
-    await storage.saveSilverRates(
-      standard: _parseInt(_silverStdRate),
-      tradein: _parseInt(_silverTradeRate),
+    final goldTrade = mergeEntered(
+      _parseInt(_goldTradeRate),
+      storage.goldTradeinRateKrw,
     );
+    final silverStd = mergeEntered(
+      _parseInt(_silverStdRate),
+      storage.silverStandardRateKrw,
+    );
+    final silverTrade = mergeEntered(
+      _parseInt(_silverTradeRate),
+      storage.silverTradeinRateKrw,
+    );
+
+    await storage.saveGoldRates(standard: goldStd, tradein: goldTrade);
+    await storage.saveSilverRates(standard: silverStd, tradein: silverTrade);
   }
 
   Map<String, dynamic> _buildPayload() {
@@ -496,15 +608,10 @@ class _ScrapMetalIntakeScreenState extends State<ScrapMetalIntakeScreen>
 
     try {
       final storage = await ScrapMetalStorage.create();
-      if (mounted) {
-        setState(() {
-          _storeLocation = storage.storeLocation;
-          _goldStdRate.text = '${storage.goldStandardRateKrw}';
-          _goldTradeRate.text = '${storage.goldTradeinRateKrw}';
-          _silverStdRate.text = '${storage.silverStandardRateKrw}';
-          _silverTradeRate.text = '${storage.silverTradeinRateKrw}';
-        });
-      }
+      if (!mounted) return;
+      setState(() => _storeLocation = storage.storeLocation);
+      _applyRatesFromStorageToFields(storage);
+      await _backfillMissingRatesFromRecentIntakes(storage);
     } catch (_) {}
 
     if (!mounted) return;

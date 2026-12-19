@@ -11,6 +11,7 @@ const corsHeaders: Record<string, string> = {
 const PACKAGE_SLUG = "com.jewelrysunlight.jewelry_sunlight_store";
 const GCS_SCOPE = "https://www.googleapis.com/auth/devstorage.read_only";
 const TOKEN_URL = "https://oauth2.googleapis.com/token";
+const OVERVIEW_PREFIX = `stats/installs/installs_${PACKAGE_SLUG}_`;
 
 type ServiceAccount = {
   client_email: string;
@@ -98,41 +99,6 @@ async function fetchGoogleAccessToken(sa: ServiceAccount): Promise<string> {
   return json.access_token;
 }
 
-function kstCalendarParts(date = new Date()): { year: number; month: number; day: number } {
-  const fmt = new Intl.DateTimeFormat("en-US", {
-    timeZone: "Asia/Seoul",
-    year: "numeric",
-    month: "numeric",
-    day: "numeric",
-  });
-  const parts = fmt.formatToParts(date);
-  const get = (type: string) =>
-    Number(parts.find((p) => p.type === type)?.value ?? "0");
-  return { year: get("year"), month: get("month"), day: get("day") };
-}
-
-function yyyyMmFromParts(year: number, month: number): string {
-  return `${year}${String(month).padStart(2, "0")}`;
-}
-
-function addMonths(year: number, month: number, delta: number): { year: number; month: number } {
-  let m = month + delta;
-  let y = year;
-  while (m < 1) {
-    m += 12;
-    y -= 1;
-  }
-  while (m > 12) {
-    m -= 12;
-    y += 1;
-  }
-  return { year: y, month: m };
-}
-
-function overviewObjectPath(yyyyMm: string): string {
-  return `stats/installs/installs_${PACKAGE_SLUG}_${yyyyMm}_overview.csv`;
-}
-
 function decodeCsvBytes(buf: ArrayBuffer): string {
   const u8 = new Uint8Array(buf);
   if (u8.length >= 2 && u8[0] === 0xff && u8[1] === 0xfe) {
@@ -175,43 +141,42 @@ function normalizeHeader(name: string): string {
   return name.replace(/^\uFEFF/, "").trim().toLowerCase();
 }
 
-function parseInstallCountFromCsv(text: string): number {
+function yyyyMmFromOverviewObjectName(objectPath: string): string {
+  const fileName = objectPath.split("/").pop() ?? objectPath;
+  const suffix = "_overview.csv";
+  const midPrefix = `installs_${PACKAGE_SLUG}_`;
+  if (!fileName.endsWith(suffix) || !fileName.startsWith(midPrefix)) {
+    return fileName;
+  }
+  return fileName.slice(midPrefix.length, fileName.length - suffix.length);
+}
+
+function sumInstallEventsFromCsv(bytes: ArrayBuffer): number {
+  const text = decodeCsvBytes(bytes);
   const lines = text.split(/\r?\n/).filter((l) => l.trim() !== "");
   if (lines.length < 2) {
     throw new Error("csv_too_short");
   }
 
-  const headers = splitCsvLine(lines[0]!).map(normalizeHeader);
-  const idxTotalUser = headers.findIndex((h) =>
-    h === "total user installs" || h.includes("total user installs")
-  );
-  const idxActiveDevice = headers.findIndex((h) =>
-    h === "active device installs" || h.includes("active device installs")
-  );
-  const idxDailyUser = headers.findIndex((h) =>
-    h === "daily user installs" || h.includes("daily user installs")
-  );
-
-  const pickIdx = idxTotalUser >= 0
-    ? idxTotalUser
-    : idxActiveDevice >= 0
-      ? idxActiveDevice
-      : idxDailyUser;
-
+  const headersNorm = splitCsvLine(lines[0]!).map(normalizeHeader);
+  let pickIdx = headersNorm.findIndex((h) => h === "install events");
+  if (pickIdx < 0) {
+    pickIdx = headersNorm.findIndex((h) => h === "daily user installs");
+  }
   if (pickIdx < 0) {
     throw new Error("csv_column_not_found");
   }
 
-  for (let i = lines.length - 1; i >= 1; i--) {
+  let total = 0;
+  for (let i = 1; i < lines.length; i++) {
     const cols = splitCsvLine(lines[i]!);
     if (cols.every((c) => c === "")) continue;
     const raw = cols[pickIdx]?.replace(/,/g, "").trim();
     if (!raw) continue;
     const n = Number.parseInt(raw, 10);
-    if (Number.isFinite(n)) return n;
+    if (Number.isFinite(n)) total += n;
   }
-
-  throw new Error("csv_no_numeric_row");
+  return total;
 }
 
 async function downloadGcsObject(
@@ -233,38 +198,67 @@ async function downloadGcsObject(
   return res.arrayBuffer();
 }
 
-async function resolveInstallCount(
+async function listOverviewObjectPaths(
   bucket: string,
   accessToken: string,
-): Promise<{ count: number; yyyyMm: string }> {
-  const kst = kstCalendarParts();
-  const currentYyyyMm = yyyyMmFromParts(kst.year, kst.month);
-  const prev = addMonths(kst.year, kst.month, -1);
-  const prevYyyyMm = yyyyMmFromParts(prev.year, prev.month);
+): Promise<string[]> {
+  const paths: string[] = [];
+  let pageToken: string | undefined;
 
-  const tryMonths = kst.day === 1
-    ? [currentYyyyMm, prevYyyyMm]
-    : [currentYyyyMm, prevYyyyMm];
+  do {
+    const params = new URLSearchParams({
+      prefix: OVERVIEW_PREFIX,
+      fields: "items(name),nextPageToken",
+    });
+    if (pageToken) params.set("pageToken", pageToken);
 
-  let lastError: unknown;
-  for (const yyyyMm of tryMonths) {
-    try {
-      const bytes = await downloadGcsObject(
-        bucket,
-        overviewObjectPath(yyyyMm),
-        accessToken,
-      );
-      const text = decodeCsvBytes(bytes);
-      const count = parseInstallCountFromCsv(text);
-      return { count, yyyyMm };
-    } catch (e) {
-      lastError = e;
-      const status = (e as { status?: number }).status;
-      if (status === 404) continue;
-      if (e instanceof Error && e.message.startsWith("csv_")) continue;
+    const url =
+      `https://storage.googleapis.com/storage/v1/b/${bucket}/o?${params}`;
+    const res = await fetch(url, {
+      headers: { Authorization: `Bearer ${accessToken}` },
+    });
+    if (!res.ok) {
+      throw new Error(`gcs_list_http_${res.status}`);
     }
+
+    const json = await res.json() as {
+      items?: { name?: string }[];
+      nextPageToken?: string;
+    };
+    for (const item of json.items ?? []) {
+      const name = item.name?.trim();
+      if (name && name.endsWith("_overview.csv")) {
+        paths.push(name);
+      }
+    }
+    pageToken = json.nextPageToken;
+  } while (pageToken);
+
+  paths.sort((a, b) =>
+    yyyyMmFromOverviewObjectName(a).localeCompare(
+      yyyyMmFromOverviewObjectName(b),
+    )
+  );
+
+  if (paths.length === 0) {
+    throw new Error("gcs_no_overview_files");
   }
-  throw lastError instanceof Error ? lastError : new Error("gcs_fetch_failed");
+  return paths;
+}
+
+async function resolveTotalInstallCount(
+  bucket: string,
+  accessToken: string,
+): Promise<{ totalCount: number; monthsProcessed: number }> {
+  const objectPaths = await listOverviewObjectPaths(bucket, accessToken);
+  let totalCount = 0;
+
+  for (const objectPath of objectPaths) {
+    const bytes = await downloadGcsObject(bucket, objectPath, accessToken);
+    totalCount += sumInstallEventsFromCsv(bytes);
+  }
+
+  return { totalCount, monthsProcessed: objectPaths.length };
 }
 
 Deno.serve(async (req: Request): Promise<Response> => {
@@ -303,7 +297,10 @@ Deno.serve(async (req: Request): Promise<Response> => {
 
   try {
     const accessToken = await fetchGoogleAccessToken(sa);
-    const { count, yyyyMm } = await resolveInstallCount(bucket, accessToken);
+    const { totalCount, monthsProcessed } = await resolveTotalInstallCount(
+      bucket,
+      accessToken,
+    );
     const syncedAt = new Date().toISOString();
 
     const supabase = createClient(supabaseUrl, serviceRoleKey, {
@@ -313,7 +310,7 @@ Deno.serve(async (req: Request): Promise<Response> => {
     const { error } = await supabase
       .from("app_settings")
       .update({
-        google_play_installs_count: count,
+        google_play_installs_count: totalCount,
         google_play_installs_synced_at: syncedAt,
         updated_at: syncedAt,
       })
@@ -326,9 +323,9 @@ Deno.serve(async (req: Request): Promise<Response> => {
 
     return jsonResponse({
       ok: true,
-      count,
+      count: totalCount,
       synced_at: syncedAt,
-      source_month: yyyyMm,
+      months_processed: monthsProcessed,
     });
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);

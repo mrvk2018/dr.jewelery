@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart';
 import 'package:image/image.dart' as img;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -2563,6 +2564,16 @@ class CloudDatabaseService implements DatabaseService {
     required Completer<void> sessionCompleter,
     required Future<bool> Function() launch,
   }) async {
+    AppLifecycleListener? lifecycleListener;
+    Timer? resumeGraceTimer;
+
+    void disposeLifecycle() {
+      resumeGraceTimer?.cancel();
+      resumeGraceTimer = null;
+      lifecycleListener?.dispose();
+      lifecycleListener = null;
+    }
+
     try {
       final launched = await launch();
       if (!launched) {
@@ -2582,6 +2593,22 @@ class CloudDatabaseService implements DatabaseService {
         );
         return;
       }
+
+      lifecycleListener = AppLifecycleListener(
+        onStateChange: (AppLifecycleState state) {
+          if (state != AppLifecycleState.resumed) return;
+          if (sessionCompleter.isCompleted) return;
+          resumeGraceTimer?.cancel();
+          resumeGraceTimer = Timer(const Duration(milliseconds: 2500), () {
+            if (sessionCompleter.isCompleted) return;
+            if (isAnonymousAuthUser(_supabaseClient.auth.currentUser)) {
+              sessionCompleter.completeError(
+                AuthException('OAuth cancelled or not completed'),
+              );
+            }
+          });
+        },
+      );
 
       await sessionCompleter.future.timeout(
         const Duration(minutes: 5),
@@ -2603,6 +2630,8 @@ class CloudDatabaseService implements DatabaseService {
     } catch (error, stackTrace) {
       _logLinkOAuthError(error, stackTrace);
       rethrow;
+    } finally {
+      disposeLifecycle();
     }
   }
 
@@ -2666,27 +2695,38 @@ class CloudDatabaseService implements DatabaseService {
     );
 
     try {
-      try {
+      if (kIsWeb) {
+        try {
+          await _launchOAuthAndWaitForSession(
+            sessionCompleter: completer,
+            launch: () => _supabaseClient.auth.linkIdentity(
+              oauthProvider,
+              redirectTo: redirectTo,
+              authScreenLaunchMode: launchMode,
+            ),
+          );
+        } on AuthException catch (error, stackTrace) {
+          if (_isIdentityAlreadyLinkedAuthError(error)) {
+            await _signInWithOAuthFallback(
+              oauthProvider: oauthProvider,
+              redirectTo: redirectTo,
+              launchMode: launchMode,
+              sessionCompleter: completer,
+            );
+          } else {
+            _logLinkOAuthError(error, stackTrace);
+            rethrow;
+          }
+        }
+      } else {
         await _launchOAuthAndWaitForSession(
           sessionCompleter: completer,
-          launch: () => _supabaseClient.auth.linkIdentity(
+          launch: () => _supabaseClient.auth.signInWithOAuth(
             oauthProvider,
             redirectTo: redirectTo,
             authScreenLaunchMode: launchMode,
           ),
         );
-      } on AuthException catch (error, stackTrace) {
-        if (_isIdentityAlreadyLinkedAuthError(error)) {
-          await _signInWithOAuthFallback(
-            oauthProvider: oauthProvider,
-            redirectTo: redirectTo,
-            launchMode: launchMode,
-            sessionCompleter: completer,
-          );
-        } else {
-          _logLinkOAuthError(error, stackTrace);
-          rethrow;
-        }
       }
     } finally {
       OAuthCallbackBus.endSession();

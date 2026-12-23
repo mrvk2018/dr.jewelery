@@ -1,11 +1,11 @@
 {
-    "name": "Доктор Ювелирка",
-    "short_name": "Доктор Ювелирка",
+    "name": "Doctor Yuvelirka",
+    "short_name": "Doctor Yuvelirka",
     "start_url": ".",
     "display": "standalone",
     "background_color": "#111111",
     "theme_color": "#111111",
-    "description": "Premium jewelry storefront — Dr. Jewelry.",
+    "description": "Premium jewelry storefront — Doctor Yuvelirka.",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [
